@@ -116,7 +116,7 @@ main > .hero { padding: 72px 0 88px; }
 .win { margin-top: 32px; }
 .crop { position: relative; container-type: inline-size; aspect-ratio: 1000 / 655; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-xl); background: var(--bg-1); }
 .win img { display: block; width: 100%; height: auto; }
-.lights { position: absolute; left: 1.8cqw; top: 1.9cqw; display: flex; gap: 0.8cqw; }
+.lights { position: absolute; left: 1.6cqw; top: 1.8cqw; display: flex; gap: 0.8cqw; }
 .lights i { width: 1.2cqw; height: 1.2cqw; border-radius: 50%; background: #ff5f57; }
 .lights i:nth-child(2) { background: #febc2e; }
 .lights i:nth-child(3) { background: #28c840; }

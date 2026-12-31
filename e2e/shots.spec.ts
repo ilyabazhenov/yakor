@@ -117,7 +117,7 @@ test('снимки: сайт', async ({ open }) => {
   const TOP = 60;
   for (const [name, size, clip] of [
     ['window', { width: 1000, height: 720, deviceScaleFactor: 2 }, { x: 0, y: 0, width: 1000, height: 720 }],
-    ['phone', narrow, { x: 216, y: TOP, width: 346, height: Math.round(fix!.y + fix!.height) + 16 - TOP }],
+    ['phone', narrow, { x: 208, y: TOP, width: 346, height: Math.round(fix!.y + fix!.height) + 16 - TOP }],
   ] as const) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { ...size, mobile: false });
     for (const colorScheme of ['light', 'dark'] as const) {
