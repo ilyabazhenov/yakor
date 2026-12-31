@@ -1,6 +1,7 @@
 $stop
 bye.fish
 bye.shell
+log.accepted
 log.added
 log.addedMany
 log.author

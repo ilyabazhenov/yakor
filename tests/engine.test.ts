@@ -51,6 +51,15 @@ describe.concurrent('согласие', () => {
     expect(fpsIn(mac.read('.yakor/bundle.pem'))).toEqual([...mac.roots.map((r) => r.fp), c.fp]);
     expect(last(e)).toMatchObject({ text: 'В связку ключей и 4 инструмента', back: 'undo' });
   });
+  it('отпечаток из команды самого Yakor согласием не считает', async () => {
+    const mac = new Mac();
+    const e = mac.engine();
+    const c = cert('Root');
+    await add(e, c, false);
+    for (const typed of [`keytool -delete -alias yakor-${c.fp.toLowerCase()}`, `# Yakor ${c.fp}`])
+      expect(await e.approve(c.fp, typed)).toMatchObject({ ok: false, code: 'mismatch' });
+    expect([mac.chain.size, e.snapshot().certs[0]!.decision]).toEqual([0, 'wait']);
+  });
   it('отказ в окне macOS ничего не меняет', async () => {
     const mac = new Mac();
     const e = mac.engine();

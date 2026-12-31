@@ -95,7 +95,8 @@ export function useFocusKeeper(): void {
   useEffect(() => {
     if (document.activeElement !== document.body || !last.current || last.current.isConnected) return;
     last.current = null;
-    document.querySelector<HTMLElement>('.yk-main h1')?.focus({ preventScroll: true });
+    const to = document.querySelector('[aria-modal]') ?? document.querySelector('.yk-main h1');
+    (to as HTMLElement | null)?.focus({ preventScroll: true });
   });
 }
 /** Перерисовка раз в полминуты: «3 минуты назад» должно идти само. */

@@ -1,4 +1,4 @@
-/* Controls: spinner, button, file chip, menu, toast, segments, switch, fields. */
+/* Controls: spinner, button, file chip, menu, toast, segments, switch, fields. In a project this file is a copy: change it in the kit, not in place. */
 .hx-icon { display: block; flex: none; }
 
 /* Spinner */

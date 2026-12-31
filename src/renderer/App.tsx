@@ -3,26 +3,24 @@ import type { Go, UpdateView } from '../shared/bridge.ts';
 import type { Snapshot, Wrong } from '../shared/model.ts';
 import { t, tell } from '../i18n/index.ts';
 import { say as phrase } from '../i18n/say.ts';
-import { AddDialog, CertDialog, WrongDialog } from './dialogs';
+import { AddDialog, CertDialog, WrongDialog, type Prev } from './dialogs';
 import { Icon, type IconName } from './kit/Icon';
 import { State, type Ctx } from './parts';
 import { Certs } from './screens/Certs';
 import { Home } from './screens/Home';
 import { Log } from './screens/Log';
-import { Prefs, useUpdate } from './screens/Prefs';
-import { Sources } from './screens/Sources';
+import { Prefs, useUpdate, type SetPage } from './screens/Prefs';
 import { useActions, useFocusKeeper, useSnapshot, useTick } from './store.ts';
-import { waits } from './words.ts';
+import { waits } from '../shared/status.ts';
 
-type Screen = 'home' | 'certs' | 'sources' | 'log' | 'set';
+type Screen = 'home' | 'certs' | 'log';
 const NAV: [Screen, IconName, `nav.${Screen}`][] = [
   ['home', 'gauge', 'nav.home'],
   ['certs', 'shield', 'nav.certs'],
-  ['sources', 'branch', 'nav.sources'],
   ['log', 'clock', 'nav.log'],
 ];
 
-function Side({ s, at, go, u }: { s: Snapshot | null; at: Screen; go: (x: Screen) => void; u: UpdateView | null }) {
+function Side({ s, at, go, u }: { s: Snapshot | null; at: Screen; go: (x: Go) => void; u: UpdateView | null }) {
   const wait = s ? waits(s).length : 0;
   const warn = (text: string) => (
     <span className="yk-navbad" title={text}>
@@ -44,8 +42,7 @@ function Side({ s, at, go, u }: { s: Snapshot | null; at: Screen; go: (x: Screen
           {wait}
         </span>
       )}
-      {id === 'sources' && s?.sources.some((r) => r.problem) && warn(t('nav.sourceBad'))}
-      {id === 'set' && u?.phase === 'forged' && warn(t('nav.updateBad'))}
+      {id === 'certs' && s?.sources.some((r) => r.problem) && warn(t('nav.sourceBad'))}
     </button>
   );
   return (
@@ -54,15 +51,28 @@ function Side({ s, at, go, u }: { s: Snapshot | null; at: Screen; go: (x: Screen
       <nav aria-label={t('nav.sections')}>{NAV.map(row)}</nav>
       <div className="yk-foot">
         {u?.phase === 'ready' && (
-          <button className="hx-nav-row yk-updrow" onClick={() => go('set')}>
+          <button className="hx-nav-row yk-updrow" onClick={() => go('set:updates')}>
             <Icon name="download" />
             <span className="grow">{t('nav.updateReady', { version: u.next ?? '' })}</span>
           </button>
         )}
-        {row(['set', 'gear', 'nav.set'])}
+        <button className="hx-nav-row" onClick={() => go(u?.phase === 'forged' ? 'set:updates' : 'set')}>
+          <Icon name="gear" />
+          <span className="grow">{t('nav.set')}</span>
+          {u?.phase === 'forged' && warn(t('nav.updateBad'))}
+        </button>
       </div>
     </aside>
   );
+}
+
+/** Сверка подряд: что осталось, сколько уже решено и чем кончилось с прошлым. */
+interface Queue {
+  list: string[];
+  done: number;
+  prev: Prev | null;
+  review: boolean;
+  early: boolean;
 }
 
 export function App() {
@@ -72,8 +82,9 @@ export function App() {
   const { toast, close, say, send } = useActions();
   const [at, setAt] = useState<Screen>('home');
   const [cert, setCert] = useState('');
-  const [source, setSource] = useState('');
-  const [ask, setAsk] = useState('');
+  const [page, setPage] = useState<SetPage | null>(null);
+  const [queue, setQueue] = useState<Queue | null>(null);
+  const [want, setWant] = useState('');
   const [adding, setAdding] = useState(false);
   const [wrong, setWrong] = useState<Wrong | null>(null);
   /** Сертификат, который ставится прямо сейчас. Его окно не закрывает ни уведомление, ни меню. */
@@ -81,17 +92,41 @@ export function App() {
   const holding = useRef('');
   holding.current = held;
 
-  const go = useCallback((to: Go, focus = '') => {
-    if (to.startsWith('ask:')) return setAsk(to.slice(4));
-    if (to === 'certs' && focus) setCert(focus);
-    if (to === 'sources') setSource(focus);
-    setAt(to as Screen);
+  const now = useRef(s);
+  now.current = s;
+  /** Первым идёт тот, что открыли, дальше остальные ждущие. Отклонённый пересматриваем отдельно. */
+  const compare = useCallback((fp: string, picked = false) => {
+    // Окно только открылось из уведомления: очередь соберём, когда придёт снимок.
+    if (!now.current) return setWant(fp);
+    const known = now.current?.certs.find((c) => c.fp === fp);
+    const review = known?.decision === 'no';
+    const rest = review ? [] : waits(now.current).map((c) => c.fp);
+    setQueue({ list: [fp, ...rest.filter((x) => x !== fp)], done: 0, prev: null, review, early: picked && !known });
   }, []);
+  useEffect(() => {
+    if (!want || !s) return;
+    setWant('');
+    compare(want);
+  }, [want, s, compare]);
+  const go = useCallback(
+    (to: Go, focus = '') => {
+      if (to.startsWith('set')) return setPage((to.split(':')[1] as SetPage | undefined) ?? 'general');
+      setPage(null);
+      if (to.startsWith('ask:')) return compare(to.slice(4));
+      if (to === 'certs' && focus) setCert(focus);
+      if (to.startsWith('source:')) {
+        setCert(to.slice(7));
+        return setAt('certs');
+      }
+      setAt(to as Screen);
+    },
+    [compare],
+  );
   useEffect(
     () =>
       window.yakor.onGo((to) => {
         if (holding.current) return;
-        setAsk('');
+        setQueue(null);
         setAdding(false);
         setWrong(null);
         go(to);
@@ -109,8 +144,9 @@ export function App() {
           (r) => {
             // Передумал выбирать: окно с объяснением остаётся.
             if (!r) return;
+            setAdding(false);
             setWrong(r.wrong ?? null);
-            if (r.fp) setAsk(r.fp);
+            if (r.fp) compare(r.fp, true);
             else if (!r.wrong) say({ text: r.text ?? '', ok: r.ok });
           },
           () => {
@@ -119,7 +155,7 @@ export function App() {
           },
         ),
     }),
-    [send, go, say],
+    [send, go, say, compare],
   );
   useFocusKeeper();
   useEffect(() => {
@@ -128,8 +164,19 @@ export function App() {
     return () => window.removeEventListener('keydown', esc);
   }, [close]);
 
-  const asked = ask && s ? s.certs.find((c) => c.fp === ask && (c.decision !== 'yes' || held === ask)) : undefined;
-  const modal = !!asked || adding || !!wrong;
+  // Сертификат мог исчезнуть из очереди, пока окно открыто: тогда идёт следующий.
+  const list = (queue?.list ?? []).filter((fp) => {
+    const d = s?.certs.find((c) => c.fp === fp)?.decision;
+    return fp === held || d === 'wait' || (d === 'no' && queue?.review);
+  });
+  // Выбранный файл движок уже принял, а снимок с ним ещё в пути.
+  const early = !!queue?.early && !s?.certs.some((c) => c.fp === queue.list[0]);
+  const asked = early ? undefined : s?.certs.find((c) => c.fp === list[0]);
+  const over = !!queue && !early && !asked;
+  useEffect(() => {
+    if (over) setQueue(null);
+  }, [over]);
+  const modal = !!asked || adding || !!wrong || (!!page && !!s?.ready);
   return (
     <div className="yk-win">
       <div className="yk-under-modal" inert={modal}>
@@ -145,12 +192,8 @@ export function App() {
           <Home s={s} x={x} />
         ) : at === 'certs' ? (
           <Certs s={s} x={x} at={cert} setAt={setCert} />
-        ) : at === 'sources' ? (
-          <Sources key={source} s={s} x={x} at={source} />
-        ) : at === 'log' ? (
-          <Log s={s} x={x} />
         ) : (
-          <Prefs s={s} x={x} u={u} />
+          <Log s={s} x={x} />
         )}
       </div>
       <div className="yk-toasts" role="status">
@@ -177,14 +220,25 @@ export function App() {
           </div>
         )}
       </div>
-      {asked && s && (
+      {page && s?.ready && !asked && !adding && !wrong && (
+        <Prefs s={s} x={x} u={u} at={page} setAt={setPage} close={() => setPage(null)} />
+      )}
+      {asked && queue && s && (
         <CertDialog
           key={asked.fp}
           s={s}
           c={asked}
           x={x}
+          step={{ n: queue.done + 1, of: queue.done + list.length }}
+          prev={queue.prev}
           // Закрываем только себя: за это время могли открыть другой сертификат.
-          close={() => setAsk((now) => (now === asked.fp ? '' : now))}
+          close={() => setQueue((q) => (q === queue ? null : q))}
+          next={(prev) => {
+            const rest = list.filter((fp) => fp !== asked.fp);
+            setQueue(rest.length ? { ...queue, list: rest, done: queue.done + 1, prev } : null);
+            return rest.length > 0;
+          }}
+          jump={(fp) => setQueue({ ...queue, list: [fp, ...list.filter((x) => x !== fp)] })}
           hold={(on) => setHeld(on ? asked.fp : '')}
         />
       )}

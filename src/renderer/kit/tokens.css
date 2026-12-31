@@ -1,6 +1,6 @@
 /*
   Tokens: colours, type, spacing, sizes, motion. Light is the main theme; dark follows the system unless
-  data-theme is set on <html>.
+  data-theme is set on <html>. In a project this file is a copy: change it in the kit, not in place.
 */
 :root {
   color-scheme: light;

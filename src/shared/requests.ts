@@ -17,6 +17,10 @@ export interface Requests {
   keep: { in: { fp: string }; out: Outcome };
   fix: { in: null; out: Outcome };
   redo: { in: { tool: string }; out: Outcome };
+  /** Больше не напоминать об инструменте, с которым Yakor не справится сам. */
+  accept: { in: { tools: string[] }; out: Outcome };
+  /** Человек открыл новый терминал. */
+  gotIt: { in: null; out: Outcome };
   undo: { in: { event: string }; out: Outcome };
   wipe: { in: null; out: Outcome };
   reset: { in: null; out: Outcome };
@@ -44,6 +48,8 @@ const SHAPES: Record<Request, Shape | null> = {
   keep: { fp },
   fix: null,
   redo: { tool: str(600) },
+  accept: { tools: (v) => Array.isArray(v) && v.length > 0 && v.length <= 100 && v.every(str(600)) },
+  gotIt: null,
   undo: { event: str(80) },
   wipe: null,
   reset: null,

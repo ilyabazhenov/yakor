@@ -5,8 +5,8 @@ import { ICON_PATHS } from '../src/renderer/kit/icon-paths.ts';
 import { ENGLISH, LANGS, speak } from './lang.mjs';
 
 export const root = join(import.meta.dirname, '..');
-export const HOST = 'https://ilyabazhenov.github.io';
-export const SITE = `${HOST}/yakor/`;
+export const HOST = 'https://yakor.dev';
+export const SITE = `${HOST}/`;
 export const REPO = 'https://github.com/ilyabazhenov/yakor';
 /** Имя без версии: `scripts/release.mjs` кладёт в каждый выпуск такую копию. */
 export const DOWNLOAD = `${REPO}/releases/latest/download/Yakor.dmg`;

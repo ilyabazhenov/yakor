@@ -15,9 +15,14 @@
 }
 .yk-win h1,
 .yk-win h2,
-.yk-win h3 {
+.yk-win h3,
+.yk-win h4 {
   margin: 0;
   text-wrap: balance;
+}
+.yk-win h2,
+.yk-win h4 {
+  font: 600 16px/24px var(--font-sans);
 }
 .yk-win h3 {
   font: 600 14px/20px var(--font-sans);
@@ -32,7 +37,7 @@
 
 .yk-side {
   flex: none;
-  width: 208px;
+  width: 216px;
   display: flex;
   flex-direction: column;
   padding: 0 8px 12px;
@@ -76,8 +81,8 @@
   height: 52px;
   padding: 0 var(--col);
 }
-.yk-bar h2 {
-  font: 600 14px/20px var(--font-sans);
+.yk-win .yk-title {
+  font: 600 16px/24px var(--font-sans);
 }
 .yk-bar .hx-btn--ghost {
   margin-right: -10px;
@@ -95,11 +100,8 @@
   gap: 28px;
   padding: 16px 0 28px;
 }
-.yk-col section > h3 {
+.yk-col section > h2 {
   margin-bottom: 8px;
-}
-.yk-intro {
-  color: var(--fg-muted);
 }
 
 /* Что происходит: одна мысль, одно действие. */
@@ -176,6 +178,35 @@
 .yk-card .yk-meta,
 .yk-cert .yk-meta {
   white-space: normal;
+}
+/* Дело для человека: инструмент, причина, команда. */
+.yk-task {
+  display: flex;
+  gap: 12px;
+  padding: 12px 12px 16px 8px;
+}
+.yk-task-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.yk-task .yk-meta,
+.yk-task-foot .yk-meta {
+  white-space: normal;
+  text-wrap: pretty;
+}
+.yk-task .yk-cmd {
+  margin-top: 8px;
+}
+.yk-task .yk-cmd + .hx-btn {
+  align-self: flex-start;
+  margin: 4px 0 -8px -10px;
+}
+.yk-task-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 48px;
 }
 .yk-cell {
   flex: 1;
@@ -255,9 +286,6 @@
   cursor: pointer;
   transition: background-color var(--dur-instant) var(--ease-out);
 }
-.yk-tool-head.is-src {
-  min-height: 56px;
-}
 .yk-tool-head:hover,
 .yk-cert:hover {
   background: var(--bg-2);
@@ -276,7 +304,7 @@
   white-space: nowrap;
 }
 .yk-tool-name small {
-  margin-left: 8px;
+  margin-left: 4px;
   color: var(--fg-subtle);
   font: 400 12px/16px var(--font-sans);
 }
@@ -358,6 +386,54 @@
 .yk-master-list .hx-nav-label:first-child {
   margin-top: 4px;
 }
+.yk-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  margin-top: 12px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--fg-subtle);
+  text-align: left;
+  cursor: pointer;
+}
+.yk-master-list > :first-child > .yk-group {
+  margin-top: 0;
+}
+.yk-group:hover {
+  background: var(--bg-2);
+  color: var(--fg);
+}
+.yk-group.is-on {
+  background: var(--row-active);
+  color: var(--fg);
+}
+.yk-group > .yk-name {
+  flex: 1;
+  min-width: 0;
+  font: 500 12px/16px var(--font-sans);
+}
+/* Репозиторий не читается: что случилось и что сделать. */
+.yk-bad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.yk-bad p {
+  color: var(--fg-prose);
+  text-wrap: pretty;
+}
+.yk-bad .hx-btn {
+  margin-top: 4px;
+}
 .yk-cert {
   display: flex;
   flex-direction: column;
@@ -389,7 +465,7 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
-  padding: 48px 32px 64px;
+  padding: 48px var(--pane-gutter) 64px;
 }
 .yk-detail > * {
   flex: none;
@@ -397,7 +473,7 @@
 .yk-detail h1 {
   font: 600 20px/28px var(--font-sans);
 }
-.yk-detail section > h3 {
+.yk-detail section > h2 {
   margin-bottom: 8px;
 }
 .yk-dhead {
@@ -457,7 +533,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 32px;
+  min-height: 32px;
+  padding: 6px 0;
 }
 .yk-where li > .hx-icon {
   color: var(--fg-muted);
@@ -481,18 +558,6 @@
 }
 .yk-win .yk-hex {
   font: 400 14px/24px var(--font-mono);
-}
-.yk-hex span {
-  padding: 0 2px;
-  margin: 0 -2px;
-  border-radius: 4px;
-}
-.yk-hex .is-same {
-  color: var(--success);
-}
-.yk-hex .is-diff {
-  background: var(--danger-soft);
-  color: var(--danger);
 }
 .yk-empty {
   display: flex;
@@ -556,7 +621,7 @@
 /* Список языков: шире самого длинного названия, уже строки. */
 .yk-set > .hx-input-wrap {
   flex: none;
-  width: 232px;
+  width: 288px;
 }
 
 .yk-upd {
@@ -611,6 +676,9 @@
   color: var(--fg-muted);
   text-wrap: pretty;
 }
+.yk-first p + p {
+  margin-top: 8px;
+}
 .yk-first .yk-acts {
   gap: 8px;
   margin-top: 24px;
@@ -644,6 +712,35 @@
   position: absolute;
   padding: 24px;
 }
+/* Настройки начинаются ниже кнопок окна, а уведомления видны поверх. */
+.yk-win .yk-set-layer {
+  padding: 40px 24px;
+}
+.yk-win:has(.yk-set-layer) .yk-toasts {
+  left: 0;
+  z-index: 60;
+}
+.yk-win .hx-dialog {
+  -webkit-app-region: no-drag;
+}
+.yk-win .hx-set-title {
+  margin: 0;
+}
+.yk-win .yk-set-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.yk-win .yk-set-page > .hx-settings-heading {
+  margin-bottom: -12px;
+}
+/* В узком окне пояснения длиннее строки, а прочесть их надо целиком. */
+.yk-set-page .yk-meta {
+  white-space: normal;
+}
+.yk-set-page h4 {
+  margin-bottom: 8px;
+}
 .yk-dlg {
   flex-direction: column;
   max-width: 540px;
@@ -658,13 +755,55 @@
 .yk-dlg h2 {
   font: 600 20px/28px var(--font-sans);
 }
+.yk-dlg h2:focus {
+  outline: none;
+}
+.yk-dlg-head .yk-lead {
+  margin-top: 6px;
+}
+.yk-step {
+  margin-bottom: 4px;
+  color: var(--fg-subtle);
+  font: 500 12px/16px var(--font-sans);
+}
+.yk-eyebrow + .yk-step {
+  margin-top: 12px;
+}
+.yk-win .yk-hint {
+  margin-top: 8px;
+  color: var(--fg-muted);
+  text-wrap: pretty;
+}
+.yk-other {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-2);
+}
+.yk-line {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.yk-typed {
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+}
+.yk-typed h3 {
+  margin-bottom: 4px;
+}
+.yk-do {
+  color: var(--fg-prose);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
 .yk-lead {
   color: var(--fg-muted);
   overflow-wrap: anywhere;
   text-wrap: pretty;
-}
-.yk-win .yk-dlg .yk-lead {
-  margin-top: -14px;
 }
 .yk-dlg-foot {
   flex: none;
@@ -674,25 +813,8 @@
   padding: 12px 24px;
   border-top: 1px solid var(--border);
 }
-.yk-fp {
-  padding: 12px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-2);
-}
-.yk-fp h3 {
-  margin-bottom: 4px;
-}
-.yk-fp p {
-  margin-bottom: 4px;
-  color: var(--fg-muted);
-}
 .yk-mono:not(:placeholder-shown) {
   font: 400 14px/20px var(--font-mono);
-}
-.yk-win .yk-fp .yk-veil {
-  min-height: 40px;
-  margin: 0;
-  text-wrap: pretty;
 }
 .yk-pull {
   margin-left: -14px;
@@ -705,12 +827,21 @@
   min-height: 20px;
 }
 .yk-dlg-in:has(+ .yk-dlg-note) {
-  padding-bottom: 8px;
+  padding-bottom: 16px;
 }
 .yk-cmd {
   padding: 8px 12px;
   border-radius: var(--radius-md);
   background: var(--bg-2);
+}
+.yk-cmd.is-short {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  /* Нижнее поле рамкой: иначе в нём видна четвёртая строка. */
+  padding-bottom: 0;
+  border-bottom: 8px solid var(--bg-2);
 }
 .yk-under {
   display: flex;
@@ -723,35 +854,12 @@
   color: var(--fg-muted);
   text-wrap: pretty;
 }
-.yk-kv dd.yk-into {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: -4px 0;
-  min-height: 28px;
-}
-.yk-files {
-  display: grid;
-  grid-template-columns: 1fr;
-  margin: -8px 0 0;
-  padding: 8px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-2);
-  list-style: none;
-}
-.yk-files li {
-  display: grid;
-  grid-template-columns: 16px 116px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  min-height: 28px;
-}
-.yk-files .hx-icon {
-  color: var(--fg-muted);
-}
 .yk-when {
   margin-right: 12px;
   font: 400 12px/16px var(--font-sans);
+}
+.yk-when:last-child {
+  margin-right: 0;
 }
 .hx-btn[aria-disabled='true'] {
   opacity: 0.4;
@@ -783,7 +891,7 @@
 
 .yk-toasts {
   position: absolute;
-  left: 208px;
+  left: 216px;
   right: 0;
   bottom: 20px;
   z-index: 40;
@@ -807,7 +915,8 @@
   border-radius: var(--radius-lg);
   background: var(--bg-1);
   box-shadow: var(--shadow-pop);
-  overflow: hidden;
+  max-height: 600px;
+  overflow-y: auto;
 }
 .yk-pop-item {
   display: flex;
@@ -832,6 +941,9 @@
   color: var(--danger);
 }
 .yk-pop footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-1);
   display: flex;
   align-items: center;
   padding: 6px 6px 6px 16px;
@@ -842,7 +954,21 @@
     visibility: hidden;
   }
   .yk-master {
-    width: 232px;
+    width: 240px;
+  }
+  .yk-win .yk-master .yk-bar {
+    gap: 0;
+    padding-right: 14px;
+  }
+  /* Список языков встаёт под подпись: рядом ей не хватает места. */
+  .yk-set:has(> .hx-input-wrap) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-right: 16px;
+  }
+  .yk-set > .hx-input-wrap {
+    width: auto;
   }
   .yk-dhead {
     grid-template-columns: minmax(0, 1fr);
@@ -850,6 +976,9 @@
   .yk-dhead .hx-btn {
     justify-self: start;
     margin-top: 10px;
+  }
+  .yk-detail {
+    padding-inline: 16px;
   }
   .yk-note {
     flex-wrap: wrap;
@@ -873,15 +1002,15 @@
   .hx-dialog-layer {
     padding: 12px;
   }
+  .yk-win .yk-set-layer {
+    padding: 40px 12px 12px;
+  }
   .yk-dlg-in {
     gap: 12px;
     padding: 16px 20px 8px;
   }
   .yk-dlg-in:has(+ .yk-dlg-foot) {
     padding-bottom: 16px;
-  }
-  .yk-win .yk-dlg .yk-lead {
-    margin-top: -10px;
   }
   .yk-win .yk-dlg .yk-under,
   .yk-dlg-note {
@@ -890,7 +1019,7 @@
   .yk-dlg-foot {
     padding: 8px 20px;
   }
-  .yk-fp {
+  .yk-typed {
     padding: 8px 12px;
   }
 }
@@ -933,9 +1062,17 @@ body {
   -webkit-user-select: text;
   user-select: text;
 }
+/* Отпечаток в ней сокращён: выделенная мышью, она бы не сработала. Целиком её отдаёт кнопка. */
+.yk-cmd.is-masked {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .yk-more .yk-acts {
   gap: 8px;
   margin-top: 0;
+}
+.yk-more .yk-acts > .hx-btn--ghost:first-child {
+  margin-left: -10px;
 }
 .yk-wait {
   margin: auto;
@@ -968,14 +1105,6 @@ body {
 }
 .yk-pop-ic.is-attn {
   color: var(--warning);
-}
-.yk-into .hx-btn {
-  margin: -4px 0;
-}
-.yk-kv dd .yk-into {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .yk-wait .yk-state {
   color: var(--fg-muted);

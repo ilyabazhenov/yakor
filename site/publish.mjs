@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { inDir, ownWords } from '../scripts/leaks.mjs';
 import { buildSite } from './build.mjs';
-import { DOWNLOAD, root } from './parts.mjs';
+import { DOWNLOAD, HOST, root } from './parts.mjs';
 
 process.chdir(root);
 const BRANCH = 'gh-pages';
@@ -29,7 +29,7 @@ if (found.length) stop(`лишнее в сборке:\n  ${found.map(([where, wh
 const known = JSON.parse(readFileSync('scripts/leaks-allowed.json', 'utf8'));
 const allowed = {};
 for (const f of readdirSync(out, { recursive: true, withFileTypes: true })) {
-  if (!f.isFile() || /\.(html|css|js|svg|xml)$/.test(f.name)) continue;
+  if (!f.isFile() || /\.(html|css|js|svg|xml|txt)$/.test(f.name)) continue;
   const name = relative(out, join(f.parentPath, f.name));
   allowed[name] = createHash('sha256')
     .update(readFileSync(join(out, name)))
@@ -52,9 +52,10 @@ const tmp = mkdtempSync(join(tmpdir(), 'yakor-site-'));
 try {
   const env = { GIT_INDEX_FILE: join(tmp, 'index') };
   git(['--work-tree=dist-site', 'add', '--all', '--force', '.'], env);
-  // Без .nojekyll GitHub прогнал бы страницы через свой генератор.
+  // Без .nojekyll GitHub прогнал бы страницы через свой генератор, а без CNAME публикация сбросила бы свой домен.
   for (const [file, body] of [
     ['.nojekyll', ''],
+    ['CNAME', `${new URL(HOST).host}\n`],
     ['scripts/leaks-allowed.json', `${JSON.stringify(allowed, null, 2)}\n`],
   ]) {
     const at = join(tmp, 'file');

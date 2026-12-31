@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
 import { say } from '../i18n/say.ts';
@@ -66,11 +66,21 @@ export class PythonTool implements Target {
   }
 
   async inspect(_: Installation, want: Cert[]): Promise<Look> {
-    const trouble = await this.env.trouble(VAR, this.file);
     const value = await this.env.value(VAR);
-    const inside = new Set(value ? fpsIn(text(value.replace(/^~/, this.at.home)) ?? '') : []);
+    const file = value.replace(/^~/, this.at.home);
+    const body = value ? text(file) : null;
+    const inside = new Set(fpsIn(body ?? ''));
     const has = want.filter((c) => inside.has(c.fp)).map((c) => c.fp);
-    return { has, trouble };
+    // Папку и закрытый файл не прочесть, но сказать, что их нет, нельзя.
+    const own =
+      body === null
+        ? existsSync(file)
+          ? 'trouble.ownText'
+          : 'trouble.ownNoFile'
+        : has.length < want.length
+          ? 'trouble.ownLess'
+          : 'trouble.ownText';
+    return { has, trouble: await this.env.trouble(VAR, this.file, want.length ? own : undefined) };
   }
 
   apply(_: Installation, { keep }: Change): Promise<void> {

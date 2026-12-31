@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Button, type ButtonProps } from './kit/Button';
 import { Icon, type IconName } from './kit/Icon';
 import { Spinner } from './kit/Spinner';
@@ -76,17 +76,37 @@ export function Rich({ children }: { children: string }) {
     .map((x, i) => (i % 2 ? <code key={i}>{x}</code> : x));
 }
 
-export const Bar = ({ title, children }: { title: string; children?: ReactNode }) => (
+/** Название раздела. Заголовком страницы оно служит, только если на ней нет своего. */
+export const Bar = ({ title, own, children }: { title: string; own?: boolean; children?: ReactNode }) => (
   <header className="yk-bar">
-    <h2>{title}</h2>
+    {own ? (
+      <div className="yk-title">{title}</div>
+    ) : (
+      <h1 className="yk-title" tabIndex={-1}>
+        {title}
+      </h1>
+    )}
     <span className="grow" />
     {children}
   </header>
 );
-export function Page({ title, tools, children }: { title: string; tools?: ReactNode; children: ReactNode }) {
+export function Page({
+  title,
+  own,
+  tools,
+  children,
+}: {
+  title: string;
+  /** На странице есть свой заголовок. */
+  own?: boolean;
+  tools?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <main className="yk-main">
-      <Bar title={title}>{tools}</Bar>
+      <Bar title={title} own={!!own}>
+        {tools}
+      </Bar>
       <div className="yk-body">
         <div className="yk-col">{children}</div>
       </div>
@@ -101,17 +121,15 @@ export const Kv = ({ rows }: { rows: (readonly [string, ReactNode] | null | fals
   );
 export const Empty = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => (
   <div className="yk-empty">
-    <h3>{title}</h3>
+    <h2>{title}</h2>
     <p>{text}</p>
     {children}
   </div>
 );
-export const Hex = ({ fp, mark }: { fp: string; mark?: (group: string, i: number) => string }) => (
+export const Hex = ({ fp }: { fp: string }) => (
   <code className="yk-hex">
     {fp.match(/.{4}/g)!.map((g, i) => (
-      <span key={i} className={mark?.(g, i)}>
-        {g}
-      </span>
+      <span key={i}>{g}</span>
     ))}
   </code>
 );
@@ -128,41 +146,19 @@ export const Bar100 = ({ value, label }: { value: number; label: string }) => (
   </div>
 );
 
-interface SheetProps {
-  title: string;
-  lead: string;
-  children: ReactNode;
-  foot: ReactNode;
-  note?: ReactNode;
-  onClose: () => void;
-  /** Enter в поле ввода — то же, что главная кнопка. */
-  onEnter?: () => void;
-}
-/** Окно поверх экрана: фокус не выходит наружу, Esc закрывает, потом фокус возвращается. */
-export function Sheet({ title, lead, children, foot, note, onClose, onEnter }: SheetProps) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const from = document.activeElement as HTMLElement | null;
-    (box.current?.querySelector('input') ?? box.current)?.focus({ preventScroll: true });
-    return () => {
-      // Кнопки, с которой открыли, могло уже не стать.
-      setTimeout(() =>
-        (from?.isConnected && from !== document.body
-          ? from
-          : document.querySelector<HTMLElement>('.yk-main h1, .hx-nav-row.is-active')
-        )?.focus({ preventScroll: true }),
-      );
-    };
-  }, []);
-  const keys = (e: KeyboardEvent) => {
+/** Окно поверх экрана: фокус не выходит наружу, Esc закрывает, Enter в поле ввода — то же, что главная кнопка. */
+export function dialogKeys(box: RefObject<HTMLElement | null>, onClose: () => void, onEnter?: () => void) {
+  return (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
       onClose();
-    } else if (e.key === 'Enter' && (e.target as HTMLElement).matches('input')) {
+    } else if (e.key === 'Enter' && (e.target as HTMLElement).matches('input') && onEnter) {
       e.preventDefault();
-      onEnter?.();
+      onEnter();
     } else if (e.key === 'Tab') {
-      const all = [...box.current!.querySelectorAll<HTMLElement>('button, input')];
+      const all = [...box.current!.querySelectorAll<HTMLElement>('button, input, select')].filter(
+        (x) => x.offsetParent && x.tabIndex >= 0,
+      );
       const i = all.indexOf(document.activeElement as HTMLElement);
       if (e.shiftKey ? i <= 0 : i === all.length - 1) {
         e.preventDefault();
@@ -170,13 +166,76 @@ export function Sheet({ title, lead, children, foot, note, onClose, onEnter }: S
       }
     }
   };
+}
+
+/** Кнопка, с которой открыли первое окно. В очереди окна сменяют друг друга, а вернуться надо к ней. */
+let opener: HTMLElement | null = null;
+const MODAL = '[aria-modal]';
+/** Запоминает, откуда открыли окно, и возвращает туда фокус, когда закроется последнее. */
+export function useReturn(): void {
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null;
+    if (from && from !== document.body && !from.closest(MODAL)) opener = from;
+    return () => {
+      setTimeout(() => {
+        // На месте этого окна уже следующее.
+        if (document.querySelector(MODAL)) return;
+        // Кнопки, с которой открыли, могло уже не стать.
+        (opener?.isConnected
+          ? opener
+          : document.querySelector<HTMLElement>('.yk-main h1, .hx-nav-row.is-active')
+        )?.focus({ preventScroll: true });
+        opener = null;
+      });
+    };
+  }, []);
+}
+
+interface SheetProps {
+  title: string;
+  lead: string;
+  children: ReactNode;
+  foot: ReactNode;
+  /** Строка над заголовком. */
+  above?: ReactNode;
+  note?: ReactNode;
+  /** Тревога: фокус встаёт на заголовок, чтобы Enter сразу после вставки ничего не решил. */
+  alarm?: boolean;
+  onClose: () => void;
+  onEnter?: () => void;
+}
+export function Sheet({ title, lead, children, foot, above, note, alarm = false, onClose, onEnter }: SheetProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLHeadingElement>(null);
+  useReturn();
+  useEffect(() => {
+    if (alarm) return head.current?.focus();
+    const input = box.current?.querySelector('input');
+    (input ?? box.current)?.focus({ preventScroll: true });
+    input?.select();
+  }, [alarm]);
   return (
-    <div className="hx-dialog-layer" onKeyDown={keys}>
+    <div className="hx-dialog-layer" onKeyDown={dialogKeys(box, onClose, onEnter)}>
       <div className="hx-dialog-scrim" onClick={onClose} />
-      <div className="hx-dialog yk-dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t" tabIndex={-1} ref={box}>
+      <div
+        className="hx-dialog yk-dlg"
+        role={alarm ? 'alertdialog' : 'dialog'}
+        aria-modal="true"
+        aria-labelledby="dlg-t"
+        aria-describedby={alarm ? 'dlg-l' : undefined}
+        tabIndex={-1}
+        ref={box}
+      >
         <div className="yk-dlg-in">
-          <h2 id="dlg-t">{title}</h2>
-          <p className="yk-lead">{lead}</p>
+          <header className="yk-dlg-head">
+            {above}
+            <h2 id="dlg-t" tabIndex={-1} ref={head}>
+              {title}
+            </h2>
+            <p className="yk-lead" id="dlg-l">
+              {lead}
+            </p>
+          </header>
           {children}
         </div>
         {note && (

@@ -14,7 +14,7 @@ import {
   type Refusal,
   type Root,
 } from '../core/cert.ts';
-import { cleanFp, isFp, visible } from '../core/text.ts';
+import { cleanFp, isFp, isOurs, short, visible } from '../core/text.ts';
 import { lines, say, type Label, type Say } from '../i18n/say.ts';
 import { writeAtomic } from '../platform/files.ts';
 import type { Places } from '../platform/places.ts';
@@ -47,6 +47,8 @@ import type {
   Via,
   Wrong,
 } from '../shared/model.ts';
+import type { Go } from '../shared/bridge.ts';
+import { replacement } from '../shared/status.ts';
 import type { Lang } from '../shared/langs.ts';
 import { openWith, siteRoot, siteUrl } from './sites.ts';
 import { Store, type CertRecord, type EventRecord, type Skipped, type SourceRecord, type Undo } from './store.ts';
@@ -93,6 +95,8 @@ interface Seen {
 export interface Note {
   title: Label;
   text: Label;
+  /** Что открыть по нажатию. */
+  go?: Go;
 }
 export interface Deps {
   store: Store;
@@ -145,7 +149,9 @@ const names = (l: Installation[]): Label[] => l.map((i) => i.name);
 export class Engine {
   private readonly d: Deps;
   private readonly store: Store;
+  /** Итог последнего полного осмотра. Наполовину осмотренное сюда не попадает: по нему судят окно и просьбы. */
   private seen: Seen[] = [];
+  private chain: Look | undefined;
   private queue: Promise<unknown> = Promise.resolve();
   private busy: Busy | null = null;
   private checkedAt: string | undefined;
@@ -156,6 +162,9 @@ export class Engine {
   /** Приложение закрывают: новых изменений не начинаем. */
   private closing = false;
   private failed: Snapshot['failed'];
+  /** Переменные, о которых открытые терминалы ещё не знают. Живёт до «Готово» или перезапуска. */
+  private unseen = new Set<string>();
+  private wiped: Label | undefined;
   /** Что изменилось в источниках за эту проверку. Уведомление одно на всё, а не на каждый сертификат. */
   private news = { fresh: new Set<string>(), gone: new Map<string, Label>() };
   private roots = new Map<string, string>();
@@ -252,9 +261,13 @@ export class Engine {
         })),
       );
       seen.push(...looks);
-      if (target === this.d.keychain) this.seen = seen.slice();
+      if (target === this.d.keychain) this.chain = looks[0]?.look;
     }
     this.seen = seen;
+    // Оболочка могла просто не ответить: по этому не судим.
+    for (const x of seen)
+      if (x.look.trouble?.kind !== 'unsure' && this.s.accepted[x.inst.id] !== this.stuck(x))
+        delete this.s.accepted[x.inst.id];
     // Пометка в самом инструменте главнее нашей записи: запись могла потеряться вместе с данными.
     for (const x of seen) {
       if (x.inst.id === KEYCHAIN || x.target.whole) continue;
@@ -270,7 +283,7 @@ export class Engine {
   }
   /** Чему доверяет связка ключей. Нужно инструментам, которые смотрят в неё. */
   inKeychain = (): Set<string> | null => {
-    const look = this.seen.find((x) => x.inst.id === KEYCHAIN)?.look;
+    const look = this.chain;
     return look && !look.trouble ? new Set(look.has) : null;
   };
 
@@ -355,7 +368,8 @@ export class Engine {
     if (done) await this.syncEnv();
   }
   private expiry(): void {
-    const soon = this.views().filter((c) => c.decision === 'yes' && c.soon);
+    const views = this.views();
+    const soon = views.filter((c) => c.decision === 'yes' && c.soon);
     for (const c of soon) {
       const now = c.daysLeft >= 0 ? 'soon' : 'over';
       const title = say(`log.${now}`, { cert: c.name });
@@ -363,7 +377,8 @@ export class Engine {
       if (rec.warned === now) continue;
       rec.warned = now;
       this.event('clock', title, now === 'soon' ? say('log.daysLeft', { n: c.daysLeft }) : say('log.noTrust'));
-      this.d.notify?.({ title, text: say('note.replace') });
+      // Замена уже стоит: спрашивать о ней незачем.
+      if (replacement(views, c)?.decision !== 'yes') this.d.notify?.({ title, text: say('note.replace') });
     }
   }
 
@@ -417,11 +432,13 @@ export class Engine {
     const needs = this.seen
       .filter((x) => this.s.owned[x.inst.id]?.some((fp) => this.yes(fp)))
       .flatMap((x) => x.target.needs?.(x.inst) ?? []);
+    const on = needs.filter((n) => !n.file || existsSync(n.file));
     try {
-      await this.d.env.sync(needs.filter((n) => !n.file || existsSync(n.file)));
+      for (const name of await this.d.env.sync(on)) this.unseen.add(name);
     } catch {
       this.d.env.forget();
     }
+    for (const name of this.unseen) if (!on.some((n) => n.name === name)) this.unseen.delete(name);
   }
   /** Отдельные файлы для команды, которую человек выполняет с паролем администратора. */
   private certFiles(): void {
@@ -459,6 +476,8 @@ export class Engine {
       if (stop) return stop;
       const rec = this.s.certs[fp];
       if (!rec || rec.decision === 'yes') return no('gone', say('no.queue'));
+      // Отпечаток из команды самого Yakor совпадёт всегда и ничего не докажет.
+      if (isOurs(typed)) return no('mismatch', say('ask.ours'));
       const got = cleanFp(typed);
       if (!isFp(got) || got !== fp) return no('mismatch', say('no.mismatch'));
       const bad = this.unfit(fp);
@@ -666,6 +685,35 @@ export class Engine {
     this.d.changed?.();
     return { ok: true, text: e.title, event: e.id };
   }
+  /** «Оставить как есть». О лишнем доверии молчать нельзя, поэтому только для своей настройки и администратора. */
+  accept(tools: string[]): Outcome {
+    const all = tools.map((id) => this.seen.find((y) => y.inst.id === id));
+    if (all.some((x) => x && this.owed(x).length)) return no('gone', say('no.accept'));
+    const kinds = all.flatMap((x) => {
+      const kind = x && this.stuck(x);
+      return kind ? [{ id: x.inst.id, name: x.inst.name, kind }] : [];
+    });
+    if (!kinds.length) return no('gone', say('no.toolGone'));
+    for (const { id, kind } of kinds) this.s.accepted[id] = kind;
+    const e = this.event('check', say('log.accepted', { tool: kinds.map((k) => k.name) }), say('log.keptText'), {
+      do: 'accept',
+      tools: kinds.map((k) => k.id),
+    });
+    this.store.save();
+    this.d.changed?.();
+    return { ok: true, text: e.title, event: e.id };
+  }
+  /** Из-за чего Yakor не справится сам: по этому признаку помним, что человек оставил как есть. */
+  private stuck(x: Seen): string | null {
+    const t = x.look.trouble;
+    if (!t || (t.kind !== 'own' && t.kind !== 'admin') || this.owed(x).length) return null;
+    return typeof t.title === 'string' ? t.title : t.title.k;
+  }
+  gotIt(): Outcome {
+    this.unseen.clear();
+    this.d.changed?.();
+    return { ok: true };
+  }
   keep(fp: string): Outcome {
     const rec = this.s.certs[fp];
     if (!rec?.goneAt) return no('gone', say('no.inSource'));
@@ -801,6 +849,7 @@ export class Engine {
     return this.one(async () => {
       const stop = this.guard();
       if (stop) return stop;
+      this.wiped = undefined;
       try {
         const have = this.wanted().length;
         const was = new Set(
@@ -829,6 +878,7 @@ export class Engine {
         if (!r.part) {
           this.s.sources = [];
           this.s.off = {};
+          this.s.accepted = {};
           this.s.broken = {};
         }
         const n = this.wanted().length;
@@ -842,6 +892,8 @@ export class Engine {
         );
         await this.syncEnv();
         if (!r.part) rmSync(this.d.places.yakor, { recursive: true, force: true });
+        if (!r.part && !r.left.length && !r.foreign.length && !r.away.length)
+          this.wiped = lines([say('home.wipedText'), ...this.bye(r.tools)]);
         await this.after();
         return r.part
           ? no('cancelled', say('no.restCerts', { done: e.title }))
@@ -913,6 +965,11 @@ export class Engine {
       await this.pullAll(false);
       return { ok: true, text: say('done.sourcesBack') };
     }
+    if (u.do === 'accept') {
+      for (const id of u.tools) delete this.s.accepted[id];
+      const l = this.seen.filter((x) => u.tools.includes(x.inst.id)).map((x) => x.inst.name);
+      return { ok: true, text: l.length ? say('done.acceptUndone', { tool: l }) : say('no.toolGone') };
+    }
     const rec = this.s.certs[u.fp];
     if (!rec) return no('gone', say('no.certGone'));
     const cert = called(rec);
@@ -957,7 +1014,8 @@ export class Engine {
     const a = parseAddress(url);
     if (!a) return { code: 'wrong' };
     const had = this.fetched.get(a.url + a.rest + a.branch + a.folder);
-    if (had && Date.now() - had.at < 120_000) return { got: had.got };
+    // «Повторить» после пустого ответа должно спросить снова.
+    if (had?.got.roots.length && Date.now() - had.at < 120_000) return { got: had.got };
     try {
       const got = await this.d.git.fetch(a);
       this.fetched.clear();
@@ -975,8 +1033,8 @@ export class Engine {
     return {
       ok: got.roots.length > 0,
       problem: got.roots.length ? undefined : 'empty',
-      branch: got.branch,
-      folder: got.folder,
+      branch: short(got.branch),
+      folder: short(got.folder),
       certs: got.roots.map((c) => ({ fp: c.fp, name: called(c), to: c.to })),
       secrets: got.secrets,
       refused: got.refused.map((x) => ({ name: called(x), why: why(x.why) })),
@@ -1001,6 +1059,7 @@ export class Engine {
             x.folder === r.got.folder,
         );
         if (same) return no('same', say('no.same'));
+        this.wiped = undefined;
         const src: SourceRecord = {
           id: randomUUID(),
           url: a.url,
@@ -1078,8 +1137,14 @@ export class Engine {
       this.d.notify?.({
         title: say('note.fresh'),
         text: say('note.waits', { cert: called(this.s.certs[fresh[0]!]!) }),
+        go: `ask:${fresh[0]!}`,
       });
-    if (n > 1) this.d.notify?.({ title: say('note.freshMany'), text: say('note.waitsMany', { n }) });
+    if (n > 1)
+      this.d.notify?.({
+        title: say('note.freshMany'),
+        text: say('note.waitsMany', { n }),
+        go: `ask:${fresh[0]!}`,
+      });
     const m = gone.length;
     if (m === 1)
       this.d.notify?.({
@@ -1096,7 +1161,7 @@ export class Engine {
   }
   /** Имя источника — это владелец. У двух репозиториев одной компании оно общее, тогда показываем полный путь. */
   private label(src: SourceRecord): string {
-    return this.s.sources.some((x) => x !== src && x.name === src.name) ? src.repo : src.name;
+    return this.s.sources.some((x) => x !== src && x.name === src.name) ? short(src.repo) : short(src.name);
   }
   private unread(src: SourceRecord): Say {
     return say(src.problem?.code === 'denied' ? 'log.denied' : 'log.unread', { name: this.label(src) });
@@ -1263,6 +1328,7 @@ export class Engine {
         this.s.certs[root.fp] = this.record(root, { how: 'file', name: file });
         first ||= root.fp;
       }
+      this.wiped = undefined;
       this.store.save();
       this.d.changed?.();
       return Promise.resolve(first ? { ok: true, fp: first } : no('same', say('no.installed')));
@@ -1400,7 +1466,13 @@ export class Engine {
   private views(): CertView[] {
     const now = Date.now();
     // Порядок групп одинаковый на всех языках: репозитории, файлы, найденное.
-    const rank = (c: CertView) => ['repo', 'file', 'found'].indexOf(c.via.how);
+    const rank = (c: CertView) => (c.source ? -1 : ['repo', 'file', 'found'].indexOf(c.via.how));
+    const name = new Map(this.s.sources.map((x) => [x.id, this.label(x)]));
+    const group = (c: CertView) => (c.source && name.get(c.source)) ?? c.group;
+    /** Где он сейчас, а убранный — откуда убрали, если тот репозиторий ещё подключён. */
+    const home = (c: CertRecord) =>
+      this.s.sources.find((x) => c.sources.includes(x.id)) ??
+      this.s.sources.find((x) => c.via.how === 'repo' && x.repo === c.via.repo && hostName(x.host) === c.via.host);
     return Object.entries(this.s.certs)
       .filter(([, c]) => !c.hidden)
       .map(([fp, c]) => {
@@ -1421,13 +1493,14 @@ export class Engine {
           decision,
           via,
           group: via.how === 'repo' ? `repo ${via.name}` : via.how,
+          source: home(c)?.id,
           commit,
           installedAt,
           goneAt,
           kept,
         };
       })
-      .sort((a, b) => rank(a) - rank(b) || a.group.localeCompare(b.group, 'en') || b.from.localeCompare(a.from));
+      .sort((a, b) => rank(a) - rank(b) || group(a).localeCompare(group(b), 'en') || b.from.localeCompare(a.from));
   }
   /** Что сказать про инструмент, с которым Yakor не справится сам. */
   private trouble(x: Seen, yes: string[]): ToolView['trouble'] {
@@ -1441,6 +1514,7 @@ export class Engine {
           title: say('trouble.torn'),
           text: say('trouble.tornText', { certs }),
           fp: owed[0],
+          certs,
         };
       return {
         kind: 'left',
@@ -1470,7 +1544,8 @@ export class Engine {
       const { id, kind, name, detail, who, where, versions } = x.inst;
       const pairs = Object.fromEntries(certs.map((c) => [c.fp, this.pair(x, c.fp)]));
       const trouble = this.trouble(x, yes);
-      return { id, kind, name, detail, who, where, versions, ...x.target.words(x.inst), trouble, pairs };
+      const accepted = !!this.s.accepted[id] && this.s.accepted[id] === this.stuck(x);
+      return { id, kind, name, detail, who, where, versions, ...x.target.words(x.inst), trouble, accepted, pairs };
     });
     const at = Object.entries(this.s.broken).sort((a, b) => a[1].localeCompare(b[1]))[0];
     const last = this.seen.find((x) => x.inst.id === at?.[0]);
@@ -1491,10 +1566,11 @@ export class Engine {
         id: x.id,
         name: this.label(x),
         host: hostName(x.host),
-        repo: x.repo,
-        branch: x.branch,
-        folder: x.folder,
-        certs: certs.filter((c) => this.s.certs[c.fp]!.sources.includes(x.id)).length,
+        repo: short(x.repo),
+        branch: short(x.branch),
+        folder: short(x.folder),
+        // Один сертификат может лежать в двух репозиториях, а в списке он показан один раз.
+        certs: certs.filter((c) => c.source === x.id || this.s.certs[c.fp]!.sources.includes(x.id)).length,
         commit: x.commit,
         checkedAt: x.checkedAt,
         problem: x.problem && { code: x.problem.code, since: x.problem.since, told: !!x.problem.told },
@@ -1516,6 +1592,14 @@ export class Engine {
       macLang: this.d.lang,
       // Удалённые инструменты не в счёт: убирать в них нечего.
       mine: this.seen.some((x) => this.s.owned[x.inst.id]?.length),
+      fresh: this.seen
+        .filter((x) => x.target.needs?.(x.inst).some((n) => this.unseen.has(n.name)))
+        .filter((x) => {
+          const l = yes.map((fp) => this.pair(x, fp));
+          return l.includes('ok') && l.every((p) => p === 'ok' || p === 'none');
+        })
+        .map((x) => x.inst.id),
+      wiped: certs.length || this.s.sources.length ? undefined : this.wiped,
       busy: this.busy,
       broken: last && at ? { tool: last.inst.name, at: at[1] } : undefined,
       failed: this.failed,

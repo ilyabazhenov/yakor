@@ -1,6 +1,11 @@
+/**
+ * Целый отпечаток в чужом тексте: имени файла, сертификата, репозитория. Сокращаем его: списанный с нашего экрана
+ * отпечаток прошёл бы сверку, а назвал его тот, кто прислал сертификат.
+ */
+export const short = (s: string): string => s.replace(/(?:[0-9a-f][\s:_.-]*){64,}/gi, (x) => `${x.slice(0, 4)}…`);
 /** Управляющие, невидимые и меняющие направление знаки показываем кодом: именем сертификата можно обмануть глаз. */
 export function visible(s: string, max = 120): string {
-  const out = [...s]
+  const out = [...short(s)]
     .map((c) => (/[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/u.test(c) ? `\\u{${c.codePointAt(0)!.toString(16)}}` : c))
     .join('')
     .trim();
@@ -19,3 +24,8 @@ export function cleanFp(s: string): string {
     .toUpperCase();
 }
 export const isFp = (s: string): boolean => /^[0-9A-F]{64}$/.test(s);
+/**
+ * След самого Yakor: так подписаны его записи в Java, строки в файлах и команды, которые он показывает.
+ * Для сверки такой отпечаток не годится: его посчитал Yakor, а не назвала компания.
+ */
+export const isOurs = (s: string): boolean => /yakor[\s:/-]*(?:certs\/)?[0-9a-f]{64}/i.test(s);

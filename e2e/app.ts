@@ -9,7 +9,7 @@ export interface Yakor {
   page: Page;
   data: string;
   known: Known;
-  /** Команда поддельному Mac: `deny`, `allow`, `hang`, `break`. */
+  /** Команда поддельному Mac: `deny`, `allow`, `hang`, `break`, `slip`, `typed`, `down`, `up`. */
   order: (what: string) => Promise<void>;
   /** Что «выберет» человек в окне выбора файла. `null` — передумает. */
   willPick: (body: string | null) => Promise<void>;

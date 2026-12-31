@@ -22,6 +22,7 @@ import { release } from 'node:os';
 import { setLang, t, tell } from '../i18n/index.ts';
 import { pickLang, type Lang } from '../shared/langs.ts';
 import type { Go, UpdateAction, UpdateView } from '../shared/bridge.ts';
+import { matters, yes, type Matter } from '../shared/status.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { valid } from '../shared/requests.ts';
 import { UPDATE_KEYS } from '../shared/update-keys.ts';
@@ -86,7 +87,7 @@ const engine = new EngineHost(
       speak(l);
       if (test || !Notification.isSupported()) return;
       const x = new Notification({ title: tell(n.title), body: tell(n.text), silent: true });
-      x.on('click', () => show('home'));
+      x.on('click', () => show(n.go && GO.test(n.go) ? n.go : 'home'));
       x.show();
     },
   },
@@ -134,6 +135,8 @@ function reveal(): void {
   app.focus({ steal: true });
 }
 let fell = 0;
+/** Куда можно перейти по просьбе страницы, окошка или уведомления. */
+const GO = /^(home|certs|source:[\w-]{1,80}|log|set(?::(?:sites|updates))?|ask:[0-9A-F]{64})$/;
 function show(go?: Go): void {
   pop?.hide();
   if (!win || win.isDestroyed()) {
@@ -144,7 +147,7 @@ function show(go?: Go): void {
       minHeight: 560,
       title: 'Yakor',
       titleBarStyle: 'hiddenInset',
-      trafficLightPosition: { x: 18, y: 19 },
+      trafficLightPosition: { x: 16, y: 18 },
       backgroundColor: '#00000000',
       show: false,
       webPreferences: web(),
@@ -209,33 +212,20 @@ function showTray(): void {
 }
 
 let was = '';
-/** Точка у значка: есть поломка или что-то ждёт решения. */
+/** Точка у значка: человеку есть что сделать. Отменил сам или осталось открыть терминал — это не беда. */
 function mark(s: Snapshot): void {
   if (!tray) return;
-  const wait = s.certs.some((c) => c.decision === 'wait' || (c.decision === 'yes' && c.goneAt && !c.kept));
-  const left = s.tools.some((t) => t.trouble?.kind === 'left');
-  const deaf = s.sources.some((x) => x.problem?.told);
-  const now = s.damaged || s.broken || wait || left || deaf ? 'mark' : 'plain';
-  tray.setToolTip(
-    !s.ready
-      ? 'Yakor'
-      : s.damaged
-        ? t('tip.damaged')
-        : s.broken
-          ? t('tip.lost', { tool: s.broken.tool })
-          : wait
-            ? t('tip.wait')
-            : left
-              ? t('tip.left')
-              : deaf
-                ? t('tip.unread')
-                : s.certs.some((c) => c.decision === 'yes')
-                  ? t('tip.fine')
-                  : t('tip.none'),
-  );
+  const [first] = matters(s);
+  const now = first && first.is !== 'off' && first.is !== 'fresh' ? 'mark' : 'plain';
+  tray.setToolTip(tip(s, first));
   if (now === was) return;
   was = now;
   tray.setImage(trayIcon(now === 'mark'));
+}
+function tip(s: Snapshot, first: Matter | undefined): string {
+  if (first?.is === 'lost') return t('tip.lost', { tool: first.tools[0]!.name });
+  if (first) return t(first.is === 'deaf' ? 'tip.unread' : `tip.${first.is}`);
+  return !s.ready ? 'Yakor' : t(yes(s).length ? 'tip.fine' : 'tip.none');
 }
 function trayIcon(marked: boolean) {
   const i = nativeImage.createFromPath(join(here, '../assets', marked ? 'trayMarkTemplate.png' : 'trayTemplate.png'));
@@ -249,7 +239,7 @@ function applySettings(s: Snapshot): void {
   if (!s.ready || s.damaged) return;
   updates.setAuto(s.settings.autoUpdate);
   // Запуск при входе нужен, только когда есть что поддерживать или доубрать.
-  const want = s.settings.login && (s.mine || s.certs.some((c) => c.decision === 'yes'));
+  const want = s.settings.login && (s.mine || yes(s).length > 0);
   if (!app.isPackaged || want === login) return;
   login = want;
   if (app.getLoginItemSettings().openAtLogin !== want) app.setLoginItemSettings({ openAtLogin: want });
@@ -287,10 +277,10 @@ ipcMain.handle('update', (e, a: UpdateAction) => {
 });
 ipcMain.handle('update-state', (e) => (mine(e) ? updates.view : null));
 ipcMain.on('open', (e, go: unknown) => {
-  if (mine(e) && typeof go === 'string' && /^(home|certs|sources|log|set|ask:[0-9A-F]{64})$/.test(go)) show(go as Go);
+  if (mine(e) && typeof go === 'string' && GO.test(go)) show(go as Go);
 });
 ipcMain.on('tray-size', (e, h: unknown) => {
-  if (mine(e) && pop && typeof h === 'number' && h > 40 && h < 600) pop.setSize(340, Math.ceil(h));
+  if (mine(e) && pop && typeof h === 'number' && h > 40) pop.setSize(340, Math.min(600, Math.ceil(h)));
 });
 
 /** Страница никуда не ходит, ничего не открывает и ни о чём не просит систему. */
@@ -309,7 +299,7 @@ function menu(): void {
         label: 'Yakor',
         submenu: [
           { role: 'about', label: t('menu.about') },
-          { label: t('menu.updates'), enabled: app.isPackaged, click: () => { show('set'); void updates.check(); } }, // prettier-ignore
+          { label: t('menu.updates'), enabled: app.isPackaged, click: () => { show('set:updates'); void updates.check(); } }, // prettier-ignore
           { type: 'separator' },
           { label: t('menu.settings'), accelerator: 'Cmd+,', click: go('set') },
           { type: 'separator' },
@@ -337,7 +327,6 @@ function menu(): void {
           [
             [t('nav.home'), 'home'],
             [t('nav.certs'), 'certs'],
-            [t('nav.sources'), 'sources'],
             [t('nav.log'), 'log'],
           ] as const
         ).map(([label, g], i) => ({ label, accelerator: `Cmd+${i + 1}`, click: go(g) })),

@@ -5,7 +5,7 @@ import { byVersion, list, real, text, writeAtomic } from '../platform/files.ts';
 import type { ShellEnv } from '../platform/mac/shell-env.ts';
 import type { Places } from '../platform/places.ts';
 import type { Cert, Change, Installation, Look, Target } from '../platform/types.ts';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 
 const VAR = 'NODE_EXTRA_CA_CERTS';
 export interface Found {
@@ -76,12 +76,22 @@ export class NodeTool implements Target {
   }
 
   async inspect(_: Installation, want: Cert[]): Promise<Look> {
-    const trouble = await this.env.trouble(VAR, this.file);
     const value = await this.env.value(VAR);
     // Своя переменная человека может указывать на файл, где нужные сертификаты уже есть.
-    const inside = new Set(value ? fpsIn(text(value.replace(/^~/, this.at.home)) ?? '') : []);
+    const file = value.replace(/^~/, this.at.home);
+    const body = value ? text(file) : null;
+    const inside = new Set(fpsIn(body ?? ''));
     const has = want.filter((c) => inside.has(c.fp)).map((c) => c.fp);
-    return { has, trouble };
+    // Папку и закрытый файл не прочесть, но сказать, что их нет, нельзя.
+    const own =
+      body === null
+        ? existsSync(file)
+          ? 'trouble.ownText'
+          : 'trouble.ownNoFile'
+        : has.length < want.length
+          ? 'trouble.ownLess'
+          : 'trouble.ownText';
+    return { has, trouble: await this.env.trouble(VAR, this.file, want.length ? own : undefined) };
   }
 
   apply(_: Installation, { keep }: Change): Promise<void> {

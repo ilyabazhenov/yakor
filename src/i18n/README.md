@@ -43,7 +43,6 @@
 | закрытый ключ                   | private key         | privater Schlüssel        | clave privada               | clé privée                 | chave privada              | 私钥       |
 | отпечаток                       | fingerprint         | Fingerabdruck             | huella digital              | empreinte                  | impressão digital          | 指纹       |
 | доверять                        | trust               | vertrauen                 | confiar en                  | faire confiance à          | confiar em                 | 信任       |
-| источник                        | source              | Quelle                    | fuente                      | source                     | fonte                      | 来源       |
 | репозиторий                     | repository          | Repository                | repositorio                 | dépôt                      | repositório                | 仓库       |
 | инструмент                      | tool                | Tool                      | herramienta                 | outil                      | ferramenta                 | 工具       |
 | команда безопасности            | security team       | Sicherheitsteam           | equipo de seguridad         | équipe sécurité            | equipe de segurança        | 安全团队   |

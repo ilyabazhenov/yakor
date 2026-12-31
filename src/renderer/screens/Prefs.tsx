@@ -1,13 +1,14 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n/index.ts';
 import { LANGS, type Lang, type LangChoice } from '../../shared/langs.ts';
 import type { UpdateView } from '../../shared/bridge.ts';
 import type { Settings, SiteView, Snapshot } from '../../shared/model.ts';
 import { Switch } from '../kit/Choice';
 import { SelectInput, StatusLine, TextInput } from '../kit/Field';
-import { Icon } from '../kit/Icon';
-import { Act, Bar100, Ok, Page, State, type Ctx } from '../parts';
-import { checked, nights, shortDay, yes } from '../words.ts';
+import { Icon, type IconName } from '../kit/Icon';
+import { Act, Bar100, dialogKeys, Ok, State, useReturn, type Ctx } from '../parts';
+import { yes } from '../../shared/status.ts';
+import { checked, nights, shortDay } from '../words.ts';
 
 function Row({
   title,
@@ -64,7 +65,7 @@ function Language({ s, x }: { s: Snapshot; x: Ctx }) {
   const all = (Object.keys(LANGS) as Lang[]).map((value) => ({ value, label: LANGS[value] }));
   return (
     <section>
-      <h3>{t('set.lang')}</h3>
+      <h4>{t('set.lang')}</h4>
       <div className="yk-list">
         <Row title={<label htmlFor={id}>{t('set.langApp')}</label>} text={t('set.langText')}>
           <SelectInput
@@ -208,7 +209,6 @@ function Sites({ s, x }: { s: Snapshot; x: Ctx }) {
           : t('set.siteAny');
   return (
     <section>
-      <h3>{t('set.sites')}</h3>
       <p className="yk-net yk-sites-lead">{t('set.sitesText')}</p>
       {s.sites.length > 0 && (
         <div className="yk-list yk-sites">
@@ -270,49 +270,150 @@ export function useUpdate(): UpdateView | null {
   return u;
 }
 
-export function Prefs({ s, x, u }: { s: Snapshot; x: Ctx; u: UpdateView | null }) {
-  const none = !s.mine && !yes(s).length && !s.sources.length;
-  const id = useId();
+export type SetPage = 'general' | 'sites' | 'updates' | 'wipe';
+const PAGES: [SetPage, IconName, 'set.general' | 'set.sites' | 'set.updates' | 'set.wipe'][] = [
+  ['general', 'sliders', 'set.general'],
+  ['sites', 'globe', 'set.sites'],
+  ['updates', 'download', 'set.updates'],
+  ['wipe', 'trash', 'set.wipe'],
+];
+
+function General({ s, x }: { s: Snapshot; x: Ctx }) {
   return (
-    <Page title={t('nav.set')}>
+    <>
       <Language s={s} x={x} />
       <section>
-        <h3>{t('set.updates')}</h3>
-        <div className="yk-list">
-          {u && <Update s={s} u={u} />}
-          <Toggle
-            s={s}
-            x={x}
-            id="autoUpdate"
-            title={t('set.auto')}
-            text={t(s.settings.autoUpdate ? 'set.autoOn' : 'set.autoOff')}
-          />
-        </div>
-        {u && <p className="hx-field-note yk-under-list">{t('set.version', { version: u.version })}</p>}
-      </section>
-      <section>
-        <h3>{t('set.background')}</h3>
+        <h4>{t('set.background')}</h4>
         <div className="yk-list">
           <Toggle s={s} x={x} id="login" title={t('set.login')} text={t('set.loginText')} />
           <Toggle s={s} x={x} id="hourly" title={t('set.hourly')} text={t('set.hourlyText')} />
           <Toggle s={s} x={x} id="notify" title={t('set.notify')} text={t('set.notifyText')} />
         </div>
       </section>
-      <Sites s={s} x={x} />
       <section>
-        <h3>{t('set.net')}</h3>
+        <h4>{t('set.net')}</h4>
         <p className="yk-net">{t('set.netText')}</p>
       </section>
-      <section aria-labelledby={id}>
-        <h3 id={id}>{t('set.wipe')}</h3>
-        <div className="yk-list">
-          <Row title={t('set.wipeTitle')} text={t(none ? 'set.wipeNone' : 'set.wipeText')}>
-            <Act variant="danger" dis={none || !!s.busy} onClick={() => void x.send('wipe', null)}>
-              {t('set.wipeAct')}
-            </Act>
-          </Row>
+    </>
+  );
+}
+function Updates({ s, x, u }: { s: Snapshot; x: Ctx; u: UpdateView | null }) {
+  return (
+    <section>
+      <div className="yk-list">
+        {u && <Update s={s} u={u} />}
+        <Toggle
+          s={s}
+          x={x}
+          id="autoUpdate"
+          title={t('set.auto')}
+          text={t(s.settings.autoUpdate ? 'set.autoOn' : 'set.autoOff')}
+        />
+      </div>
+      {u && <p className="hx-field-note yk-under-list">{t('set.version', { version: u.version })}</p>}
+    </section>
+  );
+}
+function Wipe({ s, x }: { s: Snapshot; x: Ctx }) {
+  const none = !s.mine && !yes(s).length && !s.sources.length;
+  return (
+    <div className="yk-list">
+      <Row title={t('set.wipeTitle')} text={t(none ? 'set.wipeNone' : 'set.wipeText')}>
+        <Act
+          variant="danger"
+          dis={none || !!s.busy}
+          onClick={() => {
+            void x.send('wipe', null);
+            // Ход и итог показывает обзор.
+            x.go('home');
+          }}
+        >
+          {t('set.wipeAct')}
+        </Act>
+      </Row>
+    </div>
+  );
+}
+
+/** Настройки — окно поверх раздела: место, где человек работал, остаётся под ним. */
+export function Prefs({
+  s,
+  x,
+  u,
+  at,
+  setAt,
+  close,
+}: {
+  s: Snapshot;
+  x: Ctx;
+  u: UpdateView | null;
+  at: SetPage;
+  setAt: (p: SetPage) => void;
+  close: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useReturn();
+  useEffect(() => {
+    // Адрес сайта вводят сразу, на остальных страницах сначала выбирают.
+    const find = (q: string) => box.current?.querySelector<HTMLElement>(q);
+    (find('[data-in=site]') ?? find('.hx-set-item.is-active'))?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div className="hx-dialog-layer yk-set-layer" onKeyDown={dialogKeys(box, close)}>
+      <div className="hx-dialog-scrim" onClick={close} />
+      <div
+        className="hx-dialog hx-settings"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        tabIndex={-1}
+        ref={box}
+      >
+        <nav className="hx-set-nav" aria-label={t('set.pages')}>
+          <h2 className="hx-set-title" id={id}>
+            {t('nav.set')}
+          </h2>
+          <div className="hx-set-group">
+            {PAGES.map(([page, icon, name]) => (
+              <button
+                key={page}
+                className={`hx-nav-row hx-set-item${at === page ? ' is-active' : ''}`}
+                aria-current={at === page ? 'page' : undefined}
+                onClick={() => setAt(page)}
+              >
+                <Icon name={icon} />
+                <span className="grow">{t(name)}</span>
+                {page === 'updates' && u?.phase === 'forged' && (
+                  <span className="yk-navbad">
+                    <Icon name="alert" />
+                    <span className="sr-only">{t('nav.updateBad')}</span>
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </nav>
+        <div className="hx-set-pane">
+          <div className="hx-set-body" key={at}>
+            <div className="hx-settings-section yk-set-page">
+              <h3 className="hx-settings-heading">{t(PAGES.find(([p]) => p === at)![2])}</h3>
+              {at === 'general' ? (
+                <General s={s} x={x} />
+              ) : at === 'sites' ? (
+                <Sites s={s} x={x} />
+              ) : at === 'updates' ? (
+                <Updates s={s} x={x} u={u} />
+              ) : (
+                <Wipe s={s} x={x} />
+              )}
+            </div>
+          </div>
         </div>
-      </section>
-    </Page>
+        <span className="hx-set-close">
+          <Act variant="ghost" icon="x" label={t('ui.close')} tipAlign="end" onClick={close} />
+        </span>
+      </div>
+    </div>
   );
 }
