@@ -97,6 +97,7 @@ export const en: Words = {
   'why.not-root': 'it’s an intermediate certificate; the site sends it itself',
   'why.bad-signature': 'the signature doesn’t match',
   'why.weak-key': 'the key is too short',
+  'why.odd-key': 'this type of key isn’t supported yet',
   'why.expired': 'it has expired',
   'why.not-yet': 'it isn’t valid yet',
   'why.secret': 'the file may contain a private key',

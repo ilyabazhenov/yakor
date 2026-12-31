@@ -17,8 +17,10 @@ Yakor reads a plain Git repository. There is nothing to install in it.
 ## Which certificates work
 
 - A root: issued to itself, with a valid signature and the right to sign other certificates.
-- An RSA key of 2048 bits or more, or P-256 and stronger.
+- An RSA key of 2048 bits or more, P-256, P-384 or P-521. Yakor doesn’t support post-quantum keys (ML-DSA) yet.
 - Already valid and not yet expired.
+
+For a new root, choose P-384 or RSA of 3072 bits or more. From March 15, 2027, Chrome [stops trusting](https://blog.google/security/keeping-https-connections-safe-in-chrome/) public certificate authorities with P-256 keys. Company roots are not affected, but P-256 is no longer a good choice for a new one.
 
 ## Where people get the fingerprint
 

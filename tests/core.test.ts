@@ -31,7 +31,8 @@ describe('сертификаты', () => {
     expect(why({ days: [from(-30), from(-1)] })).toEqual(['expired']);
     expect(why({ days: [from(2), from(9)] })).toEqual(['not-yet']);
     expect(why({ key: ['-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:1024'] })).toEqual(['weak-key']);
-    expect(why({ key: ['-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:secp224r1'] })).toEqual(['weak-key']);
+    expect(why({ key: ['-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:secp224r1'] })).toEqual(['odd-key']);
+    expect(why({ key: ['-algorithm', 'ED25519'] })).toEqual(['odd-key']);
     expect(why({ key: ['-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048'] })).toEqual([]);
   });
   it('замечает подменённую подпись', () => {

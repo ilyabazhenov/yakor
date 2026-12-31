@@ -4,7 +4,7 @@ import { t, tell } from '../i18n/index.ts';
 import { say, type Label } from '../i18n/say.ts';
 import { StatusLine, TextInput } from './kit/Field';
 import { Icon } from './kit/Icon';
-import { Act, Hex, Kv, Quiet, Rich, Sheet, State, type Ctx } from './parts';
+import { Act, Hex, Kv, Quiet, Rich, Sheet, SIGN, State, type Ctx } from './parts';
 import { verdict } from './verdict.ts';
 import { day, left, origin, problem, unfit, when } from './words.ts';
 
@@ -120,17 +120,17 @@ export function CertDialog({
             ) : (
               <>
                 <span className="yk-pull">
-                  <Act variant="ghost" big onClick={close}>
+                  <Act variant="ghost" big icon={null} onClick={close}>
                     {t('ask.later')}
                   </Act>
                 </span>
                 <span className="grow" />
               </>
             )}
-            <Act big onClick={busy ? leave : () => setAgain(true)}>
+            <Act big icon={busy ? null : SIGN.edit} onClick={busy ? leave : () => setAgain(true)}>
               {busy ? t('ask.stop') : t('alarm.again')}
             </Act>
-            <Act variant="primary" big busy={!!busy} onClick={decline}>
+            <Act variant="primary" big icon={SIGN.refuse} busy={!!busy} onClick={decline}>
               {t('ask.no')}
             </Act>
           </>
@@ -187,17 +187,24 @@ export function CertDialog({
           ) : (
             <>
               <span className="yk-pull">
-                <Act variant="ghost" big onClick={decline}>
+                <Act variant="ghost" big icon={SIGN.refuse} onClick={decline}>
                   {t('ask.no')}
                 </Act>
               </span>
               <span className="grow" />
             </>
           )}
-          <Act big dis={late} onClick={leave}>
+          <Act big icon={null} dis={late} onClick={leave}>
             {busy ? t('ask.stop') : t('ask.later')}
           </Act>
-          <Act variant="primary" big dis={!same} busy={busy === 'install'} onClick={() => void install()}>
+          <Act
+            variant="primary"
+            big
+            icon={SIGN.install}
+            dis={!same}
+            busy={busy === 'install'}
+            onClick={() => void install()}
+          >
             {t('ask.yes')}
           </Act>
         </>
@@ -236,7 +243,7 @@ export function CertDialog({
                 )}
               </span>
               {v.cert.decision === 'wait' && (
-                <Act dis={!!busy} onClick={() => jump(v.cert.fp)}>
+                <Act icon={SIGN.verify} dis={!!busy} onClick={() => jump(v.cert.fp)}>
                   {t('ask.otherGo')}
                 </Act>
               )}
@@ -270,10 +277,10 @@ export function WrongDialog({ w, x, close }: { w: Wrong; x: Ctx; close: () => vo
       foot={
         <>
           <span className="grow" />
-          <Act big onClick={close}>
+          <Act big icon={null} onClick={close}>
             {t('ui.close')}
           </Act>
-          <Act variant="primary" big onClick={x.addFile}>
+          <Act variant="primary" big icon={SIGN.file} onClick={x.addFile}>
             {t('wrong.other')}
           </Act>
         </>
@@ -334,15 +341,22 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
       foot={
         <>
           <span className="yk-pull">
-            <Act variant="ghost" big onClick={x.addFile}>
+            <Act variant="ghost" big icon={SIGN.file} onClick={x.addFile}>
               {t('home.pick')}
             </Act>
           </span>
           <span className="grow" />
-          <Act big onClick={close}>
+          <Act big icon={null} onClick={close}>
             {t('add.cancel')}
           </Act>
-          <Act variant="primary" big dis={!good && !retry} busy={busy} onClick={main}>
+          <Act
+            variant="primary"
+            big
+            icon={retry ? SIGN.check : SIGN.connect}
+            dis={!good && !retry}
+            busy={busy}
+            onClick={main}
+          >
             {t(retry ? 'ui.retry' : 'ui.connectShort')}
           </Act>
         </>

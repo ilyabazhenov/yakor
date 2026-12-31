@@ -66,6 +66,7 @@ const WRONG: Record<Refusal, Wrong['kind']> = {
   'not-ca': 'plain',
   'not-root': 'middle',
   'weak-key': 'weak',
+  'odd-key': 'unsure',
   expired: 'expired',
   'not-yet': 'early',
 };
@@ -78,8 +79,6 @@ function wrongFile(body: Buffer, refused: Read['refused']): Wrong | undefined {
   if (!x) return { kind: 'damaged' };
   const face = faceOf(x);
   if (one.why === 'not-ca' && face.site) return { ...face, kind: 'site' };
-  // «Слабый» верно только для RSA. Остальные ключи не слабые, а незнакомые.
-  if (one.why === 'weak-key' && x.publicKey.asymmetricKeyType !== 'rsa') return { ...face, kind: 'unsure' };
   return { ...face, kind: WRONG[one.why] };
 }
 /** Сеть и VPN пропадают часто. Непонятный сбой тоже может пройти сам. */

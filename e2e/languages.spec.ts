@@ -117,6 +117,32 @@ for (const lang of langs)
       expect(bad).toEqual([]);
     });
 
+/** Тестовая сборка не обновляется, поэтому состояние обновления присылаем сами. */
+for (const lang of langs)
+  test(`${lang}: обновление в узком окне — ничего не обрезано`, async ({ open }) => {
+    const { page, app } = await open('ok', { YAKOR_TEST_LANG: lang });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(760, 560));
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(760);
+    await page.locator('.yk-foot .hx-nav-row').last().click();
+    await page.locator('.hx-set-item').nth(2).click();
+    const bad: string[] = [];
+    for (const phase of ['found', 'ready', 'offline', 'failed', 'forged', 'latest']) {
+      await app.evaluate(({ BrowserWindow }, u) => BrowserWindow.getAllWindows()[0]!.webContents.send('updated', u), {
+        phase,
+        version: '0.1.0',
+        next: '0.2.0',
+      });
+      const buttons = page.locator('.yk-upd > .hx-btn');
+      await expect(buttons).toHaveCount(phase === 'failed' ? 2 : 1);
+      // Слово, которое шире своей колонки, режется посередине.
+      expect(await page.locator('.yk-upd > .yk-cell').evaluate((e) => e.clientWidth)).toBeGreaterThan(150);
+      bad.push(...(await cut(page)).map((x) => `${phase} — ${x}`));
+      if (process.env.YAKOR_SHOTS)
+        await page.screenshot({ path: `${process.env.YAKOR_SHOTS}/update-${lang}-${phase}.png` });
+    }
+    expect(bad).toEqual([]);
+  });
+
 for (const lang of langs)
   test(`${lang}: файл не подошёл — ничего не обрезано`, async ({ open }) => {
     const { page, app, willPick } = await open('first', { YAKOR_TEST_LANG: lang });

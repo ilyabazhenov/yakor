@@ -4,7 +4,7 @@ import { count, except, matters, replacement, waits, yes, type Matter } from '..
 import { t, tell } from '../../i18n/index.ts';
 import { Icon, type IconName } from '../kit/Icon';
 import { Spinner } from '../kit/Spinner';
-import { Act, Bar100, Kv, Ok, Page, Quiet, Rich, State, Tile, TOOL_ICON, type Ctx } from '../parts';
+import { Act, Bar100, Kv, Ok, Page, Quiet, Rich, SIGN, State, Tile, TOOL_ICON, type Ctx } from '../parts';
 import { useCopy } from '../store.ts';
 import { masked } from '../verdict.ts';
 import { checked, day, next, noticed, when } from '../words.ts';
@@ -92,7 +92,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
       return (
         <Hero kind="bad" eyebrow={t('home.ask')} title={t('home.damaged')} text={t('home.damagedText')}>
           <Acts>
-            <Act {...big} onClick={() => void x.send('reset', null)}>
+            <Act {...big} icon={SIGN.redo} onClick={() => void x.send('reset', null)}>
               {t('home.startOver')}
             </Act>
           </Acts>
@@ -107,7 +107,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
           text={t('home.tornText')}
         >
           <Acts>
-            <Act {...big} onClick={() => void x.send('remove', { fp: first.fp })}>
+            <Act {...big} icon={SIGN.remove} onClick={() => void x.send('remove', { fp: first.fp })}>
               {t('home.remove')}
             </Act>
           </Acts>
@@ -123,10 +123,10 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
           text={t('home.goneText')}
         >
           <Acts>
-            <Act {...big} onClick={() => void x.send('remove', { fp: cert.fp })}>
+            <Act {...big} icon={SIGN.remove} onClick={() => void x.send('remove', { fp: cert.fp })}>
               {t('ui.removeAll')}
             </Act>
-            <Act variant="ghost" big onClick={() => void x.send('keep', { fp: cert.fp })}>
+            <Act variant="ghost" big icon={SIGN.keep} onClick={() => void x.send('keep', { fp: cert.fp })}>
               {t('ui.keep')}
             </Act>
           </Acts>
@@ -148,7 +148,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
             text={tell(s.failed.text)}
           >
             <Acts>
-              <Act {...big} onClick={() => void x.send('fix', null)}>
+              <Act {...big} icon={SIGN.check} onClick={() => void x.send('fix', null)}>
                 {t('ui.retry')}
               </Act>
             </Acts>
@@ -162,7 +162,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
       return (
         <Hero kind="bad" eyebrow={s.broken ? noticed(s.broken.at) : t('home.toFix')} title={title} text={why}>
           <Acts>
-            <Act {...big} onClick={() => void x.send('fix', null)}>
+            <Act {...big} icon={SIGN.install} onClick={() => void x.send('fix', null)}>
               {t('ui.fix')}
             </Act>
             <Quiet>{t('home.willAdd', { n: one ? m : n })}</Quiet>
@@ -182,7 +182,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
       return (
         <Hero kind="attn" eyebrow={t('home.ask')} title={title} text={text}>
           <Acts>
-            <Act {...big} onClick={() => x.go(`ask:${certs[0]!.fp}`)}>
+            <Act {...big} icon={SIGN.verify} onClick={() => x.go(`ask:${certs[0]!.fp}`)}>
               {!n && m > 1 ? t('home.lookFirst') : t('ui.verify')}
             </Act>
           </Acts>
@@ -221,7 +221,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
       return (
         <Hero kind="attn" eyebrow={t('home.help')} title={t('home.site')} text={tell(first.tools[0]!.trouble!.text)}>
           <Acts>
-            <Act big onClick={() => x.go('set:sites')}>
+            <Act big iconRight={SIGN.go} onClick={() => x.go('set:sites')}>
               {t('home.siteOpen')}
             </Act>
           </Acts>
@@ -237,7 +237,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
           text={t('home.sourceText')}
         >
           <Acts>
-            <Act {...big} dis={false} onClick={() => x.go(`source:${src!.id}`)}>
+            <Act {...big} iconRight={SIGN.go} dis={false} onClick={() => x.go(`source:${src!.id}`)}>
               {t('ui.what')}
             </Act>
           </Acts>
@@ -263,7 +263,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
           text={t('home.offText')}
         >
           <Acts>
-            <Act big dis={!!s.busy} onClick={() => void x.send('redo', { tool: one ? id : '*' })}>
+            <Act big icon={SIGN.redo} dis={!!s.busy} onClick={() => void x.send('redo', { tool: one ? id : '*' })}>
               {t('home.redo')}
             </Act>
           </Acts>
@@ -274,7 +274,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
       return (
         <Hero kind="ok" eyebrow={t('home.freshDone', { n })} title={t('home.fresh')} text={t('home.freshText')}>
           <Acts>
-            <Act {...big} dis={false} onClick={() => void x.send('gotIt', null)}>
+            <Act {...big} icon={SIGN.keep} dis={false} onClick={() => void x.send('gotIt', null)}>
               {t('home.gotIt')}
             </Act>
           </Acts>
@@ -296,7 +296,7 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
     return (
       <Hero kind="ok" eyebrow={seen} title={t('log.wiped')} text={tell(s.wiped)}>
         <Acts>
-          <Act big onClick={x.addRepo}>
+          <Act big icon={SIGN.connect} onClick={x.addRepo}>
             {t('ui.connect')}
           </Act>
         </Acts>
@@ -311,11 +311,11 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
     >
       <Acts>
         {s.sources.length ? (
-          <Act big onClick={() => x.go('certs')}>
+          <Act big iconRight={SIGN.go} onClick={() => x.go('certs')}>
             {t('home.openCerts')}
           </Act>
         ) : (
-          <Act variant="primary" big onClick={x.addRepo}>
+          <Act variant="primary" big icon={SIGN.connect} onClick={x.addRepo}>
             {t('ui.connect')}
           </Act>
         )}
@@ -344,7 +344,7 @@ function Command({ s, text }: { s: Snapshot; text: string }) {
         {shown}
       </code>
       {long && !whole && (
-        <Act variant="ghost" onClick={() => setWhole(true)}>
+        <Act variant="ghost" icon={SIGN.more} onClick={() => setWhole(true)}>
           {t('home.whole')}
         </Act>
       )}
@@ -352,14 +352,14 @@ function Command({ s, text }: { s: Snapshot; text: string }) {
   );
 }
 const Accept = ({ x, tools }: { x: Ctx; tools: ToolView[] }) => (
-  <Act variant="ghost" onClick={() => void x.send('accept', { tools: tools.map((i) => i.id) })}>
+  <Act variant="ghost" icon={SIGN.keep} onClick={() => void x.send('accept', { tools: tools.map((i) => i.id) })}>
     {t('home.accept')}
   </Act>
 );
 function Copy({ text }: { text: string }) {
   const [done, copy] = useCopy();
   return (
-    <Act icon={done ? 'check' : 'copy'} onClick={() => copy('cmd', text)}>
+    <Act icon={done ? 'check' : SIGN.copy} onClick={() => copy('cmd', text)}>
       {done ? t('ui.copied') : t('ui.copy')}
     </Act>
   );
@@ -391,7 +391,13 @@ function Tasks({ s, x, list }: { s: Snapshot; x: Ctx; list: Task[] }) {
       {list.some(({ no }) => !no.unseen) && (
         <div className="yk-task-foot">
           <span className="yk-meta grow">{t(s.settings.hourly ? 'home.didHourly' : 'home.did')}</span>
-          <Act variant="primary" busy={checking} dis={!!s.busy} onClick={() => void x.send('check', null)}>
+          <Act
+            variant="primary"
+            icon={SIGN.check}
+            busy={checking}
+            dis={!!s.busy}
+            onClick={() => void x.send('check', null)}
+          >
             {checking ? t('ui.checking') : t('ui.check')}
           </Act>
         </div>
@@ -457,9 +463,13 @@ function Tool({ s, i, x, open, toggle }: { s: Snapshot; i: ToolView; x: Ctx; ope
               !no && n > off && i.file && [t('home.file'), <Rich key="f">{tell(i.file)}</Rich>],
             ]}
           />
-          {off > 0 && <Act onClick={() => void x.send('redo', { tool: i.id })}>{t('home.redo')}</Act>}
+          {off > 0 && (
+            <Act icon={SIGN.redo} onClick={() => void x.send('redo', { tool: i.id })}>
+              {t('home.redo')}
+            </Act>
+          )}
           {no?.fp && (
-            <Act dis={!!s.busy} onClick={() => void x.send('remove', { fp: no.fp! })}>
+            <Act icon={SIGN.remove} dis={!!s.busy} onClick={() => void x.send('remove', { fp: no.fp! })}>
               {t('home.remove')}
             </Act>
           )}
@@ -468,7 +478,11 @@ function Tool({ s, i, x, open, toggle }: { s: Snapshot; i: ToolView; x: Ctx; ope
             <div className="yk-acts">
               {no.command && <Copy text={no.command} />}
               {(no.kind === 'own' || no.kind === 'admin') && !i.accepted && <Accept x={x} tools={[i]} />}
-              {no.kind === 'site' && <Act onClick={() => x.go('set:sites')}>{t('home.siteOpen')}</Act>}
+              {no.kind === 'site' && (
+                <Act iconRight={SIGN.go} onClick={() => x.go('set:sites')}>
+                  {t('home.siteOpen')}
+                </Act>
+              )}
             </div>
           )}
         </div>
@@ -491,10 +505,10 @@ function First({ s, x }: { s: Snapshot; x: Ctx }) {
           <p>{t('home.firstText')}</p>
           <p>{t('home.firstNeed')}</p>
           <Acts>
-            <Act variant="primary" big onClick={x.addRepo}>
+            <Act variant="primary" big icon={SIGN.connect} onClick={x.addRepo}>
               {t('ui.connect')}
             </Act>
-            <Act big onClick={x.addFile}>
+            <Act big icon={SIGN.file} onClick={x.addFile}>
               {t('home.pick')}
             </Act>
           </Acts>
@@ -544,7 +558,7 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
           {!ask && (
             <Act
               variant="ghost"
-              icon="refresh"
+              icon={SIGN.check}
               busy={checking}
               dis={!!s.busy}
               onClick={() => void x.send('check', null)}
@@ -565,7 +579,9 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
             </div>
             <div className="yk-meta">{t('log.list', { list: wait.map((c) => c.name) })}</div>
           </div>
-          <Act onClick={() => x.go(`ask:${wait[0]!.fp}`)}>{t('ui.verify')}</Act>
+          <Act icon={SIGN.verify} onClick={() => x.go(`ask:${wait[0]!.fp}`)}>
+            {t('ui.verify')}
+          </Act>
         </section>
       )}
       {list.length > 0 && <Tasks s={s} x={x} list={list} />}
@@ -576,7 +592,9 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
             <div className="yk-name">{t('home.try')}</div>
             <div className="yk-meta">{t('home.tryText')}</div>
           </div>
-          <Act onClick={() => x.go('set:sites')}>{t('home.tryAct')}</Act>
+          <Act iconRight={SIGN.go} onClick={() => x.go('set:sites')}>
+            {t('home.tryAct')}
+          </Act>
         </section>
       )}
       {soon && (
@@ -593,9 +611,13 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
             <div className="yk-meta">{next(s, soon)}</div>
           </div>
           {refused ? (
-            <Act onClick={() => x.go(`ask:${refused.fp}`)}>{t('certs.review')}</Act>
+            <Act icon={SIGN.verify} onClick={() => x.go(`ask:${refused.fp}`)}>
+              {t('certs.review')}
+            </Act>
           ) : (
-            <Act onClick={() => x.go('certs', soon.fp)}>{t('home.open')}</Act>
+            <Act iconRight={SIGN.go} onClick={() => x.go('certs', soon.fp)}>
+              {t('home.open')}
+            </Act>
           )}
         </section>
       )}

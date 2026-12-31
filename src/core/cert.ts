@@ -19,7 +19,8 @@ export type Refusal =
   | 'not-ca' // обычный сертификат, а не центр сертификации
   | 'not-root' // промежуточный: подписан другим
   | 'bad-signature'
-  | 'weak-key'
+  | 'weak-key' // короткий RSA
+  | 'odd-key' // вид ключа не поддерживаем: он не слабый, а незнакомый, например постквантовый
   | 'expired'
   | 'not-yet';
 
@@ -73,11 +74,12 @@ export function faceOf(x: X509Certificate): Face {
   };
 }
 
-function strongKey(x: X509Certificate): boolean {
+function badKey(x: X509Certificate): 'weak-key' | 'odd-key' | null {
   const k = x.publicKey;
   const d = k.asymmetricKeyDetails;
-  if (k.asymmetricKeyType === 'rsa') return (d?.modulusLength ?? 0) >= 2048;
-  return k.asymmetricKeyType === 'ec' && ['prime256v1', 'secp384r1', 'secp521r1'].includes(d?.namedCurve ?? '');
+  if (k.asymmetricKeyType === 'rsa') return (d?.modulusLength ?? 0) >= 2048 ? null : 'weak-key';
+  const known = ['prime256v1', 'secp384r1', 'secp521r1'].includes(d?.namedCurve ?? '');
+  return k.asymmetricKeyType === 'ec' && known ? null : 'odd-key';
 }
 
 /** Годится ли сертификат в корневые. `null` — годится. */
@@ -85,7 +87,8 @@ export function refuse(x: X509Certificate, now: Date): Refusal | null {
   if (!x.ca || maySign(extensions(x.raw)) === false) return 'not-ca';
   if (x.subject !== x.issuer) return 'not-root';
   try {
-    if (!strongKey(x)) return 'weak-key';
+    const key = badKey(x);
+    if (key) return key;
     if (!x.verify(x.publicKey)) return 'bad-signature';
   } catch {
     return 'broken';

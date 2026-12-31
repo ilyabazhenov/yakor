@@ -1,7 +1,7 @@
 import type { EventView, Snapshot } from '../../shared/model.ts';
 import { t, tell } from '../../i18n/index.ts';
 import { Icon, type IconName } from '../kit/Icon';
-import { Act, Empty, Page, Quiet, type Ctx } from '../parts';
+import { Act, Empty, Page, Quiet, SIGN, type Ctx } from '../parts';
 import { clock, dayHead } from '../words.ts';
 
 export function Log({ s, x }: { s: Snapshot; x: Ctx }) {
@@ -34,7 +34,7 @@ export function Log({ s, x }: { s: Snapshot; x: Ctx }) {
                   ) : (
                     <Act
                       variant="ghost"
-                      icon="undo"
+                      icon={SIGN.undo}
                       dis={!!s.busy}
                       onClick={() => void x.send('undo', { event: e.id })}
                     >

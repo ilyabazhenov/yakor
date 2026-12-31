@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { CertView, Pair, Snapshot, SourceView, ToolView } from '../../shared/model.ts';
 import { t, tell } from '../../i18n/index.ts';
 import { Icon } from '../kit/Icon';
-import { Act, Bar, Empty, Hex, Kv, Ok, Quiet, Rich, State, TOOL_ICON, type Ctx } from '../parts';
+import { Act, Bar, Empty, Hex, Kv, Ok, Quiet, Rich, SIGN, State, TOOL_ICON, type Ctx } from '../parts';
 import { useCopy } from '../store.ts';
 import { day, groupName, left, next, origin, problem, unfit, when } from '../words.ts';
 
@@ -40,7 +40,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
       <header className="yk-dhead">
         <h1 tabIndex={-1}>{tell(c.name)}</h1>
         {mine && !old && (
-          <Act variant="danger" dis={!!s.busy} onClick={() => void x.send('remove', { fp: c.fp })}>
+          <Act variant="danger" icon={SIGN.remove} dis={!!s.busy} onClick={() => void x.send('remove', { fp: c.fp })}>
             {t('ui.removeAll')}
           </Act>
         )}
@@ -53,7 +53,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
       {c.decision === 'wait' && (
         <div className="yk-note is-attn">
           <span className="grow">{t('certs.waitNote')}</span>
-          <Act variant="primary" onClick={() => x.go(`ask:${c.fp}`)}>
+          <Act variant="primary" icon={SIGN.verify} onClick={() => x.go(`ask:${c.fp}`)}>
             {t('ui.verify')}
           </Act>
         </div>
@@ -61,16 +61,18 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
       {c.decision === 'no' && (
         <div className="yk-note">
           <span className="grow">{t('certs.noNote')}</span>
-          <Act onClick={() => x.go(`ask:${c.fp}`)}>{t('certs.review')}</Act>
+          <Act icon={SIGN.verify} onClick={() => x.go(`ask:${c.fp}`)}>
+            {t('certs.review')}
+          </Act>
         </div>
       )}
       {old && (
         <div className="yk-note is-attn">
           <span className="grow">{t('certs.goneNote')}</span>
-          <Act variant="ghost" onClick={() => void x.send('keep', { fp: c.fp })}>
+          <Act variant="ghost" icon={SIGN.keep} onClick={() => void x.send('keep', { fp: c.fp })}>
             {t('ui.keep')}
           </Act>
-          <Act variant="primary" dis={!!s.busy} onClick={() => void x.send('remove', { fp: c.fp })}>
+          <Act variant="primary" icon={SIGN.remove} dis={!!s.busy} onClick={() => void x.send('remove', { fp: c.fp })}>
             {t('ui.removeAll')}
           </Act>
         </div>
@@ -106,7 +108,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
           {lost.length > 0 && (
             <div className="yk-note">
               <span className="grow">{t('certs.lost', { tools: lost.map((i) => i.name) })}</span>
-              <Act dis={!!s.busy} onClick={() => void x.send('fix', null)}>
+              <Act icon={SIGN.install} dis={!!s.busy} onClick={() => void x.send('fix', null)}>
                 {t('ui.fix')}
               </Act>
             </div>
@@ -117,7 +119,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
         <section>
           <div className="yk-life-top">
             <h2>{t('ui.fingerprint')}</h2>
-            <Act variant="ghost" icon={done ? 'check' : 'copy'} onClick={() => copy(c.fp, c.fp)}>
+            <Act variant="ghost" icon={done ? 'check' : SIGN.copy} onClick={() => copy(c.fp, c.fp)}>
               {done ? t('ui.copied') : t('ui.copy')}
             </Act>
           </div>
@@ -150,7 +152,7 @@ function Repo({ s, r, x }: { s: Snapshot; r: SourceView; x: Ctx }) {
     <div className="yk-detail">
       <header className="yk-dhead">
         <h1 tabIndex={-1}>{r.name}</h1>
-        <Act dis={!!s.busy} onClick={() => void x.send('disconnect', { id: r.id })}>
+        <Act icon={SIGN.refuse} dis={!!s.busy} onClick={() => void x.send('disconnect', { id: r.id })}>
           {t('src.disconnect')}
         </Act>
         <p className="yk-sub">{t('src.count', { n: r.certs })}</p>
@@ -162,7 +164,7 @@ function Repo({ s, r, x }: { s: Snapshot; r: SourceView; x: Ctx }) {
           <p>
             <Rich>{help}</Rich>
           </p>
-          <Act variant="primary" icon="refresh" busy={asking} dis={!!s.busy} onClick={() => void retry()}>
+          <Act variant="primary" icon={SIGN.check} busy={asking} dis={!!s.busy} onClick={() => void retry()}>
             {asking ? t('ui.checking') : t('src.checkAccess')}
           </Act>
         </section>
@@ -234,7 +236,7 @@ export function Certs({ s, x, at, setAt }: { s: Snapshot; x: Ctx; at: string; se
     <main className="yk-main is-split">
       <div className="yk-master">
         <Bar title={t('nav.certs')} own={!!cur || !!repo}>
-          <Act variant="ghost" icon="plus" onClick={x.addRepo}>
+          <Act variant="ghost" icon={SIGN.add} onClick={x.addRepo}>
             {t('certs.add')}
           </Act>
         </Bar>
@@ -288,7 +290,9 @@ export function Certs({ s, x, at, setAt }: { s: Snapshot; x: Ctx; at: string; se
       ) : (
         <div className="yk-detail">
           <Empty title={t('certs.none')} text={t('certs.noneText')}>
-            <Act onClick={x.addRepo}>{t('ui.connect')}</Act>
+            <Act icon={SIGN.connect} onClick={x.addRepo}>
+              {t('ui.connect')}
+            </Act>
           </Empty>
         </div>
       )}

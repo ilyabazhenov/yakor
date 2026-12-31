@@ -6,7 +6,7 @@ import type { Settings, SiteView, Snapshot } from '../../shared/model.ts';
 import { Switch } from '../kit/Choice';
 import { SelectInput, StatusLine, TextInput } from '../kit/Field';
 import { Icon, type IconName } from '../kit/Icon';
-import { Act, Bar100, dialogKeys, Ok, State, useReturn, type Ctx } from '../parts';
+import { Act, Bar100, dialogKeys, Ok, SIGN, State, useReturn, type Ctx } from '../parts';
 import { yes } from '../../shared/status.ts';
 import { checked, nights, shortDay } from '../words.ts';
 
@@ -92,20 +92,28 @@ function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
   const working = !!s.busy && s.busy.what !== 'check';
   const act = window.yakor.update;
   const version = u.next ?? '';
-  const check = (label: string) => <Act onClick={() => void act('check')}>{label}</Act>;
+  const check = (label: string) => (
+    <Act icon={SIGN.check} onClick={() => void act('check')}>
+      {label}
+    </Act>
+  );
   switch (u.phase) {
     case 'off':
       return <Row live title={t('set.off')} text={t('set.offText')} />;
     case 'checking':
       return (
         <Row live title={t('set.checking')} text={t('home.seconds')}>
-          <Act busy>{t('ui.checking')}</Act>
+          <Act icon={SIGN.check} busy>
+            {t('ui.checking')}
+          </Act>
         </Row>
       );
     case 'found':
       return (
         <Row live title={t('set.found', { version })} text={t('set.foundText')}>
-          <Act onClick={() => void act('load')}>{t('set.download')}</Act>
+          <Act icon={SIGN.load} onClick={() => void act('load')}>
+            {t('set.download')}
+          </Act>
         </Row>
       );
     case 'loading':
@@ -131,7 +139,7 @@ function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
       ) : null;
       return (
         <Row live title={t('set.ready', { version })} text={text} more={news}>
-          <Act variant="primary" dis={working} onClick={() => void act('restart')}>
+          <Act variant="primary" icon={SIGN.restart} dis={working} onClick={() => void act('restart')}>
             {t('set.restart')}
           </Act>
         </Row>
@@ -146,7 +154,7 @@ function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
     case 'failed':
       return (
         <Row live title={t('set.failed')} text={t('set.failedText')}>
-          <Act variant="ghost" onClick={() => void act('page')}>
+          <Act variant="ghost" iconRight={SIGN.web} onClick={() => void act('page')}>
             {t('set.page')}
           </Act>
           {check(t('ui.retry'))}
@@ -225,7 +233,7 @@ function Sites({ s, x }: { s: Snapshot; x: Ctx }) {
               {says(r)}
               <Act
                 variant="ghost"
-                icon="x"
+                icon={SIGN.refuse}
                 label={t('set.siteRemove')}
                 tipAlign="end"
                 onClick={() => {
@@ -250,7 +258,7 @@ function Sites({ s, x }: { s: Snapshot; x: Ctx }) {
           }}
           onKeyDown={(e) => e.key === 'Enter' && void add()}
         />
-        <Act big dis={!text.trim()} onClick={() => void add()}>
+        <Act big icon={SIGN.add} dis={!text.trim()} onClick={() => void add()}>
           {t('set.siteAdd')}
         </Act>
       </div>
@@ -321,6 +329,7 @@ function Wipe({ s, x }: { s: Snapshot; x: Ctx }) {
       <Row title={t('set.wipeTitle')} text={t(none ? 'set.wipeNone' : 'set.wipeText')}>
         <Act
           variant="danger"
+          icon={SIGN.remove}
           dis={none || !!s.busy}
           onClick={() => {
             void x.send('wipe', null);

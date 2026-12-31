@@ -97,6 +97,7 @@ export const es: Words = {
   'why.not-root': 'es un certificado intermedio, lo envía el propio sitio',
   'why.bad-signature': 'la firma no coincide',
   'why.weak-key': 'la clave es demasiado corta',
+  'why.odd-key': 'este tipo de clave aún no es compatible',
   'why.expired': 'ya caducó',
   'why.not-yet': 'aún no es válido',
   'why.secret': 'el archivo puede contener una clave privada',

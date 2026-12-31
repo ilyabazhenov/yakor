@@ -97,6 +97,7 @@ export const de: Words = {
   'why.not-root': 'es ist ein Zwischenzertifikat, die Website sendet es selbst',
   'why.bad-signature': 'die Signatur stimmt nicht',
   'why.weak-key': 'der Schlüssel ist zu kurz',
+  'why.odd-key': 'diese Art von Schlüssel wird noch nicht unterstützt',
   'why.expired': 'bereits abgelaufen',
   'why.not-yet': 'noch nicht gültig',
   'why.secret': 'die Datei könnte einen privaten Schlüssel enthalten',

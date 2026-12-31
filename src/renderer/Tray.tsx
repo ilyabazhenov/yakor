@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { t, tell } from '../i18n/index.ts';
 import { Icon, type IconName } from './kit/Icon';
-import { Act } from './parts';
+import { Act, SIGN } from './parts';
 import type { Snapshot } from '../shared/model.ts';
 import { useActions, useSnapshot, useTick, type Send } from './store.ts';
 import { except, matters, yes, type Matter } from '../shared/status.ts';
@@ -39,7 +39,9 @@ const fine = (s: Snapshot, n: number) => {
 function Row({ s, m, send }: { s: Snapshot; m: Matter; send: Send }) {
   const { open } = window.yakor;
   const look = (word: 'ui.look' | 'ui.what', to: Parameters<typeof open>[0] = 'home') => (
-    <Act onClick={() => open(to)}>{t(word)}</Act>
+    <Act iconRight={SIGN.go} onClick={() => open(to)}>
+      {t(word)}
+    </Act>
   );
   const names = 'tools' in m ? t('log.list', { list: m.tools.map((x) => x.name) }) : '';
   switch (m.is) {
@@ -48,7 +50,7 @@ function Row({ s, m, send }: { s: Snapshot; m: Matter; send: Send }) {
     case 'torn':
       return (
         <Item kind="attn" icon="alert" title={t('home.torn', { certs: m.certs })} text={t('tray.tornText')}>
-          <Act dis={!!s.busy} onClick={() => void send('remove', { fp: m.fp })}>
+          <Act icon={SIGN.remove} dis={!!s.busy} onClick={() => void send('remove', { fp: m.fp })}>
             {t('home.remove')}
           </Act>
         </Item>
@@ -69,7 +71,13 @@ function Row({ s, m, send }: { s: Snapshot; m: Matter; send: Send }) {
           title={n === 1 ? t('tray.lost', { tool: m.tools[0]!.name }) : t('tray.lostMany', { n })}
           text={s.failed ? tell(s.failed.text) : s.broken ? noticed(s.broken.at) : t('home.toFix')}
         >
-          <Act variant="primary" busy={fixing} dis={!!s.busy} onClick={() => void send('fix', null)}>
+          <Act
+            variant="primary"
+            icon={SIGN.install}
+            busy={fixing}
+            dis={!!s.busy}
+            onClick={() => void send('fix', null)}
+          >
             {fixing ? t('ui.fixing') : t('ui.fix')}
           </Act>
         </Item>
@@ -85,7 +93,9 @@ function Row({ s, m, send }: { s: Snapshot; m: Matter; send: Send }) {
           title={many ? t('tray.freshMany', { n: m.certs.length }) : t('note.fresh')}
           text={many ? t('tray.waits') : t('tray.waitsOne', { cert: cert!.name })}
         >
-          <Act onClick={() => open(`ask:${cert!.fp}`)}>{t('ui.verify')}</Act>
+          <Act icon={SIGN.verify} onClick={() => open(`ask:${cert!.fp}`)}>
+            {t('ui.verify')}
+          </Act>
         </Item>
       );
     }
@@ -132,7 +142,9 @@ function Row({ s, m, send }: { s: Snapshot; m: Matter; send: Send }) {
     case 'fresh':
       return (
         <Item kind="ok" icon="check" title={t('tray.fresh')} text={t('tray.freshText')}>
-          <Act onClick={() => void send('gotIt', null)}>{t('home.gotIt')}</Act>
+          <Act icon={SIGN.keep} onClick={() => void send('gotIt', null)}>
+            {t('home.gotIt')}
+          </Act>
         </Item>
       );
   }
@@ -168,7 +180,7 @@ export function Tray() {
           ))}
         <footer>
           <span className="yk-quiet grow">{s?.checkedAt ? checked(s.checkedAt) : ''}</span>
-          <Act variant="ghost" onClick={() => window.yakor.open('home')}>
+          <Act variant="ghost" iconRight={SIGN.go} onClick={() => window.yakor.open('home')}>
             {t('tray.open')}
           </Act>
         </footer>

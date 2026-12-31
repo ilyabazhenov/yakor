@@ -91,6 +91,7 @@ export const zh: Words = {
   'why.not-root': '这是中间证书，由网站自行发送',
   'why.bad-signature': '签名不匹配',
   'why.weak-key': '密钥太短',
+  'why.odd-key': '暂不支持此类密钥',
   'why.expired': '已过期',
   'why.not-yet': '尚未生效',
   'why.secret': '文件中可能含有私钥',

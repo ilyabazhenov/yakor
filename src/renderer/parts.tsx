@@ -16,19 +16,53 @@ export interface Ctx {
   addFile: () => void;
 }
 
+/** Значок действия: на всех экранах он один. В истории значок показывает, чем кончилось, и может быть другим. */
+export const SIGN = {
+  connect: 'branch',
+  add: 'plus',
+  file: 'doc',
+  /** Сверить отпечаток. */
+  verify: 'task',
+  /** Поставить сертификат на место: и в первый раз, и после поломки. */
+  install: 'shield',
+  /** Посмотреть, как дела сейчас, или попробовать ещё раз. */
+  check: 'refresh',
+  redo: 'repeat',
+  restart: 'repeat',
+  undo: 'undo',
+  /** Согласиться с тем, что есть. */
+  keep: 'check',
+  remove: 'trash',
+  /** Отказаться: не доверять, отключить, забыть адрес. С Mac ничего не удаляется, поэтому не корзина. */
+  refuse: 'x',
+  edit: 'pencil',
+  copy: 'copy',
+  load: 'download',
+  more: 'chevronDown',
+  /** Эти два стоят справа: кнопка ничего не меняет, а ведёт в другое место приложения или в браузер. */
+  go: 'chevronRight',
+  web: 'external',
+} as const satisfies Record<string, IconName>;
+
+/** Без значка только отказ от действия: «Закрыть», «Позже», «Отмена». Это надо сказать прямо: `icon={null}`. */
+type Signed = { icon: IconName | null } | { icon?: never; iconRight: IconName };
+
 /** Кнопка, которая не пропадает из обхода с клавиатуры, пока недоступна. */
 export function Act({
   dis,
   busy,
   big,
+  icon,
   onClick,
   ...rest
-}: Omit<ButtonProps, 'size'> & { dis?: boolean | undefined; big?: boolean | undefined }) {
+}: Omit<ButtonProps, 'size' | 'icon' | 'iconRight'> &
+  Signed & { dis?: boolean | undefined; big?: boolean | undefined }) {
   const off = dis || busy;
   return (
     <Button
       size={big ? 'md' : 'sm'}
       busy={busy}
+      icon={icon ?? undefined}
       aria-disabled={off || undefined}
       onClick={off ? undefined : onClick}
       {...rest}

@@ -734,7 +734,8 @@
 .yk-win .yk-set-page > .hx-settings-heading {
   margin-bottom: -12px;
 }
-/* В узком окне пояснения длиннее строки, а прочесть их надо целиком. */
+/* В узком окне названия и пояснения длиннее строки, а прочесть их надо целиком. Адреса сайтов сокращаем: они есть в подсказке. */
+.yk-set-page .yk-list:not(.yk-sites) .yk-name,
 .yk-set-page .yk-meta {
   white-space: normal;
 }
@@ -899,6 +900,11 @@
   justify-content: center;
   pointer-events: none;
 }
+.hx-toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 @keyframes hx-toast-in {
   from {
     opacity: 0;
@@ -982,6 +988,17 @@
   }
   .yk-note {
     flex-wrap: wrap;
+  }
+  /* Две кнопки рядом с текстом не помещаются: встают под ним. */
+  .yk-upd:has(> .hx-btn + .hx-btn) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .yk-upd:has(> .hx-btn + .hx-btn) > .yk-cell {
+    flex-basis: 100%;
+  }
+  .yk-upd > .hx-btn--ghost:has(+ .hx-btn) {
+    margin-left: -10px;
   }
   .yk-where {
     grid-template-columns: 1fr;

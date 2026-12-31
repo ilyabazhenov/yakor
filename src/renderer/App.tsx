@@ -5,7 +5,7 @@ import { t, tell } from '../i18n/index.ts';
 import { say as phrase } from '../i18n/say.ts';
 import { AddDialog, CertDialog, WrongDialog, type Prev } from './dialogs';
 import { Icon, type IconName } from './kit/Icon';
-import { State, type Ctx } from './parts';
+import { SIGN, State, type Ctx } from './parts';
 import { Certs } from './screens/Certs';
 import { Home } from './screens/Home';
 import { Log } from './screens/Log';
@@ -211,6 +211,7 @@ export function App() {
                   void send('undo', { event: toast.event! });
                 }}
               >
+                <Icon name={SIGN.undo} size={14} />
                 {t(toast.word === 'return' ? 'ui.return' : 'ui.undo')}
               </button>
             )}
