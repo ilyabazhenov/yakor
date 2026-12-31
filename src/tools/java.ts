@@ -1,13 +1,26 @@
 import { chmodSync, copyFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { fpsIn, pem, sure } from '../core/cert.ts';
+import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
 import { canReplace, hashOf, list, modeOf, real, text } from '../platform/files.ts';
 import type { Places } from '../platform/places.ts';
-import { Changed, type Cert, type Installation, type Look, type Run, type Target } from '../platform/types.ts';
+import {
+  Changed,
+  type Cert,
+  type Change,
+  type Installation,
+  type Look,
+  type Run,
+  type Target,
+} from '../platform/types.ts';
 
 /** Пароль списка сертификатов Java: он одинаковый у всех и ничего не защищает. */
 const PASS = 'changeit';
 const alias = (fp: string) => `yakor-${fp.toLowerCase()}`;
+interface Inside {
+  fps: Set<string>;
+  /** Записи с нашим псевдонимом. */
+  ours: Root[];
+}
 const MAKERS: [RegExp, string][] = [
   [/homebrew/i, 'Homebrew'],
   [/oracle/i, 'Oracle'],
@@ -25,7 +38,7 @@ export class JavaTool implements Target {
   private readonly at: Places;
   private readonly run: Run;
   /** Список читает медленный `keytool`, поэтому помним его по содержимому файла. */
-  private readonly known = new Map<string, Set<string>>();
+  private readonly known = new Map<string, Inside>();
 
   constructor(at: Places, run: Run) {
     this.at = at;
@@ -97,8 +110,7 @@ export class JavaTool implements Target {
           text: 'У списка сертификатов этой Java свой пароль, поэтому Yakor его не меняет.',
         },
       };
-    const has = want.filter((c) => inside.has(c.fp)).map((c) => c.fp);
-    if (has.length === want.length) return { has };
+    const has = want.filter((c) => inside.fps.has(c.fp)).map((c) => c.fp);
     if (i.name.startsWith('Java в '))
       return {
         has,
@@ -115,16 +127,21 @@ export class JavaTool implements Target {
           kind: 'admin',
           title: 'Нужен администратор',
           text: 'Эту Java поставил администратор, поэтому Yakor не может изменить её сам. Выполните эту команду в терминале, она спросит пароль администратора.',
-          command: this.command(i),
+          command: this.command(
+            i,
+            want.map((c) => c.fp).filter((fp) => !has.includes(fp)),
+          ),
         },
       };
     return { has };
   }
 
-  async apply(i: Installation, add: Cert[], remove: Cert[], step?: (n: number) => void): Promise<void> {
+  async apply(i: Installation, { add, remove }: Change, step?: (n: number) => void): Promise<void> {
+    // Последний рубеж: подпись чужой программы не ломаем, кто бы ни попросил.
+    if (i.name.startsWith('Java в ')) throw new Error('Эту Java менять нельзя');
     const file = real(i.path) ?? i.path;
     const before = hashOf(file);
-    const old = await this.inside(file);
+    const old = (await this.inside(file))?.fps;
     if (!old) throw new Error('Не удалось прочитать сертификаты этой Java');
     // Готовим копию рядом, проверяем и только потом заменяем: прежний файл цел до последнего мгновения.
     const tmp = `${file}.yakor.tmp`;
@@ -144,7 +161,7 @@ export class JavaTool implements Target {
         const r = await this.keytool(i.path, ['-list', '-alias', alias(c.fp), '-keystore', tmp], false);
         if (r.code === 0) await this.keytool(i.path, ['-delete', '-noprompt', '-alias', alias(c.fp), '-keystore', tmp]);
       }
-      const now = await this.inside(tmp, i.path);
+      const now = (await this.inside(tmp, i.path))?.fps;
       const gone = new Set(remove.map((c) => c.fp));
       if (!now || add.some((c) => !now.has(c.fp)) || [...old].some((fp) => !now.has(fp) && !gone.has(fp)))
         throw new Error('Проверка нового файла Java не прошла');
@@ -165,13 +182,24 @@ export class JavaTool implements Target {
     rmSync(join(dirname(file), 'yakor-cert.tmp'), { force: true });
   }
 
-  private async inside(file: string, from = file): Promise<Set<string> | null> {
+  async mine(i: Installation): Promise<Root[] | null> {
+    return (await this.inside(i.path))?.ours ?? null;
+  }
+
+  /** `null` — у списка свой пароль. Любой другой сбой `keytool` может быть временным, поэтому это ошибка. */
+  private async inside(file: string, from = file): Promise<Inside | null> {
     const key = hashOf(file);
     const had = this.known.get(key);
     if (had) return had;
     const r = await this.keytool(from, ['-list', '-rfc', '-keystore', file], false);
-    if (r.code !== 0) return null;
-    const got = new Set(fpsIn(r.out));
+    if (r.code !== 0) {
+      if (/password/i.test(r.out + r.err)) return null;
+      throw new Error('Не удалось прочитать сертификаты этой Java');
+    }
+    const ours = [...r.out.matchAll(/^Alias name: yakor-([0-9a-f]{64})$([\s\S]*?-----END [A-Z ]+-----)/gm)].flatMap(
+      (m) => rootsIn(m[2]!).filter((c) => c.fp === m[1]!.toUpperCase()),
+    );
+    const got = { fps: new Set(fpsIn(r.out)), ours };
     if (this.known.size > 40) this.known.clear();
     this.known.set(key, got);
     return got;
@@ -188,10 +216,22 @@ export class JavaTool implements Target {
     return r;
   }
 
-  private command(i: Installation): string {
+  /** Команды для человека. Сертификаты перечисляем поимённо, а цепочку `&&` понимают и zsh, и bash, и fish. */
+  private sudo(i: Installation, fps: string[], args: (fp: string) => string): string {
     const home = i.path.replace(/\/(jre\/)?lib\/security\/cacerts$/, '');
     const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
-    return `for f in ~/.yakor/certs/*.pem; do sudo ${q(join(home, 'bin/keytool'))} -importcert -noprompt -keystore ${q(i.path)} -storepass ${PASS} -alias "yakor-$(basename "$f" .pem)" -file "$f"; done`;
+    return fps
+      .map(
+        (fp) =>
+          `sudo ${q(join(home, 'bin/keytool'))} ${args(fp)} -noprompt -keystore ${q(i.path)} -storepass ${PASS} -alias ${alias(fp)}`,
+      )
+      .join(' && ');
+  }
+  private command(i: Installation, fps: string[]): string | undefined {
+    return this.sudo(i, fps, (fp) => `-importcert -file ~/.yakor/certs/${fp.toLowerCase()}.pem`) || undefined;
+  }
+  removal(i: Installation, fps: string[]): string {
+    return this.sudo(i, fps, () => '-delete');
   }
   watch(i: Installation) {
     return [i.path];

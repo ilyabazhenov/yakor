@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Go, UpdateView } from '../shared/bridge.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { AddDialog, CertDialog } from './dialogs';
@@ -9,7 +9,7 @@ import { Home } from './screens/Home';
 import { Log } from './screens/Log';
 import { Prefs, useUpdate } from './screens/Prefs';
 import { Sources } from './screens/Sources';
-import { useActions, useSnapshot, useTick } from './store.ts';
+import { useActions, useFocusKeeper, useSnapshot, useTick } from './store.ts';
 import { waits } from './words.ts';
 
 type Screen = 'home' | 'certs' | 'sources' | 'log' | 'set';
@@ -73,6 +73,10 @@ export function App() {
   const [source, setSource] = useState('');
   const [ask, setAsk] = useState('');
   const [adding, setAdding] = useState(false);
+  /** Сертификат, который ставится прямо сейчас. Его окно не закрывает ни уведомление, ни меню. */
+  const [held, setHeld] = useState('');
+  const holding = useRef('');
+  holding.current = held;
 
   const go = useCallback((to: Go, focus = '') => {
     if (to.startsWith('ask:')) return setAsk(to.slice(4));
@@ -83,6 +87,7 @@ export function App() {
   useEffect(
     () =>
       window.yakor.onGo((to) => {
+        if (holding.current) return;
         setAsk('');
         setAdding(false);
         go(to);
@@ -107,13 +112,14 @@ export function App() {
     }),
     [send, go, say],
   );
+  useFocusKeeper();
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [close]);
 
-  const asked = ask && s ? s.certs.find((c) => c.fp === ask && c.decision !== 'yes') : undefined;
+  const asked = ask && s ? s.certs.find((c) => c.fp === ask && (c.decision !== 'yes' || held === ask)) : undefined;
   const modal = !!asked || adding;
   return (
     <div className="yk-win">
@@ -162,7 +168,17 @@ export function App() {
           </div>
         )}
       </div>
-      {asked && s && <CertDialog key={asked.fp} s={s} c={asked} x={x} close={() => setAsk('')} />}
+      {asked && s && (
+        <CertDialog
+          key={asked.fp}
+          s={s}
+          c={asked}
+          x={x}
+          // Закрываем только себя: за это время могли открыть другой сертификат.
+          close={() => setAsk((now) => (now === asked.fp ? '' : now))}
+          hold={(on) => setHeld(on ? asked.fp : '')}
+        />
+      )}
       {adding && !asked && <AddDialog x={x} close={() => setAdding(false)} />}
     </div>
   );

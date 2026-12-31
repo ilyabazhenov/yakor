@@ -1,5 +1,5 @@
 /** Движок для сквозных тестов: настоящий код, но Mac во временной папке, поддельная связка ключей и выдуманная компания. */
-import { copyFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readCerts } from '../../src/core/cert.ts';
 import type { Deps, Engine } from '../../src/engine/engine.ts';
@@ -59,7 +59,22 @@ async function prepare(): Promise<void> {
   if (scene === 'wait' || scene === 'bad') box.mer = [c27, c24, c12];
   if (scene === 'bad') mac.java('21.0.10');
   if (scene === 'gone') box.mer = [c27, c24];
-  if (scene === 'source') box.fail = 'vostok';
+  if (scene === 'left') {
+    // Файл Homebrew закрыли, и только потом человек убрал всё.
+    chmodSync(mac.brewFile, 0o444);
+    chmodSync(join(mac.brewFile, '..'), 0o555);
+    await e.wipe();
+  }
+  if (scene === 'torn') {
+    // Движок упал между паролем и записью согласия, а отказаться человек успел раньше.
+    const { state } = e.store_;
+    state.certs[c12.fp]!.decision = 'no';
+  }
+  if (scene === 'source') {
+    box.fail = 'vostok';
+    await e.check();
+    await e.check();
+  }
 }
 /** Команды теста: сломать, отказать в пароле, подвесить окно macOS. */
 const orders: Record<string, () => void> = {

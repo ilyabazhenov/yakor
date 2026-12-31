@@ -25,7 +25,7 @@ export type Refusal =
 export interface Read {
   roots: Root[];
   /** Почему часть сертификатов из файла не подошла. Имя показываем человеку. */
-  refused: { name: string; why: Refusal }[];
+  refused: { name: string; why: Refusal; fp?: string }[];
   /** В файле есть или может быть закрытый ключ. Такой файл не разбираем совсем. */
   secret: boolean;
 }
@@ -86,6 +86,18 @@ export function split(body: Buffer): (X509Certificate | null)[] {
   return body[0] === 0x30 ? [parse(body)] : [];
 }
 
+const rootOf = (x: X509Certificate): Root => ({
+  fp: sha256(x.raw),
+  name: nameOf(x),
+  from: new Date(x.validFrom).toISOString(),
+  to: new Date(x.validTo).toISOString(),
+  der: Buffer.from(x.raw),
+  limited: extensions(x.raw).has(NAME_CONSTRAINTS),
+});
+/** Всё, что лежит в тексте PEM, без проверки: так узнаём то, что поставили раньше. */
+export const rootsIn = (text: string): Root[] =>
+  split(Buffer.from(text, 'latin1')).flatMap((x) => (x ? [rootOf(x)] : []));
+
 export function readCerts(file: string, body: Buffer, now = new Date()): Read {
   const out: Read = { roots: [], refused: [], secret: false };
   if (maybeSecret(file) || body.includes('PRIVATE KEY')) return { ...out, secret: true };
@@ -97,16 +109,8 @@ export function readCerts(file: string, body: Buffer, now = new Date()): Read {
     }
     const why = refuse(x, now);
     const fp = sha256(x.raw);
-    if (why) out.refused.push({ name: nameOf(x), why });
-    else if (!out.roots.some((r) => r.fp === fp))
-      out.roots.push({
-        fp,
-        name: nameOf(x),
-        from: new Date(x.validFrom).toISOString(),
-        to: new Date(x.validTo).toISOString(),
-        der: Buffer.from(x.raw),
-        limited: extensions(x.raw).has(NAME_CONSTRAINTS),
-      });
+    if (why) out.refused.push({ name: nameOf(x), why, fp });
+    else if (!out.roots.some((r) => r.fp === fp)) out.roots.push(rootOf(x));
   }
   return out;
 }

@@ -2,7 +2,7 @@
 //   npm run release            только собрать и проверить, наружу уходит лишь сборка на нотаризацию Apple
 //   npm run release -- draft   ещё и положить черновик выпуска на GitHub. Публикует человек, после npm run trial
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { UPDATE_KEYS } from '../src/shared/update-keys.ts';
 import { problems } from './app-check.mjs';
 import { pack } from './app.mjs';
@@ -21,6 +21,11 @@ if (draft && out('git', 'rev-parse', 'HEAD') !== out('git', 'rev-parse', '@{u}')
   stop('последний коммит не отправлен на GitHub');
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+// Приложение показывает из описания выпуска только пункты списка.
+const news = `docs/releases/${version}.md`;
+if (!existsSync(news) || !/^- /m.test(readFileSync(news, 'utf8'))) stop(`нет списка «Что нового» в ${news}`);
+// Ровно то, что записано в package-lock.json: изменённый на диске пакет Git не покажет.
+run('npm', 'ci');
 run('npm', 'run', 'check');
 run('npm', 'run', 'leaks');
 pack({ extra: ['-c.mac.notarize=true'] });
@@ -42,7 +47,8 @@ if (draft)
     out('git', 'rev-parse', 'HEAD'),
     '--title',
     version,
-    '--generate-notes',
+    '--notes-file',
+    news,
     ...files,
   );
 else console.log(`Собрано и проверено, на GitHub ничего не отправлено:\n  ${files.join('\n  ')}`);

@@ -1,5 +1,5 @@
 import { _electron, test as base, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -42,6 +42,8 @@ export const test = base.extend<{ open: (scene: string, env?: Record<string, str
     });
     for (const { app, dirs } of all) {
       await app.close();
+      const shut = join(dirs[1]!, 'brew/etc/ca-certificates');
+      if (existsSync(shut)) chmodSync(shut, 0o755);
       for (const d of dirs) rmSync(d, { recursive: true, force: true });
     }
   },

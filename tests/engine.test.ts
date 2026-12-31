@@ -284,9 +284,13 @@ describe.concurrent('поломка и возврат', () => {
     expect(third.snapshot().damaged).toBe(true);
     expect(mac.read('.yakor/env.sh')).toContain('NODE_EXTRA');
     await third.reset();
-    expect(third.snapshot()).toMatchObject({ damaged: false, certs: [] });
+    // Своё узнал по пометкам в файлах, поэтому сможет и убрать.
+    expect(third.snapshot()).toMatchObject({ damaged: false, certs: [{ fp: c.fp, decision: 'yes' }] });
+    expect(row(third, c.fp)).toEqual(ALL);
     expect(readdirSync(join(mac.home, 'data')).filter((f) => f.endsWith('.bad'))).toHaveLength(1);
-    expect(mac.chain.has(c.fp)).toBe(true);
+    expect(await third.wipe()).toMatchObject({ ok: true });
+    expect(mac.chain.size).toBe(0);
+    expect(readFileSync(mac.brewFile, 'utf8')).not.toContain('Yakor');
   });
 });
 

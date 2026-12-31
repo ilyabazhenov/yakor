@@ -9,6 +9,8 @@ import { identity } from './app.mjs';
 import { pair, signFile } from './release-sign.mjs';
 
 const PORT = 47631;
+/** Своё имя, чтобы не задеть настоящий Yakor: его кэш обновлений, автозапуск и сертификаты. */
+const ID = 'dev.yakor.trial';
 const root = mkdtempSync(join(tmpdir(), 'yakor-trial-'));
 const [ours, foreign] = [pair(), pair()];
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -24,10 +26,9 @@ async function build() {
   const config = join(root, 'builder.yml');
   writeFileSync(
     config,
-    readFileSync('electron-builder.yml', 'utf8').replace(
-      /^publish:[\s\S]*/m,
-      `publish:\n  provider: generic\n  url: http://127.0.0.1:${PORT}\n`,
-    ),
+    readFileSync('electron-builder.yml', 'utf8')
+      .replace(/^appId: .*/m, `appId: ${ID}`)
+      .replace(/^publish:[\s\S]*/m, `publish:\n  provider: generic\n  url: http://127.0.0.1:${PORT}\n`),
   );
   const one = (v) =>
     new Promise((ok, no) => {
@@ -81,11 +82,14 @@ async function attempt(name, { prepare = () => {}, want }) {
   const run = () =>
     spawn(join(app, 'Contents/MacOS/Yakor'), ['--background', `--user-data-dir=${join(dir, 'data')}`], {
       stdio: 'ignore',
+      // Домашняя папка тоже своя: иначе пробная копия правила бы настоящие ~/.zshenv и ~/.yakor.
+      env: { ...process.env, HOME: join(dir, 'home') },
     });
+  mkdirSync(join(dir, 'home'));
   const p = run();
   const gone = new Promise((ok) => p.on('exit', ok));
   const end = Date.now() + (want.version === '0.2.0' ? 25_000 : 12_000);
-  const ready = () => existsSync(join(homedir(), 'Library/Caches/dev.yakor.app.ShipIt/ShipItState.plist'));
+  const ready = () => existsSync(join(homedir(), 'Library/Caches', `${ID}.ShipIt`, 'ShipItState.plist'));
   while (Date.now() < end && !(want.version === '0.2.0' && ready())) await pause(250);
   await pause(500);
   p.kill('SIGTERM');
@@ -113,8 +117,7 @@ async function attempt(name, { prepare = () => {}, want }) {
 }
 /** Только следы пробного обновления: кэш загрузок и установщика этого приложения. */
 function clean() {
-  for (const d of ['dev.yakor.app.ShipIt', 'yakor-updater', 'dev.yakor.app'])
-    rmSync(join(homedir(), 'Library/Caches', d), { recursive: true, force: true });
+  for (const d of [`${ID}.ShipIt`, ID]) rmSync(join(homedir(), 'Library/Caches', d), { recursive: true, force: true });
 }
 
 const edit = (f, a, b) => {

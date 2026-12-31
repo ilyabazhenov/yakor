@@ -1,7 +1,9 @@
 import type { Outcome, Snapshot } from './model.ts';
 import type { Request, Requests } from './requests.ts';
 
-export type UpdatePhase = 'current' | 'checking' | 'found' | 'loading' | 'ready' | 'offline' | 'forged' | 'off';
+/** `place` — Yakor запущен не из «Программ», и macOS не даёт его заменить. `failed` — выпуск не прочитался или не встал. */
+export type UpdatePhase =
+  'current' | 'checking' | 'found' | 'loading' | 'ready' | 'offline' | 'failed' | 'place' | 'forged' | 'off';
 export interface UpdateView {
   phase: UpdatePhase;
   /** Что стоит сейчас. */
@@ -12,7 +14,7 @@ export interface UpdateView {
   checkedAt?: string | undefined;
   notes?: string[] | undefined;
 }
-export type UpdateAction = 'check' | 'load' | 'restart';
+export type UpdateAction = 'check' | 'load' | 'restart' | 'page';
 /** Куда окно должно перейти по просьбе main: из уведомления, меню или окошка у значка. */
 export type Go = 'home' | 'certs' | 'sources' | 'log' | 'set' | `ask:${string}`;
 

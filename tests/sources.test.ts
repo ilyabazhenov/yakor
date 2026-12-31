@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Engine } from '../src/engine/engine.ts';
+import type { SourceProblem } from '../src/shared/model.ts';
 import { siteUrl, verdict } from '../src/engine/sites.ts';
 import { run } from '../src/platform/run.ts';
 import type { Fetched } from '../src/sources/git.ts';
@@ -16,7 +17,7 @@ import { JAVA, Mac } from './support/mac.ts';
 const URL_ = 'git@bitbucket.org:meridian/ca-certificates.git';
 /** Источник, который отвечает тем, что положит тест. */
 function hosted(e: Engine, first: Made[]) {
-  const box = { certs: first, fail: null as null | 'denied', author: 'Анна' };
+  const box = { certs: first, fail: null as null | SourceProblem, author: 'Анна', extra: '', secrets: [] as string[] };
   const git = (e as unknown as { d: { git: { fetch: unknown } } }).d.git;
   git.fetch = (): Promise<Fetched> =>
     box.fail
@@ -25,8 +26,8 @@ function hosted(e: Engine, first: Made[]) {
           branch: 'main',
           folder: 'certs',
           roots: box.certs.flatMap((c) => readCerts('a.pem', Buffer.from(c.pem)).roots),
-          refused: [],
-          secrets: [],
+          refused: readCerts('b.pem', Buffer.from(box.extra)).refused,
+          secrets: box.secrets,
           commit: { author: box.author, date: '2026-12-31T10:12:00+03:00' },
         });
   return box;
@@ -80,7 +81,7 @@ describe('источник', () => {
     await e.check();
     const since = e.snapshot().sources[0]!.problem!.since;
     await e.check();
-    expect(e.snapshot().sources[0]!.problem).toEqual({ code: 'denied', since });
+    expect(e.snapshot().sources[0]!.problem).toEqual({ code: 'denied', since, told: true });
     expect(names(e)).toEqual(['A:yes']);
     box.fail = null;
     expect(await e.retrySource(e.snapshot().sources[0]!.id)).toMatchObject({ ok: true });
@@ -109,6 +110,215 @@ describe('источник', () => {
     await e.disconnect(e.snapshot().sources[0]!.id);
     await e.check();
     expect(names(e)).toEqual(['A:yes']);
+  });
+});
+
+describe('что изменилось в репозитории', () => {
+  const titles = (e: Engine) => e.snapshot().events.map((x) => x.title);
+  const problem = (e: Engine) => e.snapshot().sources[0]!.problem;
+  async function on(...all: Made[]) {
+    const mac = new Mac();
+    const e = mac.engine();
+    const box = hosted(e, all);
+    await e.connect(URL_);
+    mac.notes.length = 0;
+    return { mac, e, box };
+  }
+  it('закрытый репозиторий: говорит один раз, со второй неудачи, и сообщает, когда он вернулся', async () => {
+    const { mac, e, box } = await on(cert('A'));
+    box.fail = 'denied';
+    await e.check();
+    expect([problem(e)!.told, mac.notes]).toEqual([false, []]);
+    await e.check();
+    await e.check();
+    expect(problem(e)!.told).toBe(true);
+    expect(mac.notes.map((n) => n.title)).toEqual(['Нет доступа к репозиторию «Meridian»']);
+    expect(titles(e)[0]).toBe('Нет доступа к репозиторию «Meridian»');
+    // Перезапуск не повод говорить снова.
+    const next = mac.engine();
+    hosted(next, []).fail = 'denied';
+    await next.start();
+    await next.check();
+    expect(mac.notes).toHaveLength(1);
+    box.fail = null;
+    await e.check();
+    expect(titles(e)[0]).toBe('Репозиторий «Meridian» снова читается');
+    expect([problem(e), mac.notes.length]).toEqual([undefined, 1]);
+  });
+  it('нет сети: молчит сутки, а утром до VPN не тревожит с первой попытки', async () => {
+    const { mac, e, box } = await on(cert('A'));
+    box.fail = 'offline';
+    for (let i = 0; i < 5; i++) await e.check();
+    expect(mac.notes).toEqual([]);
+    const p = e.store_.state.sources[0]!.problem!;
+    p.since = new Date(Date.now() - 25 * 3_600_000).toISOString();
+    // Сутки прошли во сне. Первые проверки утром ещё без VPN.
+    await e.check();
+    await e.check();
+    expect(mac.notes).toEqual([]);
+    await e.check();
+    expect(mac.notes.map((n) => n.title)).toEqual(['Репозиторий «Meridian» не читается']);
+  });
+  it('после выходных без сети один отказ — ещё не тревога, а настоящий попадёт в историю', async () => {
+    const { mac, e, box } = await on(cert('A'));
+    box.fail = 'offline';
+    await e.check();
+    e.store_.state.sources[0]!.problem!.since = new Date(Date.now() - 60 * 3_600_000).toISOString();
+    box.fail = 'denied';
+    await e.check();
+    expect(mac.notes).toEqual([]);
+    box.fail = 'offline';
+    await e.check();
+    e.store_.state.sources[0]!.problem!.since = new Date(Date.now() - 60 * 3_600_000).toISOString();
+    for (let i = 0; i < 3; i++) await e.check();
+    expect(mac.notes).toHaveLength(1);
+    box.fail = 'denied';
+    await e.check();
+    await e.check();
+    expect(titles(e)[0]).toBe('Нет доступа к репозиторию «Meridian»');
+    expect(mac.notes).toHaveLength(1);
+  });
+  it('сертификат переехал в другой источник: не говорит, что он больше не нужен', async () => {
+    const [a, b] = [cert('A'), cert('B')];
+    const { mac, e } = await on(a, b);
+    await e.approve(a.fp, a.fp);
+    const all: Record<string, Made[]> = { 'meridian/ca-certificates': [a, b], 'meridian/new': [b] };
+    const git = (e as unknown as { d: { git: { fetch: unknown } } }).d.git;
+    git.fetch = (x: { repo: string }) =>
+      Promise.resolve({
+        branch: 'main',
+        folder: '',
+        roots: all[x.repo]!.flatMap((c) => readCerts('a.pem', Buffer.from(c.pem)).roots),
+        refused: [],
+        secrets: [],
+        commit: { author: '', date: '' },
+      });
+    await e.connect('https://bitbucket.org/meridian/new');
+    // Имя у источников общее, поэтому различаем их по пути.
+    expect(e.snapshot().sources.map((x) => x.name)).toEqual(['meridian/ca-certificates', 'meridian/new']);
+    mac.notes.length = 0;
+    all['meridian/ca-certificates'] = [b];
+    all['meridian/new'] = [a, b];
+    await e.check();
+    expect(mac.notes).toEqual([]);
+    expect(titles(e).join()).not.toContain('убран');
+    git.fetch = () => Promise.reject(new SourceError('denied'));
+    await e.check();
+    await e.check();
+    expect(mac.notes).toEqual([
+      { title: 'Не читаются репозитории: 2', text: 'meridian/ca-certificates, meridian/new' },
+    ]);
+  });
+  it('возможный закрытый ключ не теряется среди сотни сертификатов сайтов, а старые новыми не становятся', async () => {
+    const { e, box } = await on(cert('A'));
+    const state = e.store_.state.sources[0]!;
+    const git = (e as unknown as { d: { git: { fetch: () => Promise<Fetched> } } }).d.git;
+    const real = git.fetch;
+    let refused = Array.from({ length: 120 }, (_, i) => ({ name: 'Site', why: 'not-ca' as const, fp: `${i}` }));
+    git.fetch = async () => ({ ...(await real()), refused });
+    await e.check();
+    expect(state.skipped).toHaveLength(120);
+    const n = titles(e).length;
+    refused = refused.slice(1);
+    await e.check();
+    expect(titles(e)).toHaveLength(n);
+    box.secrets = ['private.p12'];
+    await e.check();
+    expect(titles(e)[0]).toBe('private.p12 не подошёл');
+    expect(e.snapshot().sources[0]).toMatchObject({
+      skippedAll: 120,
+      skipped: { 0: { name: 'private.p12' }, length: 5 },
+    });
+  });
+  it('перевыпущенный с тем же именем — новый', async () => {
+    const root = cert('A');
+    const { e, box } = await on(root);
+    box.extra = make({ name: 'Mid', by: root }).pem;
+    await e.check();
+    box.extra = make({ name: 'Mid', by: root }).pem;
+    await e.check();
+    expect(titles(e).filter((t) => t === 'Mid не подошёл')).toHaveLength(2);
+  });
+  it('«Убрать всё» и «Вернуть»: отказ в силе, уведомлений нет', async () => {
+    const [a, b] = [cert('A'), cert('B')];
+    const { mac, e } = await on(a, b);
+    await e.approve(a.fp, a.fp);
+    await e.decline(b.fp);
+    await e.wipe();
+    mac.notes.length = 0;
+    await e.undo(e.snapshot().events[0]!.id);
+    await e.check();
+    expect(names(e).sort()).toEqual(['A:wait', 'B:no']);
+    expect(mac.notes).toEqual([]);
+  });
+  it('«Проверить доступ» отмечает отказ сразу и без уведомления', async () => {
+    const { mac, e, box } = await on(cert('A'));
+    box.fail = 'denied';
+    await e.retrySource(e.snapshot().sources[0]!.id);
+    expect(problem(e)!.told).toBe(true);
+    await e.check();
+    await e.check();
+    expect(mac.notes).toEqual([]);
+    expect(titles(e).filter((t) => t.startsWith('Нет доступа'))).toHaveLength(1);
+  });
+  it('о сказанном помнит ещё до уведомления: выход посреди проверки его не повторит', async () => {
+    const { mac, e, box } = await on(cert('A'));
+    box.fail = 'denied';
+    await e.check();
+    let saved = '';
+    (e as unknown as { d: { notify: () => void } }).d.notify = () => (saved = mac.read('data/state.json'));
+    await e.check();
+    expect(saved).toContain('"told": "hard"');
+  });
+  it('сбой сети между отказами счёт начинает заново', async () => {
+    const { mac, e, box } = await on(cert('A'));
+    for (const code of ['denied', 'offline', 'denied'] as const) {
+      box.fail = code;
+      await e.check();
+    }
+    expect(mac.notes).toEqual([]);
+  });
+  it('несколько новых и несколько убранных — по одному уведомлению, а в истории каждый', async () => {
+    const [a, b, c, d] = ['A', 'B', 'C', 'D'].map(cert) as [Made, Made, Made, Made];
+    const { mac, e, box } = await on(a, b);
+    await e.approve(a.fp, a.fp);
+    await e.approve(b.fp, b.fp);
+    mac.notes.length = 0;
+    box.certs = [c, d];
+    await e.check();
+    expect(mac.notes).toEqual([
+      { title: 'Новые сертификаты', text: '2 сертификата ждут вашего решения' },
+      { title: 'Сертификаты убраны из источника', text: 'Компании больше не нужны 2 сертификата' },
+    ]);
+    expect(titles(e).slice(0, 4).sort()).toEqual(['A убран из источника', 'B убран из источника', 'Появился C', 'Появился D']); // prettier-ignore
+    mac.notes.length = 0;
+    await e.check();
+    expect(mac.notes).toEqual([]);
+  });
+  it('неподходящий файл виден в источнике и один раз в истории, без уведомления', async () => {
+    const root = cert('A');
+    const { mac, e, box } = await on(root);
+    const mid = make({ name: 'Mid', by: root });
+    box.extra = mid.pem;
+    box.secrets = ['server.p12'];
+    await e.check();
+    await e.check();
+    expect(e.snapshot().sources[0]!.skipped).toEqual([
+      { name: 'server.p12', why: 'в файле может быть закрытый ключ' },
+      { name: 'Mid', why: 'это промежуточный сертификат, его присылает сам сайт' },
+    ]);
+    expect(titles(e).filter((t) => t.includes('не подошли'))).toEqual(['В «Meridian» не подошли новые файлы: 2']);
+    expect(mac.notes).toEqual([]);
+  });
+  it('то, что не подошло при подключении, в историю не пишет: это уже показало окно', async () => {
+    const mac = new Mac();
+    const e = mac.engine();
+    const root = cert('A');
+    hosted(e, [root]).extra = make({ name: 'Mid', by: root }).pem;
+    await e.connect(URL_);
+    await e.check();
+    expect(titles(e)).toEqual(['Подключён репозиторий «Meridian»']);
+    expect(e.snapshot().sources[0]!.skipped).toHaveLength(1);
   });
 });
 

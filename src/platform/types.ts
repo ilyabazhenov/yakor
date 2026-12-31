@@ -1,4 +1,8 @@
+import type { Root } from '../core/cert.ts';
 import type { ToolKind } from '../shared/model.ts';
+
+/** Связка ключей среди инструментов особая: она первая, и её меняют с паролем. */
+export const KEYCHAIN = 'keychain';
 
 export interface Ran {
   code: number;
@@ -38,7 +42,8 @@ export interface Installation {
   versions?: string | undefined;
 }
 export interface Trouble {
-  kind: 'own' | 'admin' | 'sealed';
+  /** `unsure` — посмотреть не удалось. Это не значит, что сертификат пропал. */
+  kind: 'own' | 'admin' | 'sealed' | 'unsure';
   title: string;
   text: string;
   command?: string | undefined;
@@ -46,6 +51,7 @@ export interface Trouble {
 export interface Look {
   /** Каким из искомых сертификатов доверяет. */
   has: string[];
+  /** Почему Yakor не может менять это сам. Не зависит от того, есть ли уже нужные сертификаты. */
   trouble?: Trouble | undefined;
 }
 export interface EnvNeed {
@@ -59,17 +65,50 @@ export interface Words {
   then: string;
   file?: string | undefined;
 }
+export interface Change {
+  add: Cert[];
+  remove: Cert[];
+  /** Всё своё, что должно быть здесь после изменения. Свои файлы собираем только отсюда, а не из прежнего содержимого. */
+  keep: Cert[];
+}
 /** Куда ставим доверие. Одинаково для связки ключей и всех инструментов. */
 export interface Target {
+  /** Включается целиком, а не по сертификату. */
+  readonly whole?: boolean;
   detect(): Promise<Installation[]>;
   inspect(i: Installation, want: Cert[]): Promise<Look>;
   /** Меняет ровно это. Файл изменился во время работы — ошибка, и всё остаётся как было. */
-  apply(i: Installation, add: Cert[], remove: Cert[], step?: (n: number) => void): Promise<void>;
+  apply(i: Installation, change: Change, step?: (n: number) => void): Promise<void>;
+  /** Собрать свой файл заново: корни системы могли измениться. */
+  refresh?(keep: Cert[]): Promise<void>;
+  /** Убрать временные файлы после обрыва. */
+  sweep?(i: Installation): void;
+  /**
+   * Что здесь лежит от Yakor. Это не то же, что «доверяет»: истёкший лежит, но ему не верят. Свои записи узнаём по
+   * пометке, а где пометки нет — выбираем из `known`. `null` — посмотреть не удалось.
+   */
+  mine(i: Installation, known: Root[]): Promise<Root[] | null>;
+  /** Команда, которой человек уберёт своё сам, если у Yakor нет прав. */
+  removal?(i: Installation, fps: string[]): string;
   /** Какие переменные нужны, пока здесь есть сертификаты Yakor. */
   needs?(i: Installation): EnvNeed[];
   words(i: Installation): Words;
   /** За какими файлами следить. */
   watch?(i: Installation): string[];
+}
+
+/** Связка ключей: окно с паролем можно снять. */
+export interface Keys extends Target {
+  cancel(): void;
+}
+/** Переменные окружения человека. */
+export interface Env {
+  forget(): void;
+  value(name: string): Promise<string>;
+  proxy(): Promise<Record<string, string>>;
+  sync(needs: EnvNeed[]): Promise<void>;
+  /** Что сделать человеку, когда переменных Yakor больше нет. */
+  goodbye(): string;
 }
 
 /** Человек закрыл окно macOS. Это отмена, а не ошибка. */

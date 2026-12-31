@@ -40,9 +40,12 @@ async function draw() {
   const small = readFileSync('build/icon-small.svg', 'utf8');
   const dir = join(mkdtempSync(join(tmpdir(), 'yakor-icon-')), 'icon.iconset');
   mkdirSync(dir);
-  for (const s of [16, 32, 128, 256, 512]) {
-    await png(s <= 32 ? small : big, s, join(dir, `icon_${s}x${s}.png`));
-    await png(s <= 16 ? small : big, s * 2, join(dir, `icon_${s}x${s}@2x.png`));
+  // Мельче 64 точек не кладём: macOS 26 ставит такую картинку на серую плитку, а без неё сама уменьшает большую.
+  // Из 64 получаются значки в списках, поэтому рисунок там проще: огонёк без кольца.
+  await png(small, 64, join(dir, 'icon_32x32@2x.png'));
+  for (const s of [128, 256, 512]) {
+    await png(big, s, join(dir, `icon_${s}x${s}.png`));
+    await png(big, s * 2, join(dir, `icon_${s}x${s}@2x.png`));
   }
   execFileSync('iconutil', ['-c', 'icns', '-o', 'build/icon.icns', dir]);
   rmSync(join(dir, '..'), { recursive: true });

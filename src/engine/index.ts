@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { release } from 'node:os';
 import { join } from 'node:path';
+import { findGit } from '../platform/mac/git.ts';
 import { Keychain } from '../platform/mac/keychain.ts';
 import { systemRoots } from '../platform/mac/roots.ts';
 import { ShellEnv } from '../platform/mac/shell-env.ts';
@@ -28,7 +29,7 @@ const deps: Deps = {
   store: new Store(data),
   keychain,
   env,
-  git: new GitSource(run, data, () => env.proxy()),
+  git: new GitSource({ run, dir: data, find: () => findGit(run), proxy: () => env.proxy() }),
   run,
   places: at,
   system: `macOS ${process.argv[3] ?? ''}`.trim(),

@@ -1,11 +1,11 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { fpsIn, pem, sure } from '../core/cert.ts';
+import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
 import { plural } from '../core/text.ts';
 import { byVersion, list, real, text, writeAtomic } from '../platform/files.ts';
 import type { ShellEnv } from '../platform/mac/shell-env.ts';
 import type { Places } from '../platform/places.ts';
-import type { Cert, Installation, Look, Target } from '../platform/types.ts';
+import type { Cert, Change, Installation, Look, Target } from '../platform/types.ts';
 
 const VAR = 'REQUESTS_CA_BUNDLE';
 const OURS = '# Yakor: сертификаты компании\n';
@@ -67,31 +67,21 @@ export class PythonTool implements Target {
     const value = await this.env.value(VAR);
     const inside = new Set(value ? fpsIn(text(value.replace(/^~/, this.at.home)) ?? '') : []);
     const has = want.filter((c) => inside.has(c.fp)).map((c) => c.fp);
-    return { has, trouble: has.length === want.length && want.length ? undefined : trouble };
+    return { has, trouble };
   }
 
-  async apply(_: Installation, add: Cert[], remove: Cert[]): Promise<void> {
-    const gone = new Set([...add, ...remove].map((c) => c.fp));
-    const mine = this.mine().filter((b) => !gone.has(fpsIn(b)[0] ?? ''));
-    await this.build([...mine, ...add.map((c) => pem(sure(c.der, c.fp)))]);
+  apply(_: Installation, { keep }: Change): Promise<void> {
+    return this.refresh(keep);
   }
-
   /** Корни macOS обновились или запрещены: собираем файл заново с теми же сертификатами компании. */
-  async refresh(): Promise<void> {
-    const mine = this.mine();
-    if (mine.length) await this.build(mine);
-  }
-
-  private mine(): string[] {
-    const t = text(this.file);
-    return t?.includes(OURS)
-      ? (t.slice(t.indexOf(OURS)).match(/-----BEGIN[\s\S]*?-----END [A-Z ]+-----\n?/g) ?? [])
-      : [];
-  }
-  private async build(mine: string[]): Promise<void> {
-    if (!mine.length) return rmSync(this.file, { force: true });
-    const body = `${(await this.roots()).join('')}${OURS}${mine.join('')}`;
+  async refresh(keep: Cert[]): Promise<void> {
+    if (!keep.length) return rmSync(this.file, { force: true });
+    const body = `${(await this.roots()).join('')}${OURS}${keep.map((c) => pem(sure(c.der, c.fp))).join('')}`;
     if (body !== text(this.file)) writeAtomic(this.file, body, 0o644);
+  }
+  mine(): Promise<Root[]> {
+    const t = text(this.file) ?? '';
+    return Promise.resolve(t.includes(OURS) ? rootsIn(t.slice(t.indexOf(OURS))) : []);
   }
 
   needs() {

@@ -10,10 +10,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { X509Certificate } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { Engine, type Note } from '../../src/engine/engine.ts';
 import { Store } from '../../src/engine/store.ts';
 import { fpOf } from '../../src/core/cert.ts';
+import { findGit } from '../../src/platform/mac/git.ts';
 import { Keychain, SECURITY } from '../../src/platform/mac/keychain.ts';
 import { ShellEnv } from '../../src/platform/mac/shell-env.ts';
 import { places, type Places } from '../../src/platform/places.ts';
@@ -42,10 +43,18 @@ export class Mac {
   readonly at: Places;
   /** Связка ключей: отпечаток → чьё доверие. */
   readonly chain = new Map<string, Buffer>();
+  /** Из них те, что лежат в системной связке: их поставил MDM. */
+  readonly system = new Set<string>();
   readonly dock = new Map<string, string>();
   readonly notes: Note[] = [];
   readonly calls: string[][] = [];
   deny = false;
+  /** Сколько окон с паролем человек ещё подтвердит. */
+  yes = Infinity;
+  /** Каким текстом macOS отказывает. */
+  refusal = 'SecTrustSettingsSetTrustSettings: The authorization was canceled by the user.';
+  /** Оболочка человека не отвечает. */
+  mute = false;
   /** Окно с паролем висит, пока его не снимут. */
   hang = false;
   roots = [make({ name: 'Public A' }), make({ name: 'Public B' })];
@@ -70,6 +79,18 @@ export class Mac {
     if (readonly_.zshrc !== undefined) put('.zshrc', readonly_.zshrc);
     if (readonly_.zshenv !== undefined) put('.zshenv', readonly_.zshenv);
     if (readonly_.java && JAVA) this.java('21.0.9');
+  }
+
+  /** Программа со своей Java внутри: менять её нельзя, хотя права позволяют. */
+  sealed(app: string): string {
+    const home = join(this.home, `apps/${app}.app/Contents/jbr/Contents/Home`);
+    mkdirSync(join(home, 'lib/security'), { recursive: true });
+    mkdirSync(join(home, 'bin'));
+    writeFileSync(join(home, 'release'), 'IMPLEMENTOR="JetBrains s.r.o."\nJAVA_VERSION="21.0.9"\n');
+    copyFileSync(realpathSync(join(JAVA!, 'lib/security/cacerts')), join(home, 'lib/security/cacerts'));
+    chmodSync(join(home, 'lib/security/cacerts'), 0o644);
+    symlinkSync(join(JAVA!, 'bin/keytool'), join(home, 'bin/keytool'));
+    return join(home, 'lib/security/cacerts');
   }
 
   /** `brew upgrade`: новая папка в Cellar, прежний путь в `opt`, чистый список сертификатов. */
@@ -106,6 +127,7 @@ export class Mac {
       else this.dock.delete(name);
       return answer();
     }
+    if (this.mute && bin === '/bin/zsh') return answer(124, '', 'timeout');
     if (bin.endsWith('/brew/bin/uv')) return answer(0, 'uv 0.11.6');
     // Программы, которых в тесте быть не должно: настоящие только оболочка, git и keytool.
     if (!/(^\/bin\/(zsh|bash)|\/git|\/keytool|xcode-select|\/node|\/java)$/.test(bin))
@@ -118,17 +140,16 @@ export class Mac {
     const human = async () => {
       if (this.hang)
         await new Promise<void>((ok) => (signal?.aborted ? ok() : signal?.addEventListener('abort', () => ok())));
-      return this.deny || signal?.aborted
-        ? 'SecTrustSettingsSetTrustSettings: The authorization was canceled by the user.'
-        : '';
+      return this.deny || signal?.aborted || this.yes-- <= 0 ? this.refusal : '';
     };
     switch (args[0]) {
       case 'login-keychain':
         return answer(0, `    "${this.home}/login.keychain-db"\n`);
-      case 'verify-cert':
-        return answer(
-          this.chain.has(fpOf(new X509Certificate(readFileSync(args[args.indexOf('-c') + 1]!)).raw)) ? 0 : 1,
-        );
+      case 'verify-cert': {
+        const x = new X509Certificate(readFileSync(args[args.indexOf('-c') + 1]!));
+        // Истёкшему настоящая macOS не верит, даже когда он лежит в связке.
+        return answer(this.chain.has(fpOf(x.raw)) && Date.parse(x.validTo) > Date.now() ? 0 : 1);
+      }
       case 'add-trusted-cert': {
         if (args.join(' ').indexOf('-p ssl') === -1) throw new Error('Доверие шире, чем для сайтов');
         const no = await human();
@@ -139,9 +160,18 @@ export class Mac {
       case 'remove-trusted-cert': {
         const no = await human();
         if (no) return answer(1, '', no);
-        this.chain.delete(fpOf(file().raw));
+        // Тот же корень поставил MDM: личная запись ушла, доверие осталось.
+        if (!this.system.has(fpOf(file().raw))) this.chain.delete(fpOf(file().raw));
         return answer();
       }
+      case 'find-certificate':
+        return answer(
+          0,
+          [...this.chain.entries()]
+            .filter(([fp]) => !this.system.has(fp))
+            .map(([, der]) => `SHA-1 hash: ${createHash('sha1').update(der).digest('hex').toUpperCase()}`)
+            .join('\n'),
+        );
       default:
         return answer();
     }
@@ -158,7 +188,12 @@ export class Mac {
       store,
       keychain,
       env,
-      git: new GitSource(this.run, join(data, `git${this.n++}`), undefined, o.git ?? 'https:ssh'),
+      git: new GitSource({
+        run: this.run,
+        dir: join(data, `git${this.n++}`),
+        find: () => findGit(this.run),
+        ...(o.git && { protocols: o.git }),
+      }),
       run: this.run,
       places: this.at,
       system: 'macOS',
@@ -168,7 +203,7 @@ export class Mac {
         new NodeTool(this.at, env),
         new JavaTool(this.at, this.run),
         new PythonTool(this.at, env, () => Promise.resolve(this.roots.map((r) => r.pem))),
-        new UvTool(this.at, env, this.run, () => seen.engine?.inKeychain() ?? new Set()),
+        new UvTool(this.at, env, this.run, () => seen.engine?.inKeychain() ?? null),
         new BrewTool(this.at),
       ],
     });

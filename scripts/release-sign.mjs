@@ -72,9 +72,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (UPDATE_KEYS.length)
       throw new Error('Ключи уже есть. Прежние убирать нельзя: установленные версии знают только их');
     const [work, spare] = [pair(), pair()];
+    // Без доверенных программ: иначе ключ молча прочитает любой пакет, который работает при сборке.
     // Через stdin, чтобы ключ не попал в список процессов.
     execFileSync('security', ['-i'], {
-      input: `add-generic-password -s "${SERVICE}" -a yakor -w ${work.secret}\n`,
+      input: `add-generic-password -s "${SERVICE}" -a yakor -T "" -w ${work.secret}\n`,
       stdio: ['pipe', 'pipe', 'inherit'],
     });
     const src = fileURLToPath(new URL('../src/shared/update-keys.ts', import.meta.url));

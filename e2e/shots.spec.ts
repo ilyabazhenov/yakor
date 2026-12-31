@@ -5,7 +5,7 @@ import { expect, test } from './app';
 const dir = process.env.YAKOR_SHOTS;
 test.skip(!dir, 'нужна папка для снимков');
 
-for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 'special'])
+for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 'special', 'left', 'torn'])
   test(`снимки: ${scene}`, async ({ open }) => {
     mkdirSync(dir!, { recursive: true });
     const { page, known } = await open(scene);
@@ -36,6 +36,14 @@ for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 's
     }
     if (scene === 'special' || scene === 'bad') {
       await page.locator('.yk-tool-head').nth(1).click();
+      await shot('tool');
+    }
+    if (scene === 'torn') {
+      await page.locator('.yk-tool-head').first().click();
+      await shot('tool');
+    }
+    if (scene === 'left') {
+      await page.locator('.yk-tool-head').last().click();
       await shot('tool');
     }
     if (scene === 'ok' || scene === 'bad' || scene === 'gone' || scene === 'source')

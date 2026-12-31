@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findGit } from '../src/platform/mac/git.ts';
 import { run } from '../src/platform/run.ts';
 import { parseAddress, splitRest, type Address } from '../src/sources/address.ts';
 import { GitSource, problemOf, sshCommand } from '../src/sources/git.ts';
@@ -99,7 +100,7 @@ function repo(files: Record<string, string | Buffer>, more?: (dir: string) => vo
 }
 const source = () => {
   const dir = tmp();
-  return { dir, src: new GitSource(run, dir, undefined, 'file') };
+  return { dir, src: new GitSource({ run, dir, find: () => findGit(run), protocols: 'file' }) };
 };
 
 describe('репозиторий', () => {
@@ -119,7 +120,7 @@ describe('репозиторий', () => {
       }),
     );
     expect(got.roots.map((r) => r.fp).sort()).toEqual([a.fp, b.fp].sort());
-    expect(got.refused).toEqual([{ name: 'site', why: 'not-ca' }]);
+    expect(got.refused).toMatchObject([{ name: 'site', why: 'not-ca' }]);
     expect(got.secrets.sort()).toEqual(['both.pem', 'old.p12']);
     expect(got).toMatchObject({ branch: 'main', folder: '', commit: { author: 'Анна' } });
     expect(readdirSync(join(dir, 'tmp'))).toEqual([]);
@@ -156,7 +157,7 @@ describe('репозиторий', () => {
     expect(existsSync(bait)).toBe(false);
   });
   it('чужие протоколы запрещены', async () => {
-    const src = new GitSource(run, tmp());
+    const src = new GitSource({ run, dir: tmp(), find: () => findGit(run) });
     await expect(src.fetch(repo({ a: 'a' }))).rejects.toMatchObject({ name: 'Error' });
     await expect(src.fetch({ ...repo({ a: 'a' }), url: 'ext::sh -c id' })).rejects.toThrow();
   });
@@ -185,3 +186,19 @@ it.each([
   ['fatal: unable to access: SSL certificate problem: unable to get local issuer certificate', 'tls'],
   ['что-то новое', 'failed'],
 ])('причина: %s', (err, code) => expect(problemOf(err)).toBe(code));
+
+it('токен из `insteadOf` не попадает в аргументы Git', async () => {
+  const seen: string[][] = [];
+  const src = new GitSource({
+    dir: tmp(),
+    find: () => Promise.resolve('/usr/bin/git'),
+    run: (_, args) => {
+      seen.push(args);
+      const out = args.includes('--get-url') ? 'https://bot:YAKOR-MARK@git.test/a/b.git\n' : ''; // leak-ok: выдуманный
+      return Promise.resolve({ code: 0, out, err: '' });
+    },
+  });
+  await src.fetch(parseAddress('https://github.com/a/b')!).catch(() => {});
+  expect(seen.flat().join(' ')).toContain('http.https://git.test/a/b.git.sslVerify=true');
+  expect(seen.flat().join(' ')).not.toContain('YAKOR-MARK');
+});

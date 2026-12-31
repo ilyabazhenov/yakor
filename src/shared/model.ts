@@ -10,6 +10,7 @@ export type Pair =
   | 'own' // занято своей настройкой
   | 'admin' // нужен администратор
   | 'sealed' // внутри чужой подписанной программы
+  | 'unsure' // не удалось посмотреть
   | 'none'; // ещё не ставили
 
 export interface ToolView {
@@ -26,8 +27,17 @@ export interface ToolView {
   now: string;
   then: string;
   file?: string | undefined;
-  /** Почему Yakor не справится сам. */
-  trouble?: { title: string; text: string; command?: string | undefined } | undefined;
+  /** Почему Yakor не справится сам. `left` — человек сертификат убрал, а здесь он остался. `site` — дело в сайте. */
+  trouble?:
+    | {
+        kind: 'own' | 'admin' | 'sealed' | 'unsure' | 'left' | 'site';
+        title: string;
+        text: string;
+        command?: string | undefined;
+        /** Что убрать кнопкой: так бывает со связкой ключей. */
+        fp?: string | undefined;
+      }
+    | undefined;
   pairs: Record<string, Pair>;
 }
 
@@ -64,7 +74,11 @@ export interface SourceView {
   certs: number;
   commit?: { author: string; date: string } | undefined;
   checkedAt?: string | undefined;
-  problem?: { code: SourceProblem; since: string } | undefined;
+  /** `told` — это уже не случайный сбой: о нём сказано уведомлением. */
+  problem?: { code: SourceProblem; since: string; told: boolean } | undefined;
+  /** Первые из файлов, которые Yakor не берёт, и сколько их всего. */
+  skipped: { name: string; why: string }[];
+  skippedAll: number;
 }
 export type SourceProblem =
   | 'denied'
@@ -129,6 +143,8 @@ export interface Snapshot {
   events: EventView[];
   sites: SiteView[];
   settings: Settings;
+  /** Есть что убирать: на этом Mac лежит то, что поставил Yakor. */
+  mine: boolean;
   busy: Busy | null;
   /** Когда и из-за чего сломалось: для заголовка обзора. */
   broken?: { tool: string; at: string } | undefined;

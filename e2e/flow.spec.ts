@@ -49,7 +49,7 @@ test('отказ в окне macOS и отмена из Yakor ничего не 
   await page.keyboard.press('Enter');
   await expect(page.getByText('Подтвердите в окне macOS')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Вы не подтвердили установку в macOS. Ничего не изменилось')).toBeVisible();
+  await expect(page.getByText('Вы отменили установку. Ничего не изменилось')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   // Фокус возвращается на кнопку, с которой открыли окно.
@@ -180,4 +180,78 @@ test('окошко у значка: что случилось и одно дей
     });
   await page.getByRole('button', { name: 'Исправить' }).click();
   await expect(page.getByText('Java 21 не доверяет сертификатам')).toBeHidden();
+});
+
+test('пока идёт установка, окно согласия не закрыть из меню', async ({ open }) => {
+  const { page, app, order, known } = await open('queue');
+  await page.getByRole('button', { name: 'Посмотреть первый' }).click();
+  const title = await page.getByRole('dialog').getByRole('heading').first().textContent();
+  const first = [known.c27, known.c24, known.c12, known.vos];
+  await order('hang');
+  const field = page.locator('[data-in="fp"]');
+  for (const c of first) {
+    await field.fill(c.fp);
+    if (await page.getByText('Отпечатки совпали').isVisible()) break;
+  }
+  await page.getByRole('button', { name: 'Установить', exact: true }).click();
+  await expect(page.getByText('Подтвердите в окне macOS').last()).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.send('go', 'log'));
+  await expect(page.getByRole('dialog').getByRole('heading').first()).toHaveText(title!);
+  await page.getByRole('button', { name: 'Отменить' }).click();
+  await expect(page.getByText('Вы не подтвердили установку')).toBeVisible();
+});
+
+test('после исправления фокус переходит на заголовок', async ({ open }) => {
+  const { page } = await open('bad');
+  const fix = page.getByRole('button', { name: 'Исправить' });
+  await fix.focus();
+  await page.keyboard.press('Enter');
+  await expect(fix).toBeHidden();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
+});
+
+test('⌘Q во время обычной проверки закрывает сразу', async ({ open }) => {
+  const { app } = await open('ok');
+  const at = Date.now();
+  const gone = new Promise<void>((ok) => app.process().once('exit', () => ok()));
+  await app.evaluate(({ app: a }) => a.quit()).catch(() => {});
+  await gone;
+  expect(Date.now() - at).toBeLessThan(4000);
+});
+
+test('сертификатов уже нет, а остаток есть: видно, где он и какой командой убрать', async ({ open }) => {
+  const { page, app } = await open('left');
+  await expect(page.getByRole('heading', { name: 'Один вопрос Yakor не решит сам' })).toBeVisible();
+  await page.getByRole('button', { name: 'Homebrew wget' }).click();
+  await expect(page.locator('.yk-cmd')).toContainText('sudo sed');
+  await expect(page.getByRole('button', { name: 'Скопировать команду' })).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.loadURL('yakor://app/index.html#tray'));
+  await page.reload();
+  await expect(page.getByText('Сертификат остался')).toBeVisible();
+});
+
+test('macOS доверяет без согласия: видно и убирается одной кнопкой', async ({ open }) => {
+  const { page } = await open('torn');
+  await expect(page.getByRole('heading', { name: 'Один вопрос Yakor не решит сам' })).toBeVisible();
+  await page.getByRole('button', { name: 'Связка ключей' }).click();
+  await expect(page.getByText('macOS доверяет Meridian Root CA 2012')).toBeVisible();
+  await page.getByRole('button', { name: 'Убрать', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Всё на месте' })).toBeVisible();
+});
+
+test('репозиторий не читается: видно у значка, а пропущенные файлы — в источнике', async ({ open }) => {
+  const { page, app } = await open('source');
+  await expect(page.getByRole('heading', { name: 'Нет доступа к репозиторию' })).toBeVisible();
+  await page.locator('.yk-side').getByRole('button', { name: 'Источники' }).click();
+  await page.getByRole('button', { name: /^Meridian/ }).click();
+  await expect(page.getByText('old-server.p12 (в файле может быть закрытый ключ)')).toBeVisible();
+  if (process.env.YAKOR_SHOTS) await page.screenshot({ path: `${process.env.YAKOR_SHOTS}/skipped.png` });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.loadURL('yakor://app/index.html#tray'));
+  await page.reload();
+  await expect(page.getByText('Репозиторий не читается')).toBeVisible();
+  if (process.env.YAKOR_SHOTS)
+    await page.screenshot({
+      path: `${process.env.YAKOR_SHOTS}/deaf.png`,
+      clip: { x: 0, y: 0, width: 340, height: 220 },
+    });
 });

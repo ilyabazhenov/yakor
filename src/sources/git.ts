@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CERT_FILE, MAX_FILE, maybeSecret, readCerts, type Refusal, type Root } from '../core/cert.ts';
 import { visible } from '../core/text.ts';
@@ -11,7 +11,7 @@ export interface Fetched {
   branch: string;
   folder: string;
   roots: Root[];
-  refused: { name: string; why: Refusal }[];
+  refused: { name: string; why: Refusal; fp?: string }[];
   secrets: string[];
   commit: { author: string; date: string };
 }
@@ -26,6 +26,8 @@ export class SourceError extends Error {
 
 const MAX_REPO = 200 * 1024 * 1024;
 const MAX_FILES = 300;
+/** Корней у компании единицы. Сотня заняла бы всю историю и засыпала человека уведомлениями. */
+const MAX_ROOTS = 60;
 
 export function problemOf(err: string): SourceProblem {
   if (
@@ -59,39 +61,48 @@ export function sshCommand(own: string): string {
   return `${first[1]} -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o PermitLocalCommand=no${first[2]}`;
 }
 
+/** Адрес без имени и пароля: из `insteadOf` туда попадает токен, а аргументы программы видны всем на этом Mac. */
+function bare(url: string): string {
+  try {
+    const u = new URL(url);
+    u.username = u.password = '';
+    return u.href;
+  } catch {
+    return url;
+  }
+}
+
 export class GitSource {
   private readonly run: Run;
+  private readonly find: () => Promise<string | null>;
   private readonly tmp: string;
   private readonly protocols: string;
   private readonly proxy: () => Promise<Record<string, string>>;
 
-  /** `protocols` расширяют только тесты: им нужен репозиторий на диске. */
-  constructor(
-    run: Run,
-    dir: string,
-    proxy: () => Promise<Record<string, string>> = () => Promise.resolve({}),
-    protocols = 'https:ssh',
-  ) {
-    this.run = run;
-    this.tmp = join(dir, 'tmp');
-    this.proxy = proxy;
-    this.protocols = protocols;
+  constructor(o: {
+    run: Run;
+    dir: string;
+    /** Где Git на этом компьютере. */
+    find: () => Promise<string | null>;
+    proxy?: () => Promise<Record<string, string>>;
+    /** Расширяют только тесты: им нужен репозиторий на диске. */
+    protocols?: string;
+  }) {
+    this.run = o.run;
+    this.find = o.find;
+    this.tmp = join(o.dir, 'tmp');
+    this.proxy = o.proxy ?? (() => Promise.resolve({}));
+    this.protocols = o.protocols ?? 'https:ssh';
     // От прошлого запуска мог остаться скачанный репозиторий.
     rmSync(this.tmp, { recursive: true, force: true });
-  }
-
-  private async bin(): Promise<string> {
-    for (const p of ['/opt/homebrew/bin/git', '/usr/local/bin/git']) if (existsSync(p)) return p;
-    // Без Command Line Tools `/usr/bin/git` открывает окно установки, поэтому сначала спрашиваем.
-    if ((await this.run('/usr/bin/xcode-select', ['-p'])).code !== 0) throw new SourceError('no-git');
-    return '/usr/bin/git';
   }
 
   async fetch(
     a: Address,
     want: { branch: string; folder: string } = { branch: a.branch, folder: a.folder },
   ): Promise<Fetched> {
-    const git = await this.bin();
+    const git = await this.find();
+    if (!git) throw new SourceError('no-git');
     mkdirSync(this.tmp, { recursive: true, mode: 0o700 });
     const dir = mkdtempSync(join(this.tmp, 'git-'));
     const env: Record<string, string> = {
@@ -117,7 +128,7 @@ export class GitSource {
       const own = await call(['config', '--get', 'core.sshCommand']);
       env.GIT_SSH_COMMAND = sshCommand(own.code === 0 ? own.out : '');
       // `insteadOf` в настройках человека мог подменить адрес. Проверку TLS включаем для того, куда пойдёт запрос.
-      const real = must(await call(['ls-remote', '--get-url', a.url])).trim();
+      const real = bare(must(await call(['ls-remote', '--get-url', a.url])).trim());
       const safe = [
         '-c',
         'core.hooksPath=/dev/null',
@@ -131,6 +142,8 @@ export class GitSource {
         'fetch.recurseSubmodules=false',
         '-c',
         'credential.interactive=false',
+        '-c',
+        'log.showSignature=false',
       ];
       for (const u of new Set([a.url, real]))
         if (u.startsWith('https://') && !u.includes('\n')) safe.push('-c', `http.${u}.sslVerify=true`);
@@ -198,7 +211,10 @@ export class GitSource {
         out.refused.push(...r.refused);
         for (const root of r.roots) if (!out.roots.some((x) => x.fp === root.fp)) out.roots.push(root);
       }
-      const [author = '', date = ''] = must(await call(['log', '-1', '--format=%an%x00%aI', 'refs/yakor/head']))
+      if (out.roots.length > MAX_ROOTS) throw new SourceError('too-big');
+      const [author = '', date = ''] = must(
+        await call([...safe, 'log', '-1', '--format=%an%x00%aI', 'refs/yakor/head']),
+      )
         .trim()
         .split('\0');
       out.commit = { author: visible(author, 60), date: Number.isNaN(Date.parse(date)) ? '' : date };

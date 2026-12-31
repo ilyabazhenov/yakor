@@ -5,5 +5,10 @@ for (const k of ['NODE_USE_SYSTEM_CA', 'NODE_EXTRA_CA_CERTS', 'NODE_OPTIONS']) d
 
 export default defineConfig({
   esbuild: { jsx: 'automatic' },
-  test: { include: ['tests/**/*.test.{ts,tsx}'], testTimeout: 30_000, maxConcurrency: 6 },
+  test: {
+    include: ['tests/**/*.test.{ts,tsx}'],
+    globalSetup: 'tests/support/tidy.ts',
+    testTimeout: 30_000,
+    maxConcurrency: 6,
+  },
 });

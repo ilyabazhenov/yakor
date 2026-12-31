@@ -1,10 +1,10 @@
 import { join } from 'node:path';
-import { fpsIn, pem, sure } from '../core/cert.ts';
+import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
 import { plural } from '../core/text.ts';
 import { byVersion, list, real, text, writeAtomic } from '../platform/files.ts';
 import type { ShellEnv } from '../platform/mac/shell-env.ts';
 import type { Places } from '../platform/places.ts';
-import type { Cert, Installation, Look, Target } from '../platform/types.ts';
+import type { Cert, Change, Installation, Look, Target } from '../platform/types.ts';
 import { rmSync } from 'node:fs';
 
 const VAR = 'NODE_EXTRA_CA_CERTS';
@@ -81,18 +81,17 @@ export class NodeTool implements Target {
     // Своя переменная человека может указывать на файл, где нужные сертификаты уже есть.
     const inside = new Set(value ? fpsIn(text(value.replace(/^~/, this.at.home)) ?? '') : []);
     const has = want.filter((c) => inside.has(c.fp)).map((c) => c.fp);
-    return { has, trouble: has.length === want.length && want.length ? undefined : trouble };
+    return { has, trouble };
   }
 
-  apply(_: Installation, add: Cert[], remove: Cert[]): Promise<void> {
-    const gone = new Set([...add, ...remove].map((c) => c.fp));
-    const old = (text(this.file)?.match(/-----BEGIN[\s\S]*?-----END [A-Z ]+-----\n?/g) ?? []).filter(
-      (b) => !gone.has(fpsIn(b)[0] ?? ''),
-    );
-    const body = [...old, ...add.map((c) => pem(sure(c.der, c.fp)))].join('');
+  apply(_: Installation, { keep }: Change): Promise<void> {
+    const body = keep.map((c) => pem(sure(c.der, c.fp))).join('');
     if (body) writeAtomic(this.file, body, 0o644);
     else rmSync(this.file, { force: true });
     return Promise.resolve();
+  }
+  mine(): Promise<Root[]> {
+    return Promise.resolve(rootsIn(text(this.file) ?? ''));
   }
 
   needs() {

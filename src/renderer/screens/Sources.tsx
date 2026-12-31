@@ -68,6 +68,11 @@ function Source({
                 'Последний коммит',
                 `${when(r.commit.date)}${r.commit.author ? `, ${r.commit.author}` : ''}`,
               ],
+              r.skippedAll > 0 && [
+                'Не подошли',
+                r.skipped.map((f) => `${f.name} (${f.why})`).join(', ') +
+                  (r.skippedAll > r.skipped.length ? ` и ещё ${r.skippedAll - r.skipped.length}` : ''),
+              ],
             ]}
           />
           <div className="yk-acts">

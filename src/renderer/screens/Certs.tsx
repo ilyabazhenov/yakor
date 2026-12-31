@@ -20,7 +20,7 @@ const attn = (c: CertView) => c.decision === 'wait' || (c.decision === 'yes' && 
 function Trust({ t, pair, busy }: { t: ToolView; pair: Pair; busy: boolean }) {
   if (pair === 'ok') return <Ok text="Установлен" />;
   if (pair === 'lost') return busy ? <State kind="busy">Ставлю</State> : <State kind="bad">Нет</State>;
-  if (pair === 'own' || pair === 'admin' || pair === 'sealed')
+  if (pair === 'own' || pair === 'admin' || pair === 'sealed' || pair === 'unsure')
     return <State kind="attn">{t.trouble?.title ?? 'Не настроен'}</State>;
   return <Quiet>Не установлен</Quiet>;
 }
@@ -40,7 +40,12 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
           </Act>
         )}
         <p className="yk-sub">
-          Корневой сертификат, {c.group === 'Из файла' ? 'добавлен из файла' : `из репозитория «${c.group}»`}
+          Корневой сертификат,{' '}
+          {c.group === 'Из файла'
+            ? 'добавлен из файла'
+            : c.group === 'На этом Mac'
+              ? 'найден на этом Mac'
+              : `из репозитория «${c.group}»`}
         </p>
       </header>
       {c.decision === 'wait' && (

@@ -1,10 +1,14 @@
 import { utilityProcess, type UtilityProcess } from 'electron';
 import type { FromEngine, Inner, ToEngine } from '../engine/serve.ts';
 import type { Snapshot } from '../shared/model.ts';
-import type { Request, Requests } from '../shared/requests.ts';
+import type { Requests } from '../shared/requests.ts';
 
 type All = Requests & Inner;
+/** Пока идёт это, приложение можно закрыть сразу. Уборку остатков при проверке обрыв не портит: её сверит журнал. */
+const CALM = new Set<string>(['snapshot', 'check', 'background', 'preview', 'connect', 'retrySource', 'addSite']);
+
 interface Wait {
+  type: string;
   done: (v: unknown) => void;
   fail: (e: Error) => void;
 }
@@ -16,7 +20,6 @@ export class EngineHost {
   private n = 0;
   private falls = 0;
   private stopping = false;
-  last: Snapshot | null = null;
   private readonly file: string;
   private readonly args: string[];
   private readonly tell: { changed: (s: Snapshot) => void; notify: (n: { title: string; text: string }) => void };
@@ -28,7 +31,10 @@ export class EngineHost {
   }
 
   start(): void {
+    // Прежний ещё закрывается: два движка писали бы в одни файлы.
+    if (this.child) return void this.child.once('exit', () => this.start());
     const at = Date.now();
+    this.stopping = false;
     const child = utilityProcess.fork(this.file, this.args, { serviceName: 'Yakor Engine', stdio: 'ignore' });
     this.child = child;
     child.on('message', (m: FromEngine) => {
@@ -38,8 +44,7 @@ export class EngineHost {
         if (m.ok) w?.done(m.value);
         else w?.fail(new Error('Движок не справился'));
       } else if (m.tell === 'changed') {
-        this.last = m.value as Snapshot;
-        this.tell.changed(this.last);
+        this.tell.changed(m.value as Snapshot);
       } else if (m.tell === 'notify') this.tell.notify(m.value);
     });
     child.on('exit', () => {
@@ -55,16 +60,27 @@ export class EngineHost {
     return new Promise((done, fail) => {
       if (!this.child) return fail(new Error('Движок перезапускается'));
       const id = ++this.n;
-      this.wait.set(id, { done: done as (v: unknown) => void, fail });
+      this.wait.set(id, { type, done: done as (v: unknown) => void, fail });
       this.child.postMessage({ id, type, body } satisfies ToEngine);
     });
+  }
+  get changing(): boolean {
+    return [...this.wait.values()].some((w) => !CALM.has(w.type));
+  }
+  /** Сразу, без ожидания: для выхода, когда ничего не меняется. */
+  kill(): void {
+    this.stopping = true;
+    this.child?.kill();
   }
   /** Дожидается конца начатого изменения и закрывает движок. */
   async stop(): Promise<void> {
     if (this.stopping) return;
     this.stopping = true;
     await this.ask('idle', null).catch(() => {});
-    this.child?.kill();
+    const child = this.child;
+    if (!child) return;
+    const gone = new Promise((ok) => child.once('exit', ok));
+    child.kill();
+    await gone;
   }
 }
-export type { Request };

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeAtomic } from '../platform/files.ts';
+import type { Refusal } from '../core/cert.ts';
 import type { Decision, Settings, SourceProblem } from '../shared/model.ts';
 
 export const FORMAT = 1;
@@ -9,6 +10,11 @@ export const FORMAT = 1;
 export interface Commit {
   author: string;
   date: string;
+}
+export interface Skipped {
+  name: string;
+  why: Refusal | 'secret';
+  fp?: string | undefined;
 }
 export interface SourceRecord {
   id: string;
@@ -23,7 +29,13 @@ export interface SourceRecord {
   folder: string;
   commit?: Commit | undefined;
   checkedAt?: string | undefined;
-  problem?: { code: SourceProblem; since: string } | undefined;
+  /**
+   * `since` — с какого времени не читается по этой причине: из-за сети или из-за отказа. `fails` — неудачи, которые
+   * идут в счёт: отказы все, а сеть только после первых суток. `told` — о чём уже сказали.
+   */
+  problem?: { code: SourceProblem; since: string; fails?: number; told?: 'net' | 'hard' | undefined } | undefined;
+  /** Что в репозитории не подошло. По этому списку видно новое, поэтому храним код, а не слова. */
+  skipped?: Skipped[] | undefined;
 }
 export interface CertRecord {
   der: string;
@@ -45,6 +57,8 @@ export interface CertRecord {
   kept?: boolean | undefined;
   /** Убран человеком, и в источниках его нет: в списке не показываем. */
   hidden?: boolean | undefined;
+  /** О чём уже предупредили. */
+  warned?: 'soon' | 'over' | undefined;
 }
 
 /** Как вернуть действие. Хранится в истории, поэтому только простые данные. */
@@ -52,10 +66,16 @@ export type Undo =
   | { do: 'install'; fp: string; tools: string[] }
   | { do: 'fix'; pairs: [tool: string, fp: string][] }
   | { do: 'redo'; pairs: [tool: string, fp: string][] }
-  | { do: 'remove'; fp: string; tools: string[]; gone: boolean }
+  | { do: 'remove'; fp: string; gone: boolean }
   | { do: 'decline'; fp: string }
   | { do: 'keep'; fp: string }
-  | { do: 'wipe'; certs: string[]; sources: SourceRecord[]; off: Record<string, string[]> };
+  | {
+      do: 'wipe';
+      certs: string[];
+      /** Отклонённые: после возврата отказ остаётся в силе. */ no?: string[];
+      sources: SourceRecord[];
+      off: Record<string, string[]>;
+    };
 
 export interface EventRecord {
   id: string;
@@ -137,6 +157,8 @@ export class Store {
   state: State;
   /** Файл был, но не прочитался. */
   damaged = false;
+  /** Данных ещё нет: первый запуск или папку удалили. */
+  readonly fresh: boolean;
   private readonly file: string;
   private readonly journal: string;
 
@@ -145,6 +167,7 @@ export class Store {
     chmodSync(dir, 0o700);
     this.file = join(dir, 'state.json');
     this.journal = join(dir, 'pending.json');
+    this.fresh = !existsSync(this.file);
     this.state = this.load();
   }
 

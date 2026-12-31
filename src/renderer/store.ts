@@ -75,6 +75,20 @@ export function useActions(): {
   return { toast, close: useCallback(() => set(null), []), say, send };
 }
 
+/** Нажатая кнопка после действия часто исчезает. Фокус тогда переходит на заголовок, а не теряется. */
+export function useFocusKeeper(): void {
+  const last = useRef<Element | null>(null);
+  useEffect(() => {
+    const seen = (e: FocusEvent) => (last.current = e.target as Element);
+    document.addEventListener('focusin', seen);
+    return () => document.removeEventListener('focusin', seen);
+  }, []);
+  useEffect(() => {
+    if (document.activeElement !== document.body || !last.current || last.current.isConnected) return;
+    last.current = null;
+    document.querySelector<HTMLElement>('.yk-main h1')?.focus({ preventScroll: true });
+  });
+}
 /** Перерисовка раз в полминуты: «3 минуты назад» должно идти само. */
 export function useTick(): void {
   const [, set] = useState(0);

@@ -36,13 +36,17 @@ export class Updates {
   view: UpdateView;
   private auto = true;
   private going = false;
-  private forged = false;
+  private leaving = false;
   private release: Release | null = null;
   private readonly d: {
     version: string;
     updater: AppUpdater | null;
     changed: (v: UpdateView) => void;
+    /** Установщик Apple внутри Electron. Только он знает, что подпись приложения сошлась и версия распакована. */
+    native: { on(event: 'update-downloaded', f: () => void): unknown };
     ready: () => Promise<void>;
+    /** Перезапуск сорвался: приложение остаётся, движок нужен снова. */
+    stay: () => void;
   };
 
   constructor(d: Updates['d']) {
@@ -53,6 +57,7 @@ export class Updates {
     u.logger = null;
     u.allowPrerelease = false;
     u.autoDownload = false;
+    // Скачанное ставится при выходе, кто бы ни просил скачать. Выключатель решает только, качать ли самому.
     u.autoInstallOnAppQuit = true;
     u.disableWebInstaller = true;
     Object.defineProperty(u, 'stagingUserIdPromise', { value: { value: Promise.resolve(NOBODY) } });
@@ -86,7 +91,8 @@ export class Updates {
     });
     u.on('update-not-available', () => this.put({ phase: 'current' }));
     u.on('download-progress', (p) => this.put({ percent: Math.floor(p.percent) }));
-    u.on('update-downloaded', () => this.put({ phase: 'ready' }));
+    u.on('update-downloaded', () => this.put({ phase: 'loading', percent: 100 }));
+    d.native.on('update-downloaded', () => this.put({ phase: 'ready' }));
     u.on('error', (e) => this.fail(e));
   }
   private put(p: Partial<UpdateView>): void {
@@ -94,9 +100,19 @@ export class Updates {
     this.d.changed(this.view);
   }
   private fail(e: unknown): void {
-    this.forged =
-      e instanceof Forged || /sha512 checksum mismatch|code signature|not signed/i.test(String((e as Error)?.message));
-    if (this.view.phase !== 'ready') this.put({ phase: this.forged ? 'forged' : 'offline' });
+    const text = String((e as Error)?.message);
+    const phase =
+      e instanceof Forged || /sha512 checksum mismatch|code signature|not signed/i.test(text)
+        ? 'forged'
+        : /read-only volume/i.test(text)
+          ? 'place'
+          : /net::ERR_|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|timeout|timed out/i.test(text)
+            ? 'offline'
+            : 'failed';
+    this.put({ phase });
+    if (!this.leaving) return;
+    this.leaving = false;
+    this.d.stay();
   }
 
   start(auto: boolean): void {
@@ -108,7 +124,6 @@ export class Updates {
   setAuto(auto: boolean): void {
     if (auto === this.auto) return;
     this.auto = auto;
-    if (this.d.updater) this.d.updater.autoInstallOnAppQuit = auto;
     if (auto && this.view.phase === 'found') void this.load();
   }
   async check(): Promise<void> {
@@ -139,6 +154,7 @@ export class Updates {
   /** Сначала движок заканчивает начатое, потом перезапуск. */
   async restart(): Promise<void> {
     if (this.view.phase !== 'ready' || !this.d.updater) return;
+    this.leaving = true;
     await this.d.ready();
     this.d.updater.quitAndInstall(true, true);
   }

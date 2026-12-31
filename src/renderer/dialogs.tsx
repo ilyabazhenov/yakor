@@ -7,7 +7,20 @@ import { Act, Hex, Kv, Quiet, Rich, Sheet, State, TOOL_ICON, type Ctx } from './
 import { certsN, day, left, plural, PROBLEM, when } from './words.ts';
 
 /** Согласие: установить можно, только когда введённый отпечаток совпал. Последнее слово у движка, он сверяет сам. */
-export function CertDialog({ s, c, x, close }: { s: Snapshot; c: CertView; x: Ctx; close: () => void }) {
+export function CertDialog({
+  s,
+  c,
+  x,
+  close,
+  hold,
+}: {
+  s: Snapshot;
+  c: CertView;
+  x: Ctx;
+  close: () => void;
+  /** Идёт установка: окно остаётся, что бы ни случилось вокруг. */
+  hold: (on: boolean) => void;
+}) {
   const [typed, setTyped] = useState('');
   const [where, setWhere] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -19,16 +32,25 @@ export function CertDialog({ s, c, x, close }: { s: Snapshot; c: CertView; x: Ct
   const junk = !!typed.trim() && !got;
   const bad = junk || (!!got && !same && !part);
   const theirs = got.match(/.{1,4}/g) ?? [];
-  const into = s.tools.filter((t) => t.kind === 'keychain' || !t.trouble || t.trouble.command?.startsWith('set '));
+  const into = s.tools.filter(
+    (t) =>
+      !t.trouble ||
+      !['own', 'admin', 'sealed'].includes(t.trouble.kind) ||
+      (t.trouble.kind === 'own' && t.trouble.command),
+  );
   const n = into.length - 1;
 
-  const leave = () => (busy ? void x.send('cancelInstall', null, true) : close());
+  /** Связка ключей уже поменялась: отменить можно только обычной отменой, после конца. */
+  const late = busy && c.decision === 'yes';
+  const leave = () => (late ? undefined : busy ? void x.send('cancelInstall', null, true) : close());
   const install = async () => {
     if (!same || busy) return;
     setBusy(true);
+    hold(true);
     setError(null);
     const r = await x.send('approve', { fp: c.fp, typed }, true);
     setBusy(false);
+    hold(false);
     if (!r.ok) return setError(r);
     x.say({ text: r.text ?? '', ok: true, event: r.event, word: 'Отменить' });
     close();
@@ -62,11 +84,7 @@ export function CertDialog({ s, c, x, close }: { s: Snapshot; c: CertView; x: Ct
       foot={
         <>
           {busy ? (
-            <span className="yk-quiet grow">
-              {s.busy?.human === false || (s.busy && !s.busy.human)
-                ? 'Настраиваю инструменты'
-                : 'Подтвердите в окне macOS'}
-            </span>
+            <span className="yk-quiet grow">{late ? 'Настраиваю инструменты' : 'Подтвердите в окне macOS'}</span>
           ) : (
             <>
               <span className="yk-pull">
@@ -77,7 +95,7 @@ export function CertDialog({ s, c, x, close }: { s: Snapshot; c: CertView; x: Ct
               <span className="grow" />
             </>
           )}
-          <Act big onClick={leave}>
+          <Act big dis={late} onClick={leave}>
             {busy ? 'Отменить' : 'Позже'}
           </Act>
           <Act variant="primary" big dis={!same} busy={busy} onClick={() => void install()}>

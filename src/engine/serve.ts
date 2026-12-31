@@ -10,10 +10,7 @@ export interface Inner {
 }
 export type ToEngine = { id: number; type: string; body: unknown };
 export type FromEngine =
-  | { id: number; ok: boolean; value: unknown }
-  | { tell: 'changed'; value: unknown }
-  | { tell: 'notify'; value: Note }
-  | { tell: 'ready' };
+  { id: number; ok: boolean; value: unknown } | { tell: 'changed'; value: unknown } | { tell: 'notify'; value: Note };
 export interface Port {
   on(event: 'message', f: (e: { data: ToEngine }) => void): void;
   postMessage(m: FromEngine): void;
@@ -56,8 +53,7 @@ export function serve(e: Engine, deps: Deps, port: Port, after: () => void = () 
     addFile: (b) => e.addFile(b.path),
     // Приложение закрывают: окно с паролем снимаем, начатое изменение дописываем.
     idle: async () => {
-      e.cancelInstall();
-      await e.idle();
+      await e.close();
       return null;
     },
     background: async () => {
@@ -80,7 +76,6 @@ export function serve(e: Engine, deps: Deps, port: Port, after: () => void = () 
       .finally(after);
   });
   void e.start().then(async () => {
-    port.postMessage({ tell: 'ready' });
     await e.check();
     after();
   });

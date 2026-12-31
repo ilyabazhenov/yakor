@@ -37,14 +37,9 @@ const Acts = ({ children }: { children: ReactNode }) => <div className="yk-acts"
 const ASK = ['', 'Один вопрос', 'Два вопроса', 'Три вопроса', 'Четыре вопроса'];
 /** Что Yakor не решит сам. Закрытую Java внутри чужой программы человек тоже не исправит, о ней не зовём. */
 const stuck = (s: Snapshot) =>
-  yes(s).length
-    ? s.tools.filter(
-        (t) =>
-          t.trouble &&
-          (t.trouble.command || !Object.values(t.pairs).includes('sealed')) &&
-          (count(t, 'own') || count(t, 'admin') || t.trouble.title === 'Сайт с ошибкой'),
-      )
-    : [];
+  s.tools.filter(
+    ({ trouble: t }) => t && (t.kind === 'left' || (yes(s).length > 0 && ['own', 'admin', 'site'].includes(t.kind))),
+  );
 
 function Main({ s, x }: { s: Snapshot; x: Ctx }) {
   const have = yes(s);
@@ -55,6 +50,7 @@ function Main({ s, x }: { s: Snapshot; x: Ctx }) {
   const old = gone(s);
   const src = s.sources.find((r) => r.problem);
   const help = stuck(s);
+  const other = s.tools.filter((t) => count(t, 'sealed') || count(t, 'unsure'));
   const checked = s.checkedAt ? `Проверено ${ago(s.checkedAt)}` : 'Смотрю, что на этом Mac';
 
   if (s.damaged)
@@ -63,7 +59,7 @@ function Main({ s, x }: { s: Snapshot; x: Ctx }) {
         kind="bad"
         eyebrow="Нужно ваше решение"
         title="Данные Yakor не прочитались"
-        text="Yakor ничего не меняет, установленные сертификаты работают. Если начать заново, Yakor забудет, что ставил сам: сертификаты останутся в связке ключей, а источники нужно будет подключить снова."
+        text="Yakor ничего не меняет, установленные сертификаты работают. Если начать заново, Yakor найдёт то, что ставил сам, по своим пометкам в инструментах. Источники нужно будет подключить снова, история не вернётся."
       >
         <Acts>
           <Act variant="primary" big onClick={() => void x.send('reset', null)}>
@@ -179,7 +175,7 @@ function Main({ s, x }: { s: Snapshot; x: Ctx }) {
         </Acts>
       </Hero>
     );
-  if (!n)
+  if (!n && !help.length)
     return (
       <Hero
         kind="attn"
@@ -204,7 +200,7 @@ function Main({ s, x }: { s: Snapshot; x: Ctx }) {
         </Acts>
       </Hero>
     );
-  if (wait.length) {
+  if (n && wait.length) {
     const m = wait.length;
     return (
       <Hero
@@ -237,7 +233,11 @@ function Main({ s, x }: { s: Snapshot; x: Ctx }) {
       <Hero
         kind="bad"
         eyebrow={`Замечено ${when(src.problem!.since)}`}
-        title={`Нет доступа к репозиторию «${src.name}»`}
+        title={
+          src.problem!.code === 'denied'
+            ? `Нет доступа к репозиторию «${src.name}»`
+            : `Репозиторий «${src.name}» не читается`
+        }
         text="Установленные сертификаты работают, но новые из этого репозитория Yakor не увидит."
       >
         <Acts>
@@ -275,7 +275,7 @@ function Main({ s, x }: { s: Snapshot; x: Ctx }) {
       kind="ok"
       eyebrow={checked}
       title="Всё на месте"
-      text={`Все инструменты доверяют ${n} ${plural(n, 'сертификату', 'сертификатам', 'сертификатам')} компании.`}
+      text={`${other.length ? 'Инструменты' : 'Все инструменты'} доверяют ${n} ${plural(n, 'сертификату', 'сертификатам', 'сертификатам')} компании.${other.length ? ` Кроме: ${other.map((t) => t.name).join(', ')}.` : ''}`}
     />
   );
 }
@@ -286,7 +286,7 @@ function ToolState({ s, t }: { s: Snapshot; t: ToolView }) {
   const off = count(t, 'off');
   if (s.busy?.what === 'fix' && s.busy.tool === t.name) return <State kind="busy">Исправляю</State>;
   if (lost) return <State kind="bad">{n === lost ? 'Не доверяет' : `Не хватает ${lost}`}</State>;
-  if (t.trouble && (n || count(t, 'sealed'))) return <State kind="attn">{t.trouble.title}</State>;
+  if (t.trouble && (n || t.trouble.kind === 'left')) return <State kind="attn">{t.trouble.title}</State>;
   if (!n || off === n) return <Quiet>Не настроен</Quiet>;
   if (off) return <Quiet>{`Без ${off} ${plural(off, 'сертификата', 'сертификатов', 'сертификатов')}`}</Quiet>;
   return <Ok />;
@@ -329,7 +329,12 @@ function Tool({ s, t, x, open, toggle }: { s: Snapshot; t: ToolView; x: Ctx; ope
             ]}
           />
           {off > 0 && <Act onClick={() => void x.send('redo', { tool: t.id })}>Настроить снова</Act>}
-          {t.trouble?.command && n > 0 && (
+          {t.trouble?.fp && (
+            <Act dis={!!s.busy} onClick={() => void x.send('remove', { fp: t.trouble!.fp! })}>
+              Убрать
+            </Act>
+          )}
+          {t.trouble?.command && (n > 0 || t.trouble.kind === 'left') && (
             <>
               <code className="yk-cmd">{t.trouble.command}</code>
               <Act icon={done ? 'check' : 'copy'} onClick={() => copy('cmd', t.trouble!.command!)}>

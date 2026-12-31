@@ -116,14 +116,28 @@ describe('обновления', () => {
       },
       quitAndInstall: vi.fn(),
     });
+    const native = new EventEmitter();
+    const stay = vi.fn();
     const ready = vi.fn(() => Promise.resolve());
-    const x = new Updates({ version: '0.1.0', updater: u as unknown as AppUpdater, changed: () => {}, ready });
-    return { x, u, ready, notes };
+    const x = new Updates({
+      version: '0.1.0',
+      updater: u as unknown as AppUpdater,
+      changed: () => {},
+      native,
+      ready,
+      stay,
+    });
+    return { x, u, native, stay, ready, notes };
   }
   it('качает сам, а перезапускает только после движка', async () => {
-    const { x, u, ready } = await make();
+    const { x, u, native, ready } = await make();
     x.start(true);
-    await vi.waitFor(() => expect(x.view.phase).toBe('ready'));
+    // Скачано, но подпись Apple ещё не проверена: обещать рано.
+    await vi.waitFor(() => expect(x.view).toMatchObject({ phase: 'loading', percent: 100 }));
+    await x.restart();
+    expect(ready).not.toHaveBeenCalled();
+    native.emit('update-downloaded');
+    expect(x.view.phase).toBe('ready');
     expect(x.view).toMatchObject({ next: '0.2.0', released: '2026-12-31T10:00:00.000Z' });
     ready.mockImplementation(() => (expect(u.quitAndInstall).not.toHaveBeenCalled(), Promise.resolve()));
     await x.restart();
@@ -131,13 +145,31 @@ describe('обновления', () => {
     expect(u.quitAndInstall).toHaveBeenCalledOnce();
   });
   it('с выключенным автообновлением только сообщает', async () => {
-    const { x, u } = await make();
+    const { x, u, native } = await make();
     x.setAuto(false);
     x.start(false);
     await vi.waitFor(() => expect(x.view.phase).toBe('found'));
     expect(u.downloads).toBe(0);
     await x.load();
+    native.emit('update-downloaded');
     expect(x.view.phase).toBe('ready');
+  });
+  it('отказ установщика Apple виден, а сорванный перезапуск возвращает движок', async () => {
+    const { x, u, native, stay } = await make();
+    x.start(true);
+    await vi.waitFor(() => expect(x.view.percent).toBe(100));
+    u.emit('error', new Error('Cannot update while running on a read-only volume.'));
+    expect(x.view.phase).toBe('place');
+    u.emit('error', new Error('Code signature at URL file:///x did not pass validation'));
+    expect(x.view.phase).toBe('forged');
+    u.emit('error', new Error('Cannot find latest-mac.yml in the latest release artifacts: HttpError: 404'));
+    expect(x.view.phase).toBe('failed');
+    expect(stay).not.toHaveBeenCalled();
+    native.emit('update-downloaded');
+    await x.restart();
+    u.emit('error', new Error('ditto failed'));
+    expect(stay).toHaveBeenCalledOnce();
+    expect(x.view.phase).toBe('failed');
   });
   it('поддельное описание не качает и называет причину, нет сети — другую', async () => {
     const { x, u } = await make();

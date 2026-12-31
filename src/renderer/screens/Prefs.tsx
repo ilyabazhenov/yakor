@@ -45,7 +45,6 @@ function Toggle({ s, x, id, title, text }: { s: Snapshot; x: Ctx; id: keyof Sett
 }
 
 function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
-  const auto = s.settings.autoUpdate;
   const working = !!s.busy && s.busy.what !== 'check';
   const act = window.yakor.update;
   const check = (label: string) => <Act onClick={() => void act('check')}>{label}</Act>;
@@ -74,7 +73,9 @@ function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
       return (
         <Row
           live
-          title={`Скачиваю версию ${u.next}, ${u.percent ?? 0}%`}
+          title={
+            u.percent === 100 ? `Проверяю подпись версии ${u.next}` : `Скачиваю версию ${u.next}, ${u.percent ?? 0}%`
+          }
           text="Можно продолжать работу"
           more={<Bar100 value={u.percent ?? 0} label="Скачивание" />}
         />
@@ -82,7 +83,7 @@ function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
     case 'ready': {
       const text = working
         ? 'Перезапуск будет доступен, когда закончится изменение'
-        : `Подпись проверена${u.released ? `, выпущена ${dayWord(u.released)}` : ''}. ${auto ? 'Установится при выходе или сейчас' : 'Установится, когда вы перезапустите'}`;
+        : `Подпись проверена${u.released ? `, выпущена ${dayWord(u.released)}` : ''}. Установится при выходе или сейчас`;
       const news = u.notes?.length ? (
         <ul className="yk-news">
           {u.notes.map((n) => (
@@ -103,6 +104,23 @@ function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
         <Row live title="Нет связи с GitHub" text="Yakor работает дальше и проверит ещё раз через час">
           {check('Повторить')}
         </Row>
+      );
+    case 'failed':
+      return (
+        <Row live title="Обновиться не удалось" text="Yakor работает дальше и попробует ещё раз через час">
+          <Act variant="ghost" onClick={() => void act('page')}>
+            Страница выпусков
+          </Act>
+          {check('Повторить')}
+        </Row>
+      );
+    case 'place':
+      return (
+        <Row
+          live
+          title="Перенесите Yakor в «Программы»"
+          text="Оттуда, где он лежит сейчас, macOS не даёт его обновить. Закройте Yakor, перенесите и откройте снова"
+        />
       );
     case 'forged':
       return (
@@ -233,7 +251,7 @@ export function useUpdate(): UpdateView | null {
 }
 
 export function Prefs({ s, x, u }: { s: Snapshot; x: Ctx; u: UpdateView | null }) {
-  const none = !yes(s).length && !s.sources.length;
+  const none = !s.mine && !yes(s).length && !s.sources.length;
   const id = useId();
   return (
     <Page title="Настройки">

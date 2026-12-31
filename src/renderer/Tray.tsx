@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from './kit/Icon';
 import { Act } from './parts';
 import { useActions, useSnapshot, useTick } from './store.ts';
-import { ago, count, plural, waits, when, yes } from './words.ts';
+import { ago, count, gone, plural, waits, when, yes } from './words.ts';
 
 const Item = ({
   kind,
@@ -44,6 +44,9 @@ export function Tray() {
   const lost = s?.tools.filter((t) => count(t, 'lost')) ?? [];
   const wait = s ? waits(s) : [];
   const n = s ? yes(s).length : 0;
+  const old = s ? gone(s) : undefined;
+  const left = s?.tools.find((t) => t.trouble?.kind === 'left');
+  const deaf = s?.sources.find((r) => r.problem?.told);
   const fixing = s?.busy?.what === 'fix';
   return (
     <div className="yk-win yk-tray">
@@ -66,11 +69,21 @@ export function Tray() {
                 ? `${lost[0]!.name} не доверяет сертификатам`
                 : `${lost.length} ${plural(lost.length, 'инструмент', 'инструмента', 'инструментов')} не ${lost.length === 1 ? 'доверяет' : 'доверяют'} сертификатам`
             }
-            text={s.broken ? `Замечено ${when(s.broken.at)}` : 'Нужно исправить'}
+            text={s.failed ? s.failed.text : s.broken ? `Замечено ${when(s.broken.at)}` : 'Нужно исправить'}
           >
             <Act variant="primary" busy={fixing} dis={!!s.busy || s.damaged} onClick={() => void send('fix', null)}>
               {fixing ? 'Исправляю' : 'Исправить'}
             </Act>
+          </Item>
+        )}
+        {s?.ready && old && (
+          <Item
+            kind="attn"
+            icon="shield"
+            title="Сертификат убран из источника"
+            text={`Компании больше не нужен ${old.name}`}
+          >
+            <Act onClick={() => window.yakor.open('home')}>Посмотреть</Act>
           </Item>
         )}
         {s?.ready && wait.length > 0 && (
@@ -83,10 +96,28 @@ export function Tray() {
             <Act onClick={() => window.yakor.open(`ask:${wait[0]!.fp}`)}>Посмотреть</Act>
           </Item>
         )}
+        {s?.ready && !s.damaged && left && (
+          <Item kind="attn" icon="alert" title="Сертификат остался" text={`${left.name}: убрать его Yakor не смог`}>
+            <Act onClick={() => window.yakor.open('home')}>Что делать</Act>
+          </Item>
+        )}
+        {s?.ready && deaf && (
+          <Item
+            kind="attn"
+            icon="branch"
+            title="Репозиторий не читается"
+            text={`Новых сертификатов из «${deaf.name}» Yakor не увидит`}
+          >
+            <Act onClick={() => window.yakor.open('sources')}>Что делать</Act>
+          </Item>
+        )}
         {s?.ready &&
           !s.damaged &&
+          !deaf &&
+          !left &&
           !lost.length &&
           !wait.length &&
+          !old &&
           (n ? (
             <Item
               kind="ok"

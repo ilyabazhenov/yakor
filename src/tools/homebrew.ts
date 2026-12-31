@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fpsIn, pem, sure } from '../core/cert.ts';
+import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
 import { canReplace, hashOf, modeOf, real, writeAtomic } from '../platform/files.ts';
 import type { Places } from '../platform/places.ts';
-import { Changed, type Cert, type Installation, type Look, type Target } from '../platform/types.ts';
+import { Changed, type Cert, type Change, type Installation, type Look, type Target } from '../platform/types.ts';
 
 const head = (fp: string) => `# Yakor ${fp}\n`;
+const OURS = /^# Yakor ([0-9A-F]{64})\r?\n(-----BEGIN[\s\S]*?-----END [A-Z ]+-----)(?:\r?\n)?/gm;
 
 /** Общий файл Homebrew. Он собирается заново при обновлении, поэтому наши записи иногда пропадают. */
 export class BrewTool implements Target {
@@ -33,7 +34,7 @@ export class BrewTool implements Target {
   inspect(i: Installation, want: Cert[]): Promise<Look> {
     const inside = new Set(fpsIn(readFileSync(i.path, 'latin1')));
     const has = want.filter((c) => inside.has(c.fp)).map((c) => c.fp);
-    if (has.length < want.length && !canReplace(real(i.path) ?? i.path))
+    if (!canReplace(real(i.path) ?? i.path))
       return Promise.resolve({
         has,
         trouble: {
@@ -45,16 +46,17 @@ export class BrewTool implements Target {
     return Promise.resolve({ has });
   }
 
-  apply(i: Installation, add: Cert[], remove: Cert[]): Promise<void> {
+  mine(i: Installation): Promise<Root[]> {
+    const t = readFileSync(i.path, 'latin1');
+    return Promise.resolve([...t.matchAll(OURS)].flatMap((m) => rootsIn(m[2]!).filter((c) => c.fp === m[1])));
+  }
+  apply(i: Installation, { add, remove }: Change): Promise<void> {
     const file = real(i.path) ?? i.path;
     const before = hashOf(file);
     let t = readFileSync(file, 'latin1');
-    for (const c of remove) {
-      const at = t.indexOf(head(c.fp));
-      if (at === -1) continue;
-      const block = head(c.fp) + pem(c.der);
-      if (t.startsWith(block, at)) t = t.slice(0, at) + t.slice(at + block.length);
-    }
+    // Блок узнаём по пометке и самому сертификату, а не по точному виду: файл мог переписать кто-то ещё.
+    const gone = new Set(remove.map((c) => c.fp));
+    t = t.replace(OURS, (all, fp: string, body: string) => (gone.has(fp) && fpsIn(body)[0] === fp ? '' : all));
     const known = new Set(fpsIn(t));
     for (const c of add)
       if (!known.has(c.fp)) t += `${t.endsWith('\n') ? '' : '\n'}${head(c.fp)}${pem(sure(c.der, c.fp))}`;
@@ -63,6 +65,10 @@ export class BrewTool implements Target {
     return Promise.resolve();
   }
 
+  removal(i: Installation, fps: string[]): string {
+    const file = `'${(real(i.path) ?? i.path).replaceAll("'", `'\\''`)}'`;
+    return `sudo sed -i '' ${fps.map((fp) => `-e '/^# Yakor ${fp}/,/^-----END/d'`).join(' ')} ${file}`;
+  }
   watch(i: Installation) {
     return [i.path];
   }

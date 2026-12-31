@@ -22,6 +22,8 @@ const run = (bin: string, args: string[], cwd: string, input = '', more = {}) =>
     const child = execFile(bin, args, { cwd, env: { ...env, ...more } }, (e, out, err) =>
       done({ code: e ? Number(e.code ?? -1) : 0, out: out + err }),
     );
+    // Программа могла закончиться раньше, чем прочитала ввод: ответ от этого не меняется.
+    child.stdin?.on('error', () => {});
     child.stdin?.end(input);
   });
 const git = async (dir: string, ...a: string[]) => {

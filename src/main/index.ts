@@ -1,5 +1,6 @@
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -27,6 +28,7 @@ import { ownPage, PAGE, pageResponse, SCHEME } from './page.ts';
 import { Updates } from './updates.ts';
 
 const HOUR = 3_600_000;
+const HUB = 'https://github.com/ilyabazhenov/yakor';
 const here = import.meta.dirname;
 /** Подмена движка нужна сквозным тестам. В готовом приложении её нет. */
 const test = !app.isPackaged && process.env.YAKOR_TEST_ENGINE ? process.env.YAKOR_TEST_ENGINE : '';
@@ -43,7 +45,15 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 let win: BrowserWindow | null = null;
 let pop: BrowserWindow | null = null;
 let tray: Tray | null = null;
-let quitting = false;
+/** Выход и перезапуск идут одним путём: `wait` — движок дописывает начатое, `go` — можно закрываться. */
+let leaving: 'no' | 'wait' | 'go' = 'no';
+async function leave(): Promise<boolean> {
+  if (leaving !== 'no') return false;
+  leaving = 'wait';
+  await engine.stop();
+  leaving = 'go';
+  return true;
+}
 
 const send = (channel: string, value: unknown) => {
   for (const w of [win, pop]) if (w && !w.isDestroyed()) w.webContents.send(channel, value);
@@ -73,9 +83,11 @@ const updates = new Updates({
       ? updater.autoUpdater
       : null,
   changed: (v: UpdateView) => send('updated', v),
-  ready: async () => {
-    quitting = true;
-    await engine.stop();
+  native: autoUpdater,
+  ready: async () => void (await leave()),
+  stay: () => {
+    leaving = 'no';
+    engine.start();
   },
 });
 
@@ -104,6 +116,7 @@ function reveal(): void {
   void app.dock?.show();
   app.focus({ steal: true });
 }
+let fell = 0;
 function show(go?: Go): void {
   pop?.hide();
   if (!win || win.isDestroyed()) {
@@ -122,10 +135,25 @@ function show(go?: Go): void {
     win.once('ready-to-show', () => reveal());
     // Окно закрыли, а Yakor продолжает следить из строки меню.
     win.on('close', (e) => {
-      if (quitting) return;
+      if (leaving === 'go') return;
       e.preventDefault();
-      win?.hide();
-      app.dock?.hide();
+      const hide = () => {
+        win?.hide();
+        app.dock?.hide();
+      };
+      // Спрятать окно во весь экран нельзя: останется чёрный стол.
+      if (!win?.isFullScreen()) return hide();
+      win.once('leave-full-screen', hide);
+      win.setFullScreen(false);
+    });
+    // Страница упала: пустое окно ничем не помочь, открываем новое. Второй раз подряд ждём просьбы человека.
+    win.webContents.on('render-process-gone', () => {
+      const seen = !!win?.isVisible();
+      win?.destroy();
+      win = null;
+      if (leaving !== 'no' || !seen || Date.now() - fell < 60_000) return;
+      fell = Date.now();
+      show();
     });
     void win.loadURL(PAGE);
     if (go) win.webContents.once('did-finish-load', () => win?.webContents.send('go', go));
@@ -167,15 +195,26 @@ let was = '';
 /** Точка у значка: есть поломка или что-то ждёт решения. */
 function mark(s: Snapshot): void {
   if (!tray) return;
-  const bad = !!s.broken;
-  const wait = s.certs.some((c) => c.decision === 'wait');
-  const now = bad || wait ? 'mark' : 'plain';
+  const wait = s.certs.some((c) => c.decision === 'wait' || (c.decision === 'yes' && c.goneAt && !c.kept));
+  const left = s.tools.some((t) => t.trouble?.kind === 'left');
+  const deaf = s.sources.some((x) => x.problem?.told);
+  const now = s.damaged || s.broken || wait || left || deaf ? 'mark' : 'plain';
   tray.setToolTip(
-    bad
-      ? `Yakor: ${s.broken!.tool} не доверяет сертификатам`
-      : wait
-        ? 'Yakor: сертификат ждёт решения'
-        : 'Yakor: всё на месте',
+    !s.ready
+      ? 'Yakor'
+      : s.damaged
+        ? 'Yakor: данные не прочитались'
+        : s.broken
+          ? `Yakor: ${s.broken.tool} не доверяет сертификатам`
+          : wait
+            ? 'Yakor: сертификат ждёт решения'
+            : left
+              ? 'Yakor: сертификат остался'
+              : deaf
+                ? 'Yakor: репозиторий не читается'
+                : s.certs.some((c) => c.decision === 'yes')
+                  ? 'Yakor: всё на месте'
+                  : 'Yakor: сертификатов компании нет',
   );
   if (now === was) return;
   was = now;
@@ -189,9 +228,11 @@ function trayIcon(marked: boolean) {
 
 let login: boolean | null = null;
 function applySettings(s: Snapshot): void {
+  // Нечитаемые данные ничего не значат: ни «сертификатов нет», ни прежних настроек.
+  if (!s.ready || s.damaged) return;
   updates.setAuto(s.settings.autoUpdate);
-  // Запуск при входе нужен, только когда уже есть что поддерживать.
-  const want = s.settings.login && s.certs.some((c) => c.decision === 'yes');
+  // Запуск при входе нужен, только когда есть что поддерживать или доубрать.
+  const want = s.settings.login && (s.mine || s.certs.some((c) => c.decision === 'yes'));
   if (!app.isPackaged || want === login) return;
   login = want;
   if (app.getLoginItemSettings().openAtLogin !== want) app.setLoginItemSettings({ openAtLogin: want });
@@ -224,6 +265,7 @@ ipcMain.handle('update', (e, a: UpdateAction) => {
   if (a === 'check') return updates.check();
   if (a === 'load') return updates.load();
   if (a === 'restart') return updates.restart();
+  if (a === 'page') return shell.openExternal(`${HUB}/releases`);
   return undefined;
 });
 ipcMain.handle('update-state', (e) => (mine(e) ? updates.view : null));
@@ -295,9 +337,7 @@ function menu(): void {
       {
         role: 'help',
         label: 'Справка',
-        submenu: [
-          { label: 'Yakor на GitHub', click: () => void shell.openExternal('https://github.com/ilyabazhenov/yakor') },
-        ],
+        submenu: [{ label: 'Yakor на GitHub', click: () => void shell.openExternal(HUB) }],
       },
     ]),
   );
@@ -308,10 +348,14 @@ app.on('activate', () => show());
 app.on('window-all-closed', () => {});
 /** ⌘Q ждёт, пока движок допишет начатое. */
 app.on('before-quit', (e) => {
-  if (quitting) return;
+  if (leaving === 'go') return;
+  // Обычная проверка выходу не мешает. Иначе и выключение Mac пришлось бы отменять.
+  if (leaving === 'no' && !engine.changing) {
+    leaving = 'go';
+    return engine.kill();
+  }
   e.preventDefault();
-  quitting = true;
-  void engine.stop().then(() => app.quit());
+  void leave().then((mine) => mine && app.quit());
 });
 
 function menuBar(): void {
@@ -357,6 +401,7 @@ void app.whenReady().then(() => {
   });
   void engine
     .ask('snapshot', null)
-    .then((x) => updates.start(x.settings.autoUpdate))
-    .catch(() => updates.start(true));
+    .then((x) => updates.start(x.settings.autoUpdate && !x.damaged))
+    // Настройку не узнали: ищем выпуск, но без спроса не качаем. Когда узнаем, её применит applySettings.
+    .catch(() => updates.start(false));
 });
