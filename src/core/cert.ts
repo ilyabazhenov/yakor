@@ -1,0 +1,132 @@
+import { createHash, X509Certificate } from 'node:crypto';
+import { extensions, maySign, NAME_CONSTRAINTS } from './der.ts';
+import { isFp, visible } from './text.ts';
+
+/** Корневой сертификат, который прошёл все правила. `der` — ровно эти байты попадут в инструменты. */
+export interface Root {
+  fp: string;
+  name: string;
+  from: string;
+  to: string;
+  der: Buffer;
+  /** В самом корне ограничены имена сайтов. Java этого не соблюдает. */
+  limited: boolean;
+}
+
+export type Refusal =
+  | 'broken' // не разобрать
+  | 'not-ca' // обычный сертификат, а не центр сертификации
+  | 'not-root' // промежуточный: подписан другим
+  | 'bad-signature'
+  | 'weak-key'
+  | 'expired'
+  | 'not-yet';
+
+export interface Read {
+  roots: Root[];
+  /** Почему часть сертификатов из файла не подошла. Имя показываем человеку. */
+  refused: { name: string; why: Refusal }[];
+  /** В файле есть или может быть закрытый ключ. Такой файл не разбираем совсем. */
+  secret: boolean;
+}
+
+const KEY_FILE = /\.(p12|pfx|jks|keystore|bks|key|p8|ppk)$/i;
+export const CERT_FILE = /\.(pem|crt|cer|der|cert|ca-bundle)$/i;
+export const maybeSecret = (file: string): boolean => KEY_FILE.test(file);
+export const MAX_FILE = 1024 * 1024;
+
+const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex').toUpperCase();
+
+export function nameOf(x: X509Certificate): string {
+  const s = x.toLegacyObject().subject as unknown as Record<string, string | string[] | undefined> | undefined;
+  const pick = (k: string) => {
+    const v = s?.[k];
+    return Array.isArray(v) ? v.at(-1) : v;
+  };
+  return visible(pick('CN') ?? pick('O') ?? pick('OU') ?? '') || 'Сертификат без имени';
+}
+
+function strongKey(x: X509Certificate): boolean {
+  const k = x.publicKey;
+  const d = k.asymmetricKeyDetails;
+  if (k.asymmetricKeyType === 'rsa') return (d?.modulusLength ?? 0) >= 2048;
+  return k.asymmetricKeyType === 'ec' && ['prime256v1', 'secp384r1', 'secp521r1'].includes(d?.namedCurve ?? '');
+}
+
+/** Годится ли сертификат в корневые. `null` — годится. */
+export function refuse(x: X509Certificate, now: Date): Refusal | null {
+  if (!x.ca || maySign(extensions(x.raw)) === false) return 'not-ca';
+  if (x.subject !== x.issuer) return 'not-root';
+  try {
+    if (!strongKey(x)) return 'weak-key';
+    if (!x.verify(x.publicKey)) return 'bad-signature';
+  } catch {
+    return 'broken';
+  }
+  if (now > new Date(x.validTo)) return 'expired';
+  if (now < new Date(x.validFrom)) return 'not-yet';
+  return null;
+}
+
+function parse(part: string | Buffer): X509Certificate | null {
+  try {
+    return new X509Certificate(part);
+  } catch {
+    return null;
+  }
+}
+
+/** Делит файл на отдельные сертификаты: в одном файле их бывает несколько, а `X509Certificate` видит только первый. */
+export function split(body: Buffer): (X509Certificate | null)[] {
+  const text = body.toString('latin1');
+  const blocks = text.match(
+    /-----BEGIN (?:TRUSTED |X509 )?CERTIFICATE-----[\s\S]*?-----END (?:TRUSTED |X509 )?CERTIFICATE-----/g,
+  );
+  if (blocks) return blocks.map((b) => parse(b.replace(/(BEGIN|END) (?:TRUSTED |X509 )/g, '$1 ')));
+  return body[0] === 0x30 ? [parse(body)] : [];
+}
+
+export function readCerts(file: string, body: Buffer, now = new Date()): Read {
+  const out: Read = { roots: [], refused: [], secret: false };
+  if (maybeSecret(file) || body.includes('PRIVATE KEY')) return { ...out, secret: true };
+  if (body.length > MAX_FILE) return { ...out, refused: [{ name: visible(file), why: 'broken' }] };
+  for (const x of split(body)) {
+    if (!x) {
+      out.refused.push({ name: visible(file), why: 'broken' });
+      continue;
+    }
+    const why = refuse(x, now);
+    const fp = sha256(x.raw);
+    if (why) out.refused.push({ name: nameOf(x), why });
+    else if (!out.roots.some((r) => r.fp === fp))
+      out.roots.push({
+        fp,
+        name: nameOf(x),
+        from: new Date(x.validFrom).toISOString(),
+        to: new Date(x.validTo).toISOString(),
+        der: Buffer.from(x.raw),
+        limited: extensions(x.raw).has(NAME_CONSTRAINTS),
+      });
+  }
+  return out;
+}
+
+/** Последняя проверка перед записью: байты те самые, с которыми согласился человек. */
+export function sure(der: Buffer, fp: string): Buffer {
+  if (!isFp(fp) || sha256(der) !== fp) throw new Error('Отпечаток сертификата не совпал с подтверждённым');
+  return der;
+}
+export const fpOf = sha256;
+
+export function pem(der: Uint8Array): string {
+  const lines =
+    Buffer.from(der)
+      .toString('base64')
+      .match(/.{1,64}/g) ?? [];
+  // Заголовок собран из частей: в самом коде сертификатов быть не должно, за этим следит scripts/leaks.mjs.
+  const line = (w: string) => `-----${w} ${'CERTIFICATE'}-----`;
+  return `${line('BEGIN')}\n${lines.join('\n')}\n${line('END')}\n`;
+}
+/** Отпечатки всех сертификатов в тексте PEM. */
+export const fpsIn = (text: string): string[] =>
+  split(Buffer.from(text, 'latin1')).flatMap((x) => (x ? [sha256(x.raw)] : []));

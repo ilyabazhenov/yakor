@@ -17,7 +17,9 @@
   "scripts": {
     "setup": "git config core.hooksPath .githooks && node node_modules/electron/install.js",
     "leaks": "node scripts/leaks.mjs --history",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "prettier --check . && eslint . --max-warnings 0 && tsc -p . && vitest run",
+    "format": "prettier --write ."
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",

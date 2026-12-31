@@ -1,0 +1,190 @@
+import { randomUUID } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { writeAtomic } from '../platform/files.ts';
+import type { Decision, Settings, SourceProblem } from '../shared/model.ts';
+
+export const FORMAT = 1;
+
+export interface Commit {
+  author: string;
+  date: string;
+}
+export interface SourceRecord {
+  id: string;
+  url: string;
+  name: string;
+  host: string;
+  repo: string;
+  /** Что просил человек; пусто — ветка по умолчанию и поиск по всему репозиторию. */
+  wantBranch: string;
+  wantFolder: string;
+  branch: string;
+  folder: string;
+  commit?: Commit | undefined;
+  checkedAt?: string | undefined;
+  problem?: { code: SourceProblem; since: string } | undefined;
+}
+export interface CertRecord {
+  der: string;
+  name: string;
+  from: string;
+  to: string;
+  limited: boolean;
+  decision: Decision;
+  /** Источники, где он есть сейчас. */
+  sources: string[];
+  /** Откуда взялся впервые: для подписи, когда источника уже нет. */
+  group: string;
+  origin: string;
+  file?: string | undefined;
+  commit?: Commit | undefined;
+  addedAt: string;
+  installedAt?: string | undefined;
+  goneAt?: string | undefined;
+  kept?: boolean | undefined;
+  /** Убран человеком, и в источниках его нет: в списке не показываем. */
+  hidden?: boolean | undefined;
+}
+
+/** Как вернуть действие. Хранится в истории, поэтому только простые данные. */
+export type Undo =
+  | { do: 'install'; fp: string; tools: string[] }
+  | { do: 'fix'; pairs: [tool: string, fp: string][] }
+  | { do: 'redo'; pairs: [tool: string, fp: string][] }
+  | { do: 'remove'; fp: string; tools: string[]; gone: boolean }
+  | { do: 'decline'; fp: string }
+  | { do: 'keep'; fp: string }
+  | { do: 'wipe'; certs: string[]; sources: SourceRecord[]; off: Record<string, string[]> };
+
+export interface EventRecord {
+  id: string;
+  at: string;
+  icon: string;
+  title: string;
+  text: string;
+  undo?: Undo | undefined;
+  undone?: boolean | undefined;
+}
+
+export interface State {
+  format: number;
+  sources: SourceRecord[];
+  certs: Record<string, CertRecord>;
+  /** Пары, которые человек отменил: `инструмент → отпечатки`. Поломкой не считаются. */
+  off: Record<string, string[]>;
+  /** Что поставил сам Yakor: `инструмент → отпечатки`. Чужое не убираем. */
+  owned: Record<string, string[]>;
+  /** Когда инструмент потерял доверие. */
+  broken: Record<string, string>;
+  events: EventRecord[];
+  sites: string[];
+  settings: Settings;
+}
+
+/** Начатое изменение. Пишется до изменения и стирается после: по нему при старте видно обрыв. */
+export interface Pending {
+  id: string;
+  tool: string;
+  add: string[];
+  remove: string[];
+  at: string;
+}
+
+export const empty = (): State => ({
+  format: FORMAT,
+  sources: [],
+  certs: {},
+  off: {},
+  owned: {},
+  broken: {},
+  events: [],
+  sites: [],
+  settings: { login: true, hourly: true, notify: true, autoUpdate: true },
+});
+
+const rec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const lists = (v: unknown): boolean =>
+  rec(v) && Object.values(v).every((x) => Array.isArray(x) && x.every((y) => typeof y === 'string'));
+/** Форма, без которой движок работать не может. Лишние поля не мешают: их оставила более новая версия. */
+export function looksRight(v: unknown): v is State {
+  return (
+    rec(v) &&
+    v.format === FORMAT &&
+    Array.isArray(v.sources) &&
+    v.sources.every((s) => rec(s) && typeof s.id === 'string' && typeof s.url === 'string') &&
+    rec(v.certs) &&
+    Object.entries(v.certs).every(
+      ([k, c]) =>
+        /^[0-9A-F]{64}$/.test(k) &&
+        rec(c) &&
+        typeof c.der === 'string' &&
+        ['wait', 'yes', 'no'].includes(c.decision as string) &&
+        Array.isArray(c.sources),
+    ) &&
+    lists(v.off) &&
+    lists(v.owned) &&
+    rec(v.broken) &&
+    Array.isArray(v.events) &&
+    v.events.every((e) => rec(e) && typeof e.id === 'string') &&
+    Array.isArray(v.sites) &&
+    v.sites.every((s) => typeof s === 'string') &&
+    rec(v.settings)
+  );
+}
+
+export class Store {
+  state: State;
+  /** Файл был, но не прочитался. */
+  damaged = false;
+  private readonly file: string;
+  private readonly journal: string;
+
+  constructor(dir: string) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    chmodSync(dir, 0o700);
+    this.file = join(dir, 'state.json');
+    this.journal = join(dir, 'pending.json');
+    this.state = this.load();
+  }
+
+  private load(): State {
+    if (!existsSync(this.file)) return empty();
+    try {
+      const v: unknown = JSON.parse(readFileSync(this.file, 'utf8'));
+      if (looksRight(v)) return { ...v, settings: { ...empty().settings, ...v.settings } };
+    } catch {
+      /* ниже */
+    }
+    this.damaged = true;
+    // Нечитаемое откладываем, а не затираем: по нему можно разобраться.
+    renameSync(this.file, `${this.file}.${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}.bad`);
+    return empty();
+  }
+
+  save(): void {
+    // История не растёт бесконечно.
+    this.state.events = this.state.events.slice(0, 500);
+    writeAtomic(this.file, `${JSON.stringify(this.state, null, 1)}\n`);
+  }
+
+  begin(p: Omit<Pending, 'id' | 'at'>): void {
+    writeAtomic(
+      this.journal,
+      JSON.stringify({ ...p, id: randomUUID(), at: new Date().toISOString() } satisfies Pending),
+    );
+  }
+  end(): void {
+    rmSync(this.journal, { force: true });
+  }
+  pending(): Pending | null {
+    try {
+      const v: unknown = JSON.parse(readFileSync(this.journal, 'utf8'));
+      return rec(v) && typeof v.tool === 'string' && Array.isArray(v.add) && Array.isArray(v.remove)
+        ? (v as unknown as Pending)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+}

@@ -1,0 +1,178 @@
+import { execFileSync } from 'node:child_process';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { X509Certificate } from 'node:crypto';
+import { Engine, type Note } from '../../src/engine/engine.ts';
+import { Store } from '../../src/engine/store.ts';
+import { fpOf } from '../../src/core/cert.ts';
+import { Keychain, SECURITY } from '../../src/platform/mac/keychain.ts';
+import { ShellEnv } from '../../src/platform/mac/shell-env.ts';
+import { places, type Places } from '../../src/platform/places.ts';
+import { run as real } from '../../src/platform/run.ts';
+import type { Run } from '../../src/platform/types.ts';
+import { GitSource } from '../../src/sources/git.ts';
+import { BrewTool } from '../../src/tools/homebrew.ts';
+import { JavaTool } from '../../src/tools/java.ts';
+import { NodeTool } from '../../src/tools/node.ts';
+import { PythonTool } from '../../src/tools/python.ts';
+import { UvTool } from '../../src/tools/uv.ts';
+import { make, tmp } from './certs.ts';
+
+/** Настоящая Java, чей `keytool` берём в тест. Её саму не трогаем: работаем с копией списка. */
+export const JAVA = [
+  '/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home',
+  '/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home',
+  process.env.JAVA_HOME ?? '',
+].find((p) => p && existsSync(join(p, 'bin/keytool')));
+
+const answer = (code = 0, out = '', err = '') => Promise.resolve({ code, out, err });
+
+/** Mac во временной папке. Связка ключей и `launchctl` поддельные: настоящие тест не трогает никогда. */
+export class Mac {
+  readonly home = tmp('yakor-home-');
+  readonly at: Places;
+  /** Связка ключей: отпечаток → чьё доверие. */
+  readonly chain = new Map<string, Buffer>();
+  readonly dock = new Map<string, string>();
+  readonly notes: Note[] = [];
+  readonly calls: string[][] = [];
+  deny = false;
+  /** Окно с паролем висит, пока его не снимут. */
+  hang = false;
+  roots = [make({ name: 'Public A' }), make({ name: 'Public B' })];
+  /** Вмешаться перед запуском программы. */
+  before: ((bin: string, args: string[]) => void) | undefined;
+
+  constructor(readonly_: { java?: boolean; zshrc?: string; zshenv?: string } = {}) {
+    const h = (p: string) => join(this.home, p);
+    this.at = { ...places(this.home), brew: [h('brew')], javaSystem: h('jvm'), apps: h('apps'), pythonSystem: h('py') };
+    const put = (p: string, body: string | Buffer = '') => {
+      mkdirSync(join(h(p), '..'), { recursive: true });
+      writeFileSync(h(p), body);
+    };
+    put('brew/Cellar/node/26.0.0/bin/node');
+    mkdirSync(h('brew/opt'), { recursive: true });
+    symlinkSync(h('brew/Cellar/node/26.0.0'), h('brew/opt/node'));
+    put('.nvm/versions/node/v20.19.1/bin/node');
+    put('brew/Cellar/python@3.14/3.14.6/bin/python3.14');
+    symlinkSync(h('brew/Cellar/python@3.14/3.14.6'), h('brew/opt/python@3.14'));
+    put('brew/bin/uv', 'UV_SYSTEM_CERTS');
+    put('brew/etc/ca-certificates/cert.pem', this.roots.map((r) => r.pem).join('\n'));
+    if (readonly_.zshrc !== undefined) put('.zshrc', readonly_.zshrc);
+    if (readonly_.zshenv !== undefined) put('.zshenv', readonly_.zshenv);
+    if (readonly_.java && JAVA) this.java('21.0.9');
+  }
+
+  /** `brew upgrade`: новая папка в Cellar, прежний путь в `opt`, чистый список сертификатов. */
+  java(version: string): string {
+    const home = join(this.home, `brew/Cellar/openjdk@21/${version}/libexec/openjdk.jdk/Contents/Home`);
+    mkdirSync(join(home, 'lib/security'), { recursive: true });
+    mkdirSync(join(home, 'bin'));
+    writeFileSync(join(home, 'release'), `IMPLEMENTOR="Homebrew"\nJAVA_VERSION="${version}"\n`);
+    copyFileSync(realpathSync(join(JAVA!, 'lib/security/cacerts')), join(home, 'lib/security/cacerts'));
+    chmodSync(join(home, 'lib/security/cacerts'), 0o644);
+    symlinkSync(join(JAVA!, 'bin/keytool'), join(home, 'bin/keytool'));
+    const opt = join(this.home, 'brew/opt/openjdk@21');
+    execFileSync('ln', ['-sfn', join(this.home, `brew/Cellar/openjdk@21/${version}`), opt]);
+    return join(home, 'lib/security/cacerts');
+  }
+  get cacerts(): string {
+    return join(this.home, 'brew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/lib/security/cacerts');
+  }
+  get brewFile(): string {
+    return join(this.home, 'brew/etc/ca-certificates/cert.pem');
+  }
+  read(p: string): string {
+    return existsSync(join(this.home, p)) ? readFileSync(join(this.home, p), 'utf8') : '';
+  }
+
+  readonly run: Run = async (bin, args, o = {}) => {
+    this.calls.push([bin, ...args]);
+    this.before?.(bin, args);
+    if (bin === SECURITY) return this.security(args, o.signal);
+    if (bin === '/bin/launchctl') {
+      const [cmd, name = '', value = ''] = args;
+      if (cmd === 'getenv') return answer(0, this.dock.get(name) ?? '');
+      if (cmd === 'setenv') this.dock.set(name, value);
+      else this.dock.delete(name);
+      return answer();
+    }
+    if (bin.endsWith('/brew/bin/uv')) return answer(0, 'uv 0.11.6');
+    // Программы, которых в тесте быть не должно: настоящие только оболочка, git и keytool.
+    if (!/(^\/bin\/(zsh|bash)|\/git|\/keytool|xcode-select|\/node|\/java)$/.test(bin))
+      throw new Error(`Неожиданный запуск ${bin}`);
+    return real(bin, args, o);
+  };
+
+  private async security(args: string[], signal?: AbortSignal) {
+    const file = () => new X509Certificate(readFileSync(args.at(-1)!));
+    const human = async () => {
+      if (this.hang)
+        await new Promise<void>((ok) => (signal?.aborted ? ok() : signal?.addEventListener('abort', () => ok())));
+      return this.deny || signal?.aborted
+        ? 'SecTrustSettingsSetTrustSettings: The authorization was canceled by the user.'
+        : '';
+    };
+    switch (args[0]) {
+      case 'login-keychain':
+        return answer(0, `    "${this.home}/login.keychain-db"\n`);
+      case 'verify-cert':
+        return answer(
+          this.chain.has(fpOf(new X509Certificate(readFileSync(args[args.indexOf('-c') + 1]!)).raw)) ? 0 : 1,
+        );
+      case 'add-trusted-cert': {
+        if (args.join(' ').indexOf('-p ssl') === -1) throw new Error('Доверие шире, чем для сайтов');
+        const no = await human();
+        if (no) return answer(1, '', no);
+        this.chain.set(fpOf(file().raw), Buffer.from(file().raw));
+        return answer();
+      }
+      case 'remove-trusted-cert': {
+        const no = await human();
+        if (no) return answer(1, '', no);
+        this.chain.delete(fpOf(file().raw));
+        return answer();
+      }
+      default:
+        return answer();
+    }
+  }
+
+  private n = 0;
+  engine(o: { git?: string; data?: string; open?: boolean } = {}): Engine & { store_: Store } {
+    const data = o.data ?? join(this.home, 'data');
+    const store = new Store(data);
+    const env = new ShellEnv(this.run, this.at, '/bin/zsh');
+    const keychain = new Keychain(this.run, 'macOS');
+    const seen: { engine?: Engine } = {};
+    const engine = new Engine({
+      store,
+      keychain,
+      env,
+      git: new GitSource(this.run, join(data, `git${this.n++}`), undefined, o.git ?? 'https:ssh'),
+      run: this.run,
+      places: this.at,
+      system: 'macOS',
+      open: o.open ?? false,
+      notify: (x) => this.notes.push(x),
+      tools: [
+        new NodeTool(this.at, env),
+        new JavaTool(this.at, this.run),
+        new PythonTool(this.at, env, () => Promise.resolve(this.roots.map((r) => r.pem))),
+        new UvTool(this.at, env, this.run, () => seen.engine?.inKeychain() ?? new Set()),
+        new BrewTool(this.at),
+      ],
+    });
+    seen.engine = engine;
+    return Object.assign(engine, { store_: store });
+  }
+}
