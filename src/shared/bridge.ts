@@ -1,5 +1,5 @@
 import type { Lang } from './langs.ts';
-import type { Outcome, Snapshot } from './model.ts';
+import type { Picked, Snapshot } from './model.ts';
 import type { Request, Requests } from './requests.ts';
 
 /** `place` — Yakor запущен не из «Программ», и macOS не даёт его заменить. `failed` — выпуск не прочитался или не встал. */
@@ -26,7 +26,7 @@ export interface Bridge {
   /** Язык, пока не пришёл первый снимок движка. Дальше его говорит снимок. */
   lang: Lang;
   ask: <K extends Request>(type: K, body: Requests[K]['in']) => Promise<Requests[K]['out']>;
-  pickFile: () => Promise<(Outcome & { fp?: string }) | null>;
+  pickFile: () => Promise<Picked | null>;
   update: (action: UpdateAction) => Promise<void>;
   updateState: () => Promise<UpdateView>;
   /** Только из окошка у значка: открыть главное окно. */

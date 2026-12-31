@@ -208,7 +208,6 @@ export const es: Words = {
   'no.big': 'El archivo es demasiado grande para un certificado',
   'no.unreadable': 'No se puede leer el archivo',
   'no.secret': 'Este archivo puede contener una clave privada. Solo hace falta el certificado',
-  'no.unfitFile': 'El archivo no es apto: {why}',
   'no.noCerts': 'Este archivo no contiene certificados',
   'no.site': 'Escribe la dirección de un sitio que empiece con https://',
   'no.siteSame': 'Esta dirección ya está en la lista',
@@ -532,6 +531,28 @@ export const es: Words = {
     'Se omitieron archivos que pueden contener una clave privada: {files}. Avisa al propietario del repositorio',
   'add.till': 'hasta el {date}',
   'add.unfit': 'No aptos: {files}',
+
+  'wrong.title': 'Necesitas otro certificado',
+  'wrong.titleDamaged': 'El archivo está dañado',
+  'wrong.titleUnsure': 'No se pudo comprobar el certificado',
+  'wrong.site':
+    'El archivo contiene el certificado del sitio {site}. Solo acredita ese sitio. Para que las herramientas confíen en todos los sitios internos, necesitas el certificado raíz de la empresa.',
+  'wrong.plain':
+    'El archivo contiene un certificado normal. Para que las herramientas confíen en todos los sitios internos, necesitas el certificado raíz de la empresa.',
+  'wrong.middle':
+    'El archivo contiene un certificado intermedio. Necesitas el certificado raíz que está por encima de él.',
+  'wrong.expired': 'El certificado caducó el {date}. Pide uno nuevo a los administradores.',
+  'wrong.early':
+    'El certificado será válido a partir del {date}. Comprueba la fecha del Mac o pide a los administradores uno que ya sea válido.',
+  'wrong.weak': 'El certificado tiene una clave débil y obsoleta. Pide uno nuevo a los administradores.',
+  'wrong.unsure':
+    'El archivo está dañado o su clave es de un tipo desconocido. Descarga el archivo de nuevo. Si no ayuda, muéstralo a los administradores.',
+  'wrong.damaged': 'Descárgalo de nuevo.',
+  'wrong.where':
+    'Suele estar en el portal de la empresa o lo tienen los administradores. Pide el «certificado raíz (root CA)».',
+  'wrong.name': 'Certificado',
+  'wrong.by': 'Emitido por',
+  'wrong.other': 'Seleccionar otro archivo',
 
   'tray.damagedText': 'Abre Yakor y decide qué hacer con ellos',
   'tray.lost': '{tool} no confía en los certificados',

@@ -11,6 +11,8 @@ export interface Yakor {
   known: Known;
   /** Команда поддельному Mac: `deny`, `allow`, `hang`, `break`. */
   order: (what: string) => Promise<void>;
+  /** Что «выберет» человек в окне выбора файла. `null` — передумает. */
+  willPick: (body: string | null) => Promise<void>;
 }
 /** Каждый тест получает своё приложение со своим поддельным Mac. */
 export const test = base.extend<{ open: (scene: string, env?: Record<string, string>) => Promise<Yakor> }>({
@@ -38,7 +40,12 @@ export const test = base.extend<{ open: (scene: string, env?: Record<string, str
         while (existsSync(f)) await new Promise((ok) => setTimeout(ok, 20));
         await new Promise((ok) => setTimeout(ok, 60));
       };
-      return { app, page, data, known, order };
+      const willPick = async (body: string | null) => {
+        const f = join(data, 'picked.pem');
+        if (body !== null) writeFileSync(f, body);
+        await app.evaluate((_, x) => void (process.env.YAKOR_TEST_FILE = x), body === null ? '' : f);
+      };
+      return { app, page, data, known, order, willPick };
     });
     for (const { app, dirs } of all) {
       await app.close();

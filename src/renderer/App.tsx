@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Go, UpdateView } from '../shared/bridge.ts';
-import type { Snapshot } from '../shared/model.ts';
+import type { Snapshot, Wrong } from '../shared/model.ts';
 import { t, tell } from '../i18n/index.ts';
 import { say as phrase } from '../i18n/say.ts';
-import { AddDialog, CertDialog } from './dialogs';
+import { AddDialog, CertDialog, WrongDialog } from './dialogs';
 import { Icon, type IconName } from './kit/Icon';
 import { State, type Ctx } from './parts';
 import { Certs } from './screens/Certs';
@@ -75,6 +75,7 @@ export function App() {
   const [source, setSource] = useState('');
   const [ask, setAsk] = useState('');
   const [adding, setAdding] = useState(false);
+  const [wrong, setWrong] = useState<Wrong | null>(null);
   /** Сертификат, который ставится прямо сейчас. Его окно не закрывает ни уведомление, ни меню. */
   const [held, setHeld] = useState('');
   const holding = useRef('');
@@ -92,6 +93,7 @@ export function App() {
         if (holding.current) return;
         setAsk('');
         setAdding(false);
+        setWrong(null);
         go(to);
       }),
     [go],
@@ -105,11 +107,16 @@ export function App() {
       addFile: () =>
         void window.yakor.pickFile().then(
           (r) => {
+            // Передумал выбирать: окно с объяснением остаётся.
             if (!r) return;
+            setWrong(r.wrong ?? null);
             if (r.fp) setAsk(r.fp);
-            else say({ text: r.text ?? '', ok: r.ok });
+            else if (!r.wrong) say({ text: r.text ?? '', ok: r.ok });
           },
-          () => say({ text: phrase('no.picked'), ok: false }),
+          () => {
+            setWrong(null);
+            say({ text: phrase('no.picked'), ok: false });
+          },
         ),
     }),
     [send, go, say],
@@ -122,7 +129,7 @@ export function App() {
   }, [close]);
 
   const asked = ask && s ? s.certs.find((c) => c.fp === ask && (c.decision !== 'yes' || held === ask)) : undefined;
-  const modal = !!asked || adding;
+  const modal = !!asked || adding || !!wrong;
   return (
     <div className="yk-win">
       <div className="yk-under-modal" inert={modal}>
@@ -182,6 +189,7 @@ export function App() {
         />
       )}
       {adding && !asked && <AddDialog x={x} close={() => setAdding(false)} />}
+      {wrong && !asked && <WrongDialog w={wrong} x={x} close={() => setWrong(null)} />}
     </div>
   );
 }

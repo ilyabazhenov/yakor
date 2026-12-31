@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cleanFp } from '../core/text.ts';
-import type { CertView, Outcome, Preview, Snapshot } from '../shared/model.ts';
+import type { CertView, Outcome, Preview, Snapshot, Wrong } from '../shared/model.ts';
 import { t, tell } from '../i18n/index.ts';
 import { say } from '../i18n/say.ts';
 import { StatusLine, TextInput } from './kit/Field';
@@ -156,6 +156,42 @@ export function CertDialog({
           }}
         />
       </label>
+    </Sheet>
+  );
+}
+
+/** Выбранный файл не подошёл: что в нём лежит, что нужно и где это взять. */
+export function WrongDialog({ w, x, close }: { w: Wrong; x: Ctx; close: () => void }) {
+  const damaged = w.kind === 'damaged';
+  const lead =
+    w.kind === 'site'
+      ? t('wrong.site', { site: w.site ?? '' })
+      : w.kind === 'expired'
+        ? t('wrong.expired', { date: day(w.to!) })
+        : w.kind === 'early'
+          ? t('wrong.early', { date: day(w.from!) })
+          : t(`wrong.${w.kind}`);
+  return (
+    <Sheet
+      title={t(damaged ? 'wrong.titleDamaged' : w.kind === 'unsure' ? 'wrong.titleUnsure' : 'wrong.title')}
+      lead={lead}
+      onClose={close}
+      foot={
+        <>
+          <span className="grow" />
+          <Act big onClick={close}>
+            {t('ui.close')}
+          </Act>
+          <Act variant="primary" big onClick={x.addFile}>
+            {t('wrong.other')}
+          </Act>
+        </>
+      }
+    >
+      {['site', 'plain', 'middle'].includes(w.kind) && <p className="yk-help">{t('wrong.where')}</p>}
+      {!damaged && (
+        <Kv rows={[w.kind !== 'site' && !!w.name && [t('wrong.name'), w.name], !!w.by && [t('wrong.by'), w.by]]} />
+      )}
     </Sheet>
   );
 }

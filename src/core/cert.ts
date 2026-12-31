@@ -38,13 +38,39 @@ export const MAX_FILE = 1024 * 1024;
 
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex').toUpperCase();
 
-export function nameOf(x: X509Certificate): string {
-  const s = x.toLegacyObject().subject as unknown as Record<string, string | string[] | undefined> | undefined;
+export function nameOf(x: X509Certificate, whose: 'subject' | 'issuer' = 'subject'): string {
+  const s = x.toLegacyObject()[whose] as unknown as Record<string, string | string[] | undefined> | undefined;
   const pick = (k: string) => {
     const v = s?.[k];
     return Array.isArray(v) ? v.at(-1) : v;
   };
   return visible(pick('CN') ?? pick('O') ?? pick('OU') ?? '');
+}
+
+/** Кем сертификат назвался и для чего выдан. Всё это написал его автор, поэтому только показываем. */
+export interface Face {
+  name: string;
+  /** Адрес сайта, если сертификат выдан сайту. */
+  site: string;
+  /** Кто подписал. Пусто, если подписал себя сам. */
+  by: string;
+  from: string;
+  to: string;
+}
+const SERVER = '1.3.6.1.5.5.7.3.1';
+export function faceOf(x: X509Certificate): Face {
+  const name = nameOf(x);
+  // Берём только похожее на адрес: иначе автор сертификата вписал бы в наше окно свою фразу.
+  const sites = [...(x.subjectAltName ?? '').matchAll(/(?:^|, )DNS:([\w*.-]+)(?=,|$)/g)].map((m) => visible(m[1]!));
+  // Адрес бывает и в личных сертификатах, и в сертификатах компьютеров: их выдают не для сервера.
+  const forSite = !x.keyUsage || x.keyUsage.includes(SERVER);
+  return {
+    name,
+    site: (forSite && (sites.find((s) => s === name) ?? sites[0])) || '',
+    by: x.subject === x.issuer ? '' : nameOf(x, 'issuer'),
+    from: new Date(x.validFrom).toISOString(),
+    to: new Date(x.validTo).toISOString(),
+  };
 }
 
 function strongKey(x: X509Certificate): boolean {

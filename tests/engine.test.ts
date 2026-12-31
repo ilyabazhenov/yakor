@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { fpsIn } from '../src/core/cert.ts';
 import type { Pair } from '../src/shared/model.ts';
-import { make, tmp, type Made } from './support/certs.ts';
+import { from, make, tmp, type Made } from './support/certs.ts';
 import { JAVA, Mac, type Talking } from './support/mac.ts';
 
 const sum = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
@@ -101,6 +101,33 @@ describe.concurrent('согласие', () => {
         .certs.map((c) => c.decision)
         .sort(),
     ).toEqual(['wait', 'yes']);
+  });
+  it('о неподходящем файле говорит, что в нём', async () => {
+    const e = new Mac().engine();
+    const ca = make({ name: 'Root' });
+    const site = make({ name: 'portal.romashka.test', san: 'portal.romashka.test', ca: false, by: ca });
+    const old = make({ name: 'Old Root', days: [from(-9), from(-2)] });
+    const pick = async (body: string) => {
+      const f = join(tmp(), 'x.pem');
+      writeFileSync(f, body);
+      const r = await e.addFile(f);
+      expect(r).toMatchObject({ ok: false });
+      return r.wrong;
+    };
+    expect(await pick(site.pem)).toMatchObject({ kind: 'site', site: 'portal.romashka.test', by: 'Root' });
+    expect(await pick(make({ name: 'Анна', ca: false }).pem)).toMatchObject({ kind: 'plain', name: 'Анна', by: '' });
+    expect(await pick(make({ name: 'Mid', by: ca }).pem)).toMatchObject({ kind: 'middle', name: 'Mid', by: 'Root' });
+    expect(await pick(make({ days: [from(5), from(9)] }).pem)).toMatchObject({ kind: 'early' });
+    // Рядом с сертификатом сайта лежит истёкший корневой: важнее он.
+    expect(await pick(site.pem + old.pem)).toMatchObject({ kind: 'expired', name: 'Old Root' });
+    expect(await pick(site.pem.replace(/\n.{20}/, '\n'))).toEqual({ kind: 'damaged' });
+    // Целые, но с незнакомым или слабым ключом: повреждёнными их не называем.
+    const key = async (...o: string[]) => (await pick(make({ key: ['-algorithm', ...o] }).pem))?.kind;
+    expect(await key('RSA', '-pkeyopt', 'rsa_keygen_bits:1024')).toBe('weak');
+    // Не secp256k1: на нём падает сам Node 26 (`toLegacyObject`). Electron его не читает, это проверяет e2e.
+    expect(await key('ED25519')).toBe('unsure');
+    expect(await pick('просто текст')).toBeUndefined();
+    expect(e.snapshot().certs).toEqual([]);
   });
   it('файл с ключом не принимает', async () => {
     const e = new Mac().engine();

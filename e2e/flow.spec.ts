@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { from, make } from '../tests/support/certs';
 import { expect, test } from './app';
 
 const MER = 'git@bitbucket.org:meridian/ca-certificates.git';
@@ -35,6 +36,37 @@ test('от первого запуска до доверия, отмена и в
   await page.getByRole('status').getByRole('button', { name: 'Отменить' }).click();
   await expect(page.getByRole('heading', { name: 'Подтвердите 3 сертификата' })).toBeVisible();
   expect(existsSync(join(known.home, '.zshenv'))).toBe(false);
+});
+
+test('неподходящий файл: окно говорит, что в нём и что нужно, и даёт выбрать другой', async ({ open }) => {
+  const { page, willPick } = await open('first');
+  const ca = make({ name: 'Romashka Issuing CA' });
+  const site = 'portal.romashka.test';
+  await willPick(make({ name: site, san: site, ca: false, by: ca }).pem);
+  const pick = page.getByRole('button', { name: 'Выбрать файл' });
+  await pick.click();
+  const box = page.getByRole('dialog', { name: 'Нужен другой сертификат' });
+  await expect(box).toContainText(`В файле сертификат сайта ${site}.`);
+  await expect(box).toContainText('Romashka Issuing CA');
+  await page.keyboard.press('Escape');
+  await expect(box).toBeHidden();
+  await expect(pick).toBeFocused();
+
+  await pick.click();
+  const other = box.getByRole('button', { name: 'Выбрать другой файл' });
+  // Передумал: объяснение на месте.
+  await willPick(null);
+  await other.click();
+  await expect(box).toContainText(site);
+  await willPick(make({ name: 'Old Root', days: [from(-9), from(-2)] }).pem);
+  await other.click();
+  await expect(box).toContainText('Сертификат истёк');
+  await expect(box).toContainText('Old Root');
+  await willPick(ca.pem);
+  await other.click();
+  await expect(page.getByRole('dialog', { name: 'Установить Romashka Issuing CA?' })).toBeVisible();
+  await expect(page.locator('[data-in=fp]')).toBeFocused();
+  await expect(box).toBeHidden();
 });
 
 test('отказ в окне macOS и отмена из Yakor ничего не меняют', async ({ open }) => {

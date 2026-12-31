@@ -209,7 +209,6 @@ export const de: Words = {
   'no.big': 'Die Datei ist zu groß für ein Zertifikat',
   'no.unreadable': 'Die Datei ist nicht lesbar',
   'no.secret': 'Diese Datei könnte einen privaten Schlüssel enthalten. Benötigt wird nur das Zertifikat',
-  'no.unfitFile': 'Die Datei ist nicht geeignet: {why}',
   'no.noCerts': 'Diese Datei enthält keine Zertifikate',
   'no.site': 'Die Website-Adresse muss mit https:// beginnen',
   'no.siteSame': 'Diese Adresse ist bereits in der Liste',
@@ -538,6 +537,28 @@ export const de: Words = {
     'Übersprungene Dateien, die einen privaten Schlüssel enthalten könnten: {files}. Informieren Sie den Repository-Eigentümer',
   'add.till': 'bis {date}',
   'add.unfit': 'Nicht geeignet: {files}',
+
+  'wrong.title': 'Sie brauchen ein anderes Zertifikat',
+  'wrong.titleDamaged': 'Die Datei ist beschädigt',
+  'wrong.titleUnsure': 'Zertifikat konnte nicht geprüft werden',
+  'wrong.site':
+    'Die Datei enthält das Zertifikat der Website {site}. Es bestätigt nur diese Website. Damit Ihre Tools allen internen Websites vertrauen, brauchen Sie das Root-Zertifikat der Firma.',
+  'wrong.plain':
+    'Die Datei enthält ein gewöhnliches Zertifikat. Damit Ihre Tools allen internen Websites vertrauen, brauchen Sie das Root-Zertifikat der Firma.',
+  'wrong.middle': 'Die Datei enthält ein Zwischenzertifikat. Sie brauchen das Root-Zertifikat, das darüber steht.',
+  'wrong.expired': 'Das Zertifikat ist abgelaufen: {date}. Bitten Sie Ihre Administratoren um ein neues.',
+  'wrong.early':
+    'Das Zertifikat gilt erst ab {date}. Prüfen Sie das Datum auf dem Mac oder bitten Sie Ihre Administratoren um ein gültiges.',
+  'wrong.weak':
+    'Das Zertifikat hat einen veralteten, schwachen Schlüssel. Bitten Sie Ihre Administratoren um ein neues.',
+  'wrong.unsure':
+    'Die Datei ist beschädigt oder der Schlüssel ist von unbekannter Art. Laden Sie die Datei erneut herunter. Hilft das nicht, zeigen Sie sie Ihren Administratoren.',
+  'wrong.damaged': 'Laden Sie sie erneut herunter.',
+  'wrong.where':
+    'Meist finden Sie es im Firmenportal oder bei Ihren Administratoren. Fragen Sie nach dem „Root-Zertifikat (Root CA)“.',
+  'wrong.name': 'Zertifikat',
+  'wrong.by': 'Ausgestellt von',
+  'wrong.other': 'Andere Datei auswählen',
 
   'tray.damagedText': 'Öffnen Sie Yakor und entscheiden Sie, was damit geschehen soll',
   'tray.lost': '{tool} vertraut den Zertifikaten nicht',

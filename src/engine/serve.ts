@@ -1,11 +1,11 @@
 import type { Lang } from '../shared/langs.ts';
 import type { Requests, Request } from '../shared/requests.ts';
-import type { Outcome } from '../shared/model.ts';
+import type { Picked } from '../shared/model.ts';
 import type { Deps, Engine, Note } from './engine.ts';
 
 /** Просьбы самого main: со страницы они не приходят. */
 export interface Inner {
-  addFile: { in: { path: string }; out: Outcome & { fp?: string } };
+  addFile: { in: { path: string }; out: Picked };
   idle: { in: null; out: null };
   background: { in: null; out: null };
 }

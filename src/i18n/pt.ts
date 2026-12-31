@@ -211,7 +211,6 @@ export const pt: Words = {
   'no.big': 'O arquivo é grande demais para um certificado',
   'no.unreadable': 'Não foi possível ler o arquivo',
   'no.secret': 'Este arquivo pode conter uma chave privada. Só o certificado é necessário',
-  'no.unfitFile': 'O arquivo não serve: {why}',
   'no.noCerts': 'Este arquivo não tem certificados',
   'no.site': 'Informe um endereço de site que comece com https://',
   'no.siteSame': 'Este endereço já está na lista',
@@ -530,6 +529,28 @@ export const pt: Words = {
   'add.secrets': 'Arquivos ignorados que podem conter uma chave privada: {files}. Avise o proprietário do repositório',
   'add.till': 'até {date}',
   'add.unfit': 'Não servem: {files}',
+
+  'wrong.title': 'Você precisa de outro certificado',
+  'wrong.titleDamaged': 'O arquivo está danificado',
+  'wrong.titleUnsure': 'Não foi possível verificar o certificado',
+  'wrong.site':
+    'O arquivo contém o certificado do site {site}. Ele atesta apenas esse site. Para que as ferramentas confiem em todos os sites internos, você precisa do certificado raiz da empresa.',
+  'wrong.plain':
+    'O arquivo contém um certificado comum. Para que as ferramentas confiem em todos os sites internos, você precisa do certificado raiz da empresa.',
+  'wrong.middle':
+    'O arquivo contém um certificado intermediário. Você precisa do certificado raiz que está acima dele.',
+  'wrong.expired': 'O certificado expirou em {date}. Peça um novo aos administradores.',
+  'wrong.early':
+    'O certificado passa a valer em {date}. Verifique a data do Mac ou peça aos administradores um que já seja válido.',
+  'wrong.weak': 'O certificado tem uma chave fraca e obsoleta. Peça um novo aos administradores.',
+  'wrong.unsure':
+    'O arquivo está danificado ou a chave é de um tipo desconhecido. Baixe o arquivo novamente. Se não resolver, mostre-o aos administradores.',
+  'wrong.damaged': 'Baixe-o novamente.',
+  'wrong.where':
+    'Ele costuma estar no portal da empresa ou com os administradores. Peça o “certificado raiz (root CA)”.',
+  'wrong.name': 'Certificado',
+  'wrong.by': 'Emitido por',
+  'wrong.other': 'Escolher outro arquivo',
 
   'tray.damagedText': 'Abra o Yakor e decida o que fazer com eles',
   'tray.lost': '{tool} não confia nos certificados',

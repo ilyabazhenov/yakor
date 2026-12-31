@@ -1,7 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { MAX_FILE, pem, readCerts, refuse, rootsIn, split, type Refusal, type Root } from '../core/cert.ts';
+import {
+  faceOf,
+  fpOf,
+  MAX_FILE,
+  pem,
+  readCerts,
+  refuse,
+  rootsIn,
+  split,
+  type Read,
+  type Refusal,
+  type Root,
+} from '../core/cert.ts';
 import { cleanFp, isFp, visible } from '../core/text.ts';
 import { lines, say, type Label, type Say } from '../i18n/say.ts';
 import { writeAtomic } from '../platform/files.ts';
@@ -26,12 +38,14 @@ import type {
   CertView,
   Outcome,
   Pair,
+  Picked,
   Preview,
   Settings,
   SiteView,
   Snapshot,
   ToolView,
   Via,
+  Wrong,
 } from '../shared/model.ts';
 import type { Lang } from '../shared/langs.ts';
 import { openWith, siteRoot, siteUrl } from './sites.ts';
@@ -43,6 +57,29 @@ export const SOON = 30;
 const why = (x: Refusal | 'secret'): Say => say(`why.${x}`);
 /** Имени в сертификате может не быть. */
 const called = (c: { name: string }): Label => c.name || say('tool.noname');
+const WRONG: Record<Refusal, Wrong['kind']> = {
+  // Сертификат прочитался, но проверить его нечем: незнакомый ключ, подпись старого вида или порча.
+  broken: 'unsure',
+  'bad-signature': 'unsure',
+  'not-ca': 'plain',
+  'not-root': 'middle',
+  'weak-key': 'weak',
+  expired: 'expired',
+  'not-yet': 'early',
+};
+/** Что лежит в файле, который не подошёл. */
+function wrongFile(body: Buffer, refused: Read['refused']): Wrong | undefined {
+  // Рядом с корневым часто лежат сертификаты сайта. Говорим о корневом: он ближе к тому, что нужно.
+  const one = refused.find((x) => !['not-ca', 'not-root', 'broken'].includes(x.why)) ?? refused[0];
+  if (!one) return;
+  const x = split(body).find((c) => c && fpOf(c.raw) === one.fp);
+  if (!x) return { kind: 'damaged' };
+  const face = faceOf(x);
+  if (one.why === 'not-ca' && face.site) return { ...face, kind: 'site' };
+  // «Слабый» верно только для RSA. Остальные ключи не слабые, а незнакомые.
+  if (one.why === 'weak-key' && x.publicKey.asymmetricKeyType !== 'rsa') return { ...face, kind: 'unsure' };
+  return { ...face, kind: WRONG[one.why] };
+}
 /** Сеть и VPN пропадают часто. Непонятный сбой тоже может пройти сам. */
 const PASSING = new Set(['offline', 'failed']);
 /** Больше в репозиторий такого размера почти не поместится. */
@@ -1197,7 +1234,7 @@ export class Engine {
   }
 
   /** Файл выбирает человек в окне системы; путь приходит от main, а не от страницы. */
-  addFile(path: string): Promise<Outcome & { fp?: string }> {
+  addFile(path: string): Promise<Picked> {
     return this.one(async () => {
       const stop = this.guard();
       if (stop) return stop;
@@ -1211,8 +1248,10 @@ export class Engine {
       const file = visible(basename(path));
       const r = readCerts(path, body);
       if (r.secret) return no('secret', say('no.secret'));
-      if (!r.roots.length)
-        return no('refused', r.refused[0] ? say('no.unfitFile', { why: why(r.refused[0].why) }) : say('no.noCerts'));
+      if (!r.roots.length) {
+        const wrong = wrongFile(body, r.refused);
+        return wrong ? { ...no('refused', say('wrong.title')), wrong } : no('refused', say('no.noCerts'));
+      }
       let first = '';
       for (const root of r.roots) {
         const c = this.s.certs[root.fp];

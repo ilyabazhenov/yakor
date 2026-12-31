@@ -180,5 +180,16 @@ export interface Preview {
   secrets: string[];
   refused: Unfit[];
 }
+/** Выбранный файл не подошёл: что в нём лежит. Что с этим делать, говорит окно. */
+export interface Wrong {
+  kind: 'site' | 'plain' | 'middle' | 'expired' | 'early' | 'weak' | 'unsure' | 'damaged';
+  name?: string | undefined;
+  site?: string | undefined;
+  by?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+}
 export type Outcome =
   { ok: true; text?: Label | undefined; event?: string | undefined } | { ok: false; code: string; text: Label };
+/** Ответ на выбранный файл: сертификат ждёт сверки или файл не подошёл. */
+export type Picked = Outcome & { fp?: string; wrong?: Wrong };

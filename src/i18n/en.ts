@@ -203,7 +203,6 @@ export const en: Words = {
   'no.big': 'The file is too big for a certificate',
   'no.unreadable': 'The file can’t be read',
   'no.secret': 'This file may contain a private key. Only the certificate is needed',
-  'no.unfitFile': 'This file can’t be used: {why}',
   'no.noCerts': 'This file has no certificates',
   'no.site': 'Enter a site address that starts with https://',
   'no.siteSame': 'This address is already in the list',
@@ -513,6 +512,27 @@ export const en: Words = {
   'add.secrets': 'Skipped files that may contain a private key: {files}. Tell the repository’s owner',
   'add.till': 'until {date}',
   'add.unfit': 'Can’t be used: {files}',
+
+  'wrong.title': 'You need a different certificate',
+  'wrong.titleDamaged': 'The file is damaged',
+  'wrong.titleUnsure': 'Couldn’t check the certificate',
+  'wrong.site':
+    'This file has the certificate of the website {site}. It only vouches for that website. For your tools to trust all internal sites, you need the company’s root certificate.',
+  'wrong.plain':
+    'This file has an ordinary certificate. For your tools to trust all internal sites, you need the company’s root certificate.',
+  'wrong.middle': 'This file has an intermediate certificate. You need the root certificate above it.',
+  'wrong.expired': 'The certificate expired on {date}. Ask your administrators for a new one.',
+  'wrong.early':
+    'The certificate becomes valid on {date}. Check the date on your Mac, or ask your administrators for one that is valid now.',
+  'wrong.weak': 'The certificate has an outdated, weak key. Ask your administrators for a new one.',
+  'wrong.unsure':
+    'The file is corrupted, or its key is of an unknown type. Download the file again. If that doesn’t help, show it to your administrators.',
+  'wrong.damaged': 'Download it again.',
+  'wrong.where':
+    'It’s usually on your company portal, or your administrators have it. Ask for the “root certificate (root CA)”.',
+  'wrong.name': 'Certificate',
+  'wrong.by': 'Issued by',
+  'wrong.other': 'Choose another file',
 
   'tray.damagedText': 'Open Yakor and decide what to do with it',
   'tray.lost': '{tool} doesn’t trust the certificates',

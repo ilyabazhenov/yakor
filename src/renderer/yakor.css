@@ -660,6 +660,7 @@
 }
 .yk-lead {
   color: var(--fg-muted);
+  overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .yk-win .yk-dlg .yk-lead {
@@ -875,6 +876,9 @@
   .yk-dlg-in {
     gap: 12px;
     padding: 16px 20px 8px;
+  }
+  .yk-dlg-in:has(+ .yk-dlg-foot) {
+    padding-bottom: 16px;
   }
   .yk-win .yk-dlg .yk-lead {
     margin-top: -10px;

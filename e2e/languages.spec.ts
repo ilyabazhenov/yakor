@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { tellIn } from '../src/i18n/index';
 import { LANGS, type Lang } from '../src/shared/langs';
+import { from, make } from '../tests/support/certs';
 import { expect, test } from './app';
 
 const langs = (process.env.YAKOR_LANGS?.split(',') ?? Object.keys(LANGS)) as Lang[];
@@ -93,6 +94,44 @@ for (const lang of langs)
         await page.screenshot({ path: `${process.env.YAKOR_SHOTS}/tray-${lang}-${scene}.png` });
       expect(bad).toEqual([]);
     });
+
+for (const lang of langs)
+  test(`${lang}: файл не подошёл — ничего не обрезано`, async ({ open }) => {
+    const { page, app, willPick } = await open('first', { YAKOR_TEST_LANG: lang });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(760, 560));
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(760);
+    // Окно появляется плавно: на снимке оно бы просвечивало.
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: lang === 'en' ? 'dark' : 'light' });
+    const ca = make({ name: 'Romashka Issuing CA' });
+    const site = 'confluence-and-other-services.moscow.romashka-corporation.test';
+    const files = {
+      site: make({ name: 'Portal', san: site, ca: false, by: ca }),
+      plain: make({ name: 'Anna', ca: false, by: ca }),
+      middle: make({ name: 'Romashka Middle', by: ca }),
+      early: make({ days: [from(5), from(9)] }),
+      expired: make({ days: [from(-9), from(-5)] }),
+      weak: make({ key: ['-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:1024'] }),
+      unsure: make({ key: ['-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:secp256k1'] }),
+      long: make({ name: 'Portal', san: `${'a'.repeat(63)}.${'b'.repeat(63)}.test`, ca: false }),
+      damaged: { pem: ca.pem.replace(/\n.{20}/, '\n') },
+    };
+    const bad: string[] = [];
+    let was = '';
+    for (const [kind, { pem }] of Object.entries(files)) {
+      await willPick(pem);
+      await (
+        was
+          ? page.locator('.yk-dlg-foot button').last()
+          : page.getByRole('button', { name: tellIn(lang, { k: 'home.pick' }) })
+      ).click();
+      await expect(page.locator('.yk-dlg .yk-lead')).not.toHaveText(was);
+      was = await page.locator('.yk-dlg .yk-lead').innerText();
+      bad.push(...(await cut(page)).map((x) => `${kind} — ${x}`));
+      if (process.env.YAKOR_SHOTS)
+        await page.screenshot({ path: `${process.env.YAKOR_SHOTS}/wrong-${lang}-${kind}.png` });
+    }
+    expect(bad).toEqual([]);
+  });
 
 test('язык меняется сразу, вместе с историей, и остаётся после перезапуска', async ({ open }) => {
   const { page, app, data } = await open('ok');

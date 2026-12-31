@@ -93,11 +93,12 @@ export function Page({ title, tools, children }: { title: string; tools?: ReactN
     </main>
   );
 }
-export const Kv = ({ rows }: { rows: (readonly [string, ReactNode] | null | false | undefined | '')[] }) => (
-  <dl className="yk-kv">
-    {rows.map((r) => (r ? [<dt key={r[0]}>{r[0]}</dt>, <dd key={`${r[0]}.`}>{r[1]}</dd>] : null))}
-  </dl>
-);
+export const Kv = ({ rows }: { rows: (readonly [string, ReactNode] | null | false | undefined | '')[] }) =>
+  rows.some(Boolean) && (
+    <dl className="yk-kv">
+      {rows.map((r) => (r ? [<dt key={r[0]}>{r[0]}</dt>, <dd key={`${r[0]}.`}>{r[1]}</dd>] : null))}
+    </dl>
+  );
 export const Empty = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => (
   <div className="yk-empty">
     <h3>{title}</h3>
@@ -135,7 +136,7 @@ interface SheetProps {
   note?: ReactNode;
   onClose: () => void;
   /** Enter в поле ввода — то же, что главная кнопка. */
-  onEnter: () => void;
+  onEnter?: () => void;
 }
 /** Окно поверх экрана: фокус не выходит наружу, Esc закрывает, потом фокус возвращается. */
 export function Sheet({ title, lead, children, foot, note, onClose, onEnter }: SheetProps) {
@@ -159,7 +160,7 @@ export function Sheet({ title, lead, children, foot, note, onClose, onEnter }: S
       onClose();
     } else if (e.key === 'Enter' && (e.target as HTMLElement).matches('input')) {
       e.preventDefault();
-      onEnter();
+      onEnter?.();
     } else if (e.key === 'Tab') {
       const all = [...box.current!.querySelectorAll<HTMLElement>('button, input')];
       const i = all.indexOf(document.activeElement as HTMLElement);

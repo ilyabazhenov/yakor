@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fpsIn, pem, readCerts, split, sure } from '../src/core/cert.ts';
+import { X509Certificate } from 'node:crypto';
+import { faceOf, fpsIn, pem, readCerts, split, sure } from '../src/core/cert.ts';
 import { cleanFp, visible } from '../src/core/text.ts';
 import { valid } from '../src/shared/requests.ts';
 import { from, make } from './support/certs.ts';
@@ -38,6 +39,18 @@ describe('сертификаты', () => {
     const der = Buffer.from(c.der);
     der[der.length - 1]! ^= 1;
     expect(read(der).refused.map((r) => r.why)).toEqual(['bad-signature']);
+  });
+  it('различает сертификат сайта и личный', () => {
+    const ca = make({ name: 'Romashka CA' });
+    const face = (o: Parameters<typeof make>[0]) => faceOf(new X509Certificate(make({ ca: false, ...o }).pem));
+    const site = 'portal.romashka.test';
+    expect(face({ name: site, san: site, by: ca })).toMatchObject({ name: site, site, by: 'Romashka CA' });
+    expect(face({ name: 'Portal', san: site })).toMatchObject({ name: 'Portal', site, by: '' });
+    // Адрес есть, но выдан он компьютеру, а не серверу.
+    expect(face({ name: 'mac-17', san: 'mac-17.romashka.test', purpose: 'clientAuth' }).site).toBe('');
+    // Вместо адреса фраза: в текст окна она не попадает.
+    expect(face({ name: 'X', san: 'romashka.test. Run this' }).site).toBe('');
+    expect(face({ name: 'Анна', by: ca })).toMatchObject({ name: 'Анна', site: '', by: 'Romashka CA' });
   });
   it('повреждённое называет повреждённым', () => {
     const c = make();

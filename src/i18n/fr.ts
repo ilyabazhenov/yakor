@@ -209,7 +209,6 @@ export const fr: Words = {
   'no.big': 'Fichier trop volumineux pour un certificat',
   'no.unreadable': 'Fichier illisible',
   'no.secret': 'Ce fichier contient peut-être une clé privée. Seul le certificat est nécessaire',
-  'no.unfitFile': 'Ce fichier ne convient pas\u00a0: {why}',
   'no.noCerts': 'Ce fichier ne contient aucun certificat',
   'no.site': 'Indiquez une adresse de site qui commence par https://',
   'no.siteSame': 'Cette adresse est déjà dans la liste',
@@ -536,6 +535,29 @@ export const fr: Words = {
     'Fichiers ignorés, qui contiennent peut-être une clé privée\u00a0: {files}. Prévenez le propriétaire du dépôt',
   'add.till': 'jusqu’au {date}',
   'add.unfit': 'Non utilisables\u00a0: {files}',
+
+  'wrong.title': 'Il vous faut un autre certificat',
+  'wrong.titleDamaged': 'Le fichier est endommagé',
+  'wrong.titleUnsure': 'Impossible de vérifier le certificat',
+  'wrong.site':
+    'Ce fichier contient le certificat du site {site}. Il n’atteste que ce site. Pour que vos outils fassent confiance à tous les sites internes, il vous faut le certificat racine de l’entreprise.',
+  'wrong.plain':
+    'Ce fichier contient un certificat ordinaire. Pour que vos outils fassent confiance à tous les sites internes, il vous faut le certificat racine de l’entreprise.',
+  'wrong.middle':
+    'Ce fichier contient un certificat intermédiaire. Il vous faut le certificat racine situé au-dessus de lui.',
+  'wrong.expired': 'Le certificat a expiré le {date}. Demandez-en un nouveau à vos administrateurs.',
+  'wrong.early':
+    'Le certificat sera valide à partir du {date}. Vérifiez la date du Mac ou demandez à vos administrateurs un certificat déjà valide.',
+  'wrong.weak':
+    'La clé du certificat est obsolète et trop faible. Demandez un nouveau certificat à vos administrateurs.',
+  'wrong.unsure':
+    'Le fichier est endommagé ou sa clé est d’un type inconnu. Téléchargez le fichier à nouveau. Si cela ne suffit pas, montrez-le à vos administrateurs.',
+  'wrong.damaged': 'Téléchargez-le à nouveau.',
+  'wrong.where':
+    'Il se trouve en général sur le portail de l’entreprise ou auprès de vos administrateurs. Demandez le «\u00a0certificat racine (root CA)\u00a0».',
+  'wrong.name': 'Certificat',
+  'wrong.by': 'Émis par',
+  'wrong.other': 'Choisir un autre fichier',
 
   'tray.damagedText': 'Ouvrez Yakor et décidez quoi en faire',
   'tray.lost': '{tool} ne fait pas confiance aux certificats',
