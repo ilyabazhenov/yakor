@@ -12,8 +12,8 @@
 <use href="#yk-plate" fill="url(#yk-bg)" filter="url(#yk-drop)"/>
 <use href="#yk-plate" fill="url(#yk-sheen)"/>
 <use href="#yk-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
-<circle cx="512" cy="290" r="170" fill="url(#yk-halo)"/>
-<path d="M512 400V772M396 492H628M284 572C284 700 384 776 512 776C640 776 740 700 740 572" fill="none" stroke="url(#yk-glyph)" stroke-width="80" stroke-linecap="round" stroke-linejoin="round" filter="url(#yk-gshadow)"/>
-<circle cx="512" cy="290" r="92" fill="none" stroke="#7FD6F2" stroke-width="44"/>
-<circle cx="512" cy="290" r="46" fill="url(#yk-lamp)"/>
+<g transform="translate(0 24)"><circle cx="512" cy="308" r="136" fill="url(#yk-halo)"/>
+<path d="M512 421V738M400 502H624M292 560C292 676 388 742 512 742C636 742 732 676 732 560" fill="none" stroke="url(#yk-glyph)" stroke-width="76" stroke-linecap="round" stroke-linejoin="round" filter="url(#yk-gshadow)"/>
+<circle cx="512" cy="308" r="94" fill="none" stroke="#7FD6F2" stroke-width="38"/>
+<circle cx="512" cy="308" r="54" fill="url(#yk-lamp)"/></g>
 </svg>

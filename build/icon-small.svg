@@ -6,6 +6,8 @@
 </defs>
 <use href="#ys-plate" fill="url(#ys-bg)"/>
 <use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
 <path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
 </svg>
