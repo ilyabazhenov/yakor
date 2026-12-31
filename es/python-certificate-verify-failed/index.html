@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corregir CERTIFICATE_VERIFY_FAILED de Python en macOS</title>
+<meta name="description" content="requests no conoce el certificado raíz de tu empresa o del proxy. Crea un archivo con certifi, indícalo en REQUESTS_CA_BUNDLE y no desactives la comprobación.">
+<link rel="canonical" href="https://yakor.dev/es/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="de" href="https://yakor.dev/de/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="en" href="https://yakor.dev/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="es" href="https://yakor.dev/es/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="fr" href="https://yakor.dev/fr/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="pt-BR" href="https://yakor.dev/pt/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="ru" href="https://yakor.dev/ru/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="zh-Hans" href="https://yakor.dev/zh/python-certificate-verify-failed/">
+<link rel="alternate" hreflang="x-default" href="https://yakor.dev/python-certificate-verify-failed/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yakor">
+<meta property="og:url" content="https://yakor.dev/es/python-certificate-verify-failed/">
+<meta property="og:title" content="Corregir CERTIFICATE_VERIFY_FAILED de Python en macOS">
+<meta property="og:description" content="requests no conoce el certificado raíz de tu empresa o del proxy. Crea un archivo con certifi, indícalo en REQUESTS_CA_BUNDLE y no desactives la comprobación.">
+<meta property="og:image" content="https://yakor.dev/og/es.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="../../icon.svg?7c739864">
+<link rel="preload" as="font" type="font/woff2" href="../../fonts/golos-text-latin.woff2" crossorigin>
+<link rel="stylesheet" href="../../site.css?7c739864">
+<script src="../../site.js?7c739864" defer></script>
+</head>
+<body>
+<header class="top wide"><a class="brand" href="../../es/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg>Yakor</a><nav><a href="https://github.com/ilyabazhenov/yakor">GitHub</a><details class="lang" data-menu><summary aria-label="Idioma: Español"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75a6.25 6.25 0 1 0 0 12.5a6.25 6.25 0 1 0 0-12.5zM1.75 8h12.5M8 1.75c2.2 2 2.2 10.5 0 12.5M8 1.75c-2.2 2-2.2 10.5 0 12.5"/></svg><span>Español</span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5 12.5 6"/></svg></summary><ul><li><a href="../../de/python-certificate-verify-failed/" lang="de" hreflang="de">Deutsch<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../python-certificate-verify-failed/" lang="en" hreflang="en">English<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../es/python-certificate-verify-failed/" lang="es" hreflang="es" aria-current="true">Español<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../fr/python-certificate-verify-failed/" lang="fr" hreflang="fr">Français<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../pt/python-certificate-verify-failed/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../ru/python-certificate-verify-failed/" lang="ru" hreflang="ru">Русский<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../zh/python-certificate-verify-failed/" lang="zh-Hans" hreflang="zh-Hans">简体中文<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li></ul></details></nav></header>
+<main class="wide">
+<article class="doc">
+<h1>Python: CERTIFICATE_<wbr>VERIFY_<wbr>FAILED en un Mac</h1>
+<p class="lead">La biblioteca <code>requests</code> no conoce el certificado raíz de tu empresa. Crea un archivo con ese certificado y los habituales, e indícalo en <code>REQUESTS_CA_BUNDLE</code>.</p>
+<div class="demo term"><div><p class="cmd">python3 report.py</p><pre class="bad">requests.exceptions.SSLError: [SSL: <b>CERTIFICATE_VERIFY_FAILED</b>] certificate verify failed: <b>self-signed certificate in certificate chain</b></pre></div></div>
+<h2>Por qué ocurre</h2>
+<p>Los sitios internos están firmados con un certificado de la empresa, y un proxy corporativo puede firmar sitios externos con el suyo. <code>requests</code> toma su lista de confianza del paquete <code>certifi</code> y no tiene en cuenta el llavero de macOS. Por eso el sitio se abre en Safari mientras el script falla.</p>
+<h2>Corregirlo a mano</h2>
+<ol class="steps"><li><h3>Guarda el certificado raíz</h3><p>Consíguelo en el portal de seguridad o pídelo al departamento de TI. Los pasos siguientes lo necesitan en PEM, el formato de texto. Este comando acepta un archivo <code>.cer</code> tanto de texto como binario:</p><pre class="code"><code>mkdir <span>-p</span> ~/certs
+openssl x509 <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span> 2>/dev/null ||
+openssl x509 <span>-inform</span> der <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span></code></pre></li><li><h3>Comprueba la huella</h3><p>Debe coincidir con la que publicó tu empresa. Con un certificado raíz equivocado, otra persona puede hacerse pasar por cualquier sitio.</p><pre class="code"><code>openssl x509 <span>-in</span> <span>~/certs/company-root.pem</span> <span>-noout</span> <span>-fingerprint</span> <span>-sha256</span></code></pre></li><li><h3>Crea el archivo común</h3><p>Ejecútalo donde esté instalado <code>requests</code>, por ejemplo, en tu entorno virtual. El certificado de la empresa por sí solo no basta: <code>requests</code> dejaría de abrir los sitios públicos. Repite el comando cuando actualices <code>certifi</code>.</p><pre class="code"><code>cat "$(python3 <span>-m</span> certifi)" <span>~/certs/company-root.pem</span> > <span>~/certs/python-bundle.pem</span></code></pre></li><li><h3>Indica el archivo a Python</h3><p>La segunda línea es para <code>urllib</code>, <code>httpx</code> y <code>aiohttp</code>. En el Python que trae macOS, <code>urllib</code> no la tiene en cuenta. Después abre una ventana nueva de la terminal.</p><pre class="code"><code>printf '\nexport <span>REQUESTS_CA_BUNDLE="$HOME/certs/python-bundle.pem"\n'</span> >> ~/.zshenv
+printf 'export <span>SSL_CERT_FILE="$HOME/certs/python-bundle.pem"\n'</span> >> ~/.zshenv</code></pre></li><li><h3>Comprueba que funciona</h3><p>Usa la dirección de tu propio sitio interno.</p><pre class="code"><code>python3 <span>-c</span> "import requests; print(requests.get('https://wiki.meridian.example'))"</code></pre></li></ol>
+<h2>Si sigue fallando</h2>
+<ul class="plain"><li><strong>Could not find a suitable TLS CA certificate bundle.</strong> <code>requests</code> no encontró el archivo. Revisa la ruta en <code>~/.zshenv</code>.</li><li><strong>unable to get local issuer certificate.</strong> El archivo contiene otra raíz, o el sitio no envía su certificado intermedio. Esto último debe corregirlo el responsable del sitio.</li><li><strong>Missing Authority Key Identifier.</strong> Las versiones recientes de Python comprueban los certificados con más rigor. El responsable del sitio debe volver a emitir su certificado.</li></ul>
+<h2>No desactives la comprobación</h2>
+<p><code>verify=False</code> quita el error y, con él, la protección: cualquiera que esté entre tú y el servidor puede leer y cambiar el tráfico, contraseñas incluidas.</p>
+<aside class="offer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg><div><h2>Pronto lo hará Yakor por ti</h2><p>Añade el certificado de tu empresa a Node.js, Java, Python y Homebrew de una vez y se da cuenta si una actualización lo quita. Una app para Mac gratis y de código abierto. En Python configura <code>requests</code> y la AWS CLI. Las demás bibliotecas siguen necesitando <code>SSL_CERT_FILE</code>.</p><div class="cta"><a class="btn" href="../../es/">Ver cómo funciona Yakor</a></div></div></aside>
+<h2>El mismo problema en otras herramientas</h2>
+<ul class="more"><li><a href="../npm-self-signed-cert-in-chain/">npm: SELF_SIGNED_CERT_IN_CHAIN</a></li><li><a href="../java-pkix-path-building-failed/">Java: PKIX path building failed</a></li></ul>
+<p class="fine">Comandos comprobados: 31 de diciembre de 2026</p>
+</article>
+</main>
+<footer class="bottom wide"><a href="https://github.com/ilyabazhenov/yakor/blob/main/docs/repository.md">Para responsables del repositorio</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/LICENSE">Licencia Apache 2.0</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/SECURITY.md">Seguridad</a><a href="https://github.com/ilyabazhenov/yakor/issues">Informar de un problema</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/README.md#uninstall">Cómo desinstalar</a></footer>
+</body>
+</html>

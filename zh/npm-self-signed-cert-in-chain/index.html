@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>在 macOS 上修复 npm 的 SELF_SIGNED_CERT_IN_CHAIN</title>
+<meta name="description" content="npm 不认识你公司或公司代理的根证书。用 NODE_EXTRA_CA_CERTS 添加它，无需关闭证书检查。">
+<link rel="canonical" href="https://yakor.dev/zh/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="de" href="https://yakor.dev/de/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="en" href="https://yakor.dev/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="es" href="https://yakor.dev/es/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="fr" href="https://yakor.dev/fr/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="pt-BR" href="https://yakor.dev/pt/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="ru" href="https://yakor.dev/ru/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="zh-Hans" href="https://yakor.dev/zh/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="x-default" href="https://yakor.dev/npm-self-signed-cert-in-chain/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yakor">
+<meta property="og:url" content="https://yakor.dev/zh/npm-self-signed-cert-in-chain/">
+<meta property="og:title" content="在 macOS 上修复 npm 的 SELF_SIGNED_CERT_IN_CHAIN">
+<meta property="og:description" content="npm 不认识你公司或公司代理的根证书。用 NODE_EXTRA_CA_CERTS 添加它，无需关闭证书检查。">
+<meta property="og:image" content="https://yakor.dev/og/zh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="../../icon.svg?7c739864">
+<link rel="preload" as="font" type="font/woff2" href="../../fonts/golos-text-latin.woff2" crossorigin>
+<link rel="stylesheet" href="../../site.css?7c739864">
+<script src="../../site.js?7c739864" defer></script>
+</head>
+<body>
+<header class="top wide"><a class="brand" href="../../zh/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg>Yakor</a><nav><a href="https://github.com/ilyabazhenov/yakor">GitHub</a><details class="lang" data-menu><summary aria-label="语言: 简体中文"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75a6.25 6.25 0 1 0 0 12.5a6.25 6.25 0 1 0 0-12.5zM1.75 8h12.5M8 1.75c2.2 2 2.2 10.5 0 12.5M8 1.75c-2.2 2-2.2 10.5 0 12.5"/></svg><span>简体中文</span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5 12.5 6"/></svg></summary><ul><li><a href="../../de/npm-self-signed-cert-in-chain/" lang="de" hreflang="de">Deutsch<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../npm-self-signed-cert-in-chain/" lang="en" hreflang="en">English<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../es/npm-self-signed-cert-in-chain/" lang="es" hreflang="es">Español<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../fr/npm-self-signed-cert-in-chain/" lang="fr" hreflang="fr">Français<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../pt/npm-self-signed-cert-in-chain/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../ru/npm-self-signed-cert-in-chain/" lang="ru" hreflang="ru">Русский<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../zh/npm-self-signed-cert-in-chain/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">简体中文<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li></ul></details></nav></header>
+<main class="wide">
+<article class="doc">
+<h1>npm：Mac 上的 SELF_SIGNED_<wbr>CERT_<wbr>IN_<wbr>CHAIN</h1>
+<p class="lead">npm 不认识你公司的根证书。把它保存为文件，并在 <code>NODE_EXTRA_CA_CERTS</code> 中指定该文件。</p>
+<div class="demo term"><div><p class="cmd">npm install</p><pre class="bad">npm error code <b>SELF_SIGNED_CERT_IN_CHAIN</b>
+npm error request to https://npm.meridian.example/ui failed, reason: <b>self-signed certificate in certificate chain</b></pre></div></div>
+<h2>为什么会这样</h2>
+<p>内部网站使用公司证书签名。公司代理也可能用自己的证书为外部网站签名，例如 <code>registry.npmjs.org</code>。Safari 会在钥匙串中查找这个证书，而 Node.js 有自己的信任列表。</p>
+<h2>手动修复</h2>
+<ol class="steps"><li><h3>保存根证书</h3><p>从公司的安全门户或 IT 部门获取。后面的步骤需要 PEM，也就是文本格式。无论 <code>.cer</code> 文件是文本格式还是二进制格式，这条命令都能处理：</p><pre class="code"><code>mkdir <span>-p</span> ~/certs
+openssl x509 <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span> 2>/dev/null ||
+openssl x509 <span>-inform</span> der <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span></code></pre></li><li><h3>核对指纹</h3><p>它必须与公司公布的指纹一致。如果根证书不对，别人就能冒充任何网站。</p><pre class="code"><code>openssl x509 <span>-in</span> <span>~/certs/company-root.pem</span> <span>-noout</span> <span>-fingerprint</span> <span>-sha256</span></code></pre></li><li><h3>为 Node.js 指定文件</h3><p>然后打开一个新的终端窗口。</p><pre class="code"><code>printf '\nexport <span>NODE_EXTRA_CA_CERTS="$HOME/certs/company-root.pem"\n'</span> >> ~/.zshenv</code></pre></li><li><h3>检查是否生效</h3><p>连接正常时会返回 <code>PONG</code>。</p><pre class="code"><code>npm ping</code></pre></li></ol>
+<h2>如果仍然报错</h2>
+<ul class="plain"><li><strong>Ignoring extra certs.</strong> Node.js 找不到该文件。请检查 <code>~/.zshenv</code> 中的路径。</li><li><strong>同样的错误。</strong>文件可能仍是二进制格式：Node.js 会直接跳过它，不给任何提示。请按第 1 步转换为 PEM。</li><li><strong>unable to get local issuer certificate</strong> 或 <strong>unable to verify the first certificate.</strong> 文件中是另一个根证书，或者网站没有发送中间证书。后一种情况需要网站管理者解决。</li></ul>
+<h2>不要关闭证书检查</h2>
+<p><code>strict-ssl=false</code> 和 <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code> 会消除错误，也会去掉保护：你与服务器之间的任何人都能调换你的软件包。</p>
+<aside class="offer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg><div><h2>很快 Yakor 就能替你完成</h2><p>它一次就把公司证书添加到 Node.js、Java、Python 和 Homebrew，并在更新清掉证书时及时发现。免费开源的 Mac 应用。</p><div class="cta"><a class="btn" href="../../zh/">了解 Yakor 如何工作</a></div></div></aside>
+<h2>其他工具中的同类问题</h2>
+<ul class="more"><li><a href="../java-pkix-path-building-failed/">Java: PKIX path building failed</a></li><li><a href="../python-certificate-verify-failed/">Python: CERTIFICATE_VERIFY_FAILED</a></li></ul>
+<p class="fine">命令验证日期：2026年12月31日</p>
+</article>
+</main>
+<footer class="bottom wide"><a href="https://github.com/ilyabazhenov/yakor/blob/main/docs/repository.md">面向仓库管理者</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/LICENSE">Apache 2.0 许可证</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/SECURITY.md">安全</a><a href="https://github.com/ilyabazhenov/yakor/issues">报告问题</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/README.md#uninstall">如何卸载</a></footer>
+</body>
+</html>

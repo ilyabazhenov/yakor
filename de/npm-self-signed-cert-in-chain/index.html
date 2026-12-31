@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>npm-Fehler SELF_SIGNED_CERT_IN_CHAIN am Mac beheben</title>
+<meta name="description" content="npm kennt das Stammzertifikat Ihrer Firma oder des Proxys nicht. Tragen Sie es mit NODE_EXTRA_CA_CERTS ein und lassen Sie die Prüfung an.">
+<link rel="canonical" href="https://yakor.dev/de/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="de" href="https://yakor.dev/de/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="en" href="https://yakor.dev/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="es" href="https://yakor.dev/es/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="fr" href="https://yakor.dev/fr/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="pt-BR" href="https://yakor.dev/pt/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="ru" href="https://yakor.dev/ru/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="zh-Hans" href="https://yakor.dev/zh/npm-self-signed-cert-in-chain/">
+<link rel="alternate" hreflang="x-default" href="https://yakor.dev/npm-self-signed-cert-in-chain/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yakor">
+<meta property="og:url" content="https://yakor.dev/de/npm-self-signed-cert-in-chain/">
+<meta property="og:title" content="npm-Fehler SELF_SIGNED_CERT_IN_CHAIN am Mac beheben">
+<meta property="og:description" content="npm kennt das Stammzertifikat Ihrer Firma oder des Proxys nicht. Tragen Sie es mit NODE_EXTRA_CA_CERTS ein und lassen Sie die Prüfung an.">
+<meta property="og:image" content="https://yakor.dev/og/de.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="../../icon.svg?7c739864">
+<link rel="preload" as="font" type="font/woff2" href="../../fonts/golos-text-latin.woff2" crossorigin>
+<link rel="stylesheet" href="../../site.css?7c739864">
+<script src="../../site.js?7c739864" defer></script>
+</head>
+<body>
+<header class="top wide"><a class="brand" href="../../de/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg>Yakor</a><nav><a href="https://github.com/ilyabazhenov/yakor">GitHub</a><details class="lang" data-menu><summary aria-label="Sprache: Deutsch"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75a6.25 6.25 0 1 0 0 12.5a6.25 6.25 0 1 0 0-12.5zM1.75 8h12.5M8 1.75c2.2 2 2.2 10.5 0 12.5M8 1.75c-2.2 2-2.2 10.5 0 12.5"/></svg><span>Deutsch</span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5 12.5 6"/></svg></summary><ul><li><a href="../../de/npm-self-signed-cert-in-chain/" lang="de" hreflang="de" aria-current="true">Deutsch<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../npm-self-signed-cert-in-chain/" lang="en" hreflang="en">English<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../es/npm-self-signed-cert-in-chain/" lang="es" hreflang="es">Español<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../fr/npm-self-signed-cert-in-chain/" lang="fr" hreflang="fr">Français<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../pt/npm-self-signed-cert-in-chain/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../ru/npm-self-signed-cert-in-chain/" lang="ru" hreflang="ru">Русский<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../zh/npm-self-signed-cert-in-chain/" lang="zh-Hans" hreflang="zh-Hans">简体中文<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li></ul></details></nav></header>
+<main class="wide">
+<article class="doc">
+<h1>npm: SELF_SIGNED_<wbr>CERT_<wbr>IN_<wbr>CHAIN auf dem Mac</h1>
+<p class="lead">npm kennt das Stammzertifikat Ihrer Firma nicht. Speichern Sie es in einer Datei und geben Sie diese in <code>NODE_EXTRA_CA_CERTS</code> an.</p>
+<div class="demo term"><div><p class="cmd">npm install</p><pre class="bad">npm error code <b>SELF_SIGNED_CERT_IN_CHAIN</b>
+npm error request to https://npm.meridian.example/ui failed, reason: <b>self-signed certificate in certificate chain</b></pre></div></div>
+<h2>Warum das passiert</h2>
+<p>Interne Websites sind mit einem Firmenzertifikat signiert. Ein Firmen-Proxy signiert manchmal auch externe Websites wie <code>registry.npmjs.org</code> mit seinem eigenen. Safari sucht dieses Zertifikat im Schlüsselbund, Node.js führt dagegen eine eigene Vertrauensliste.</p>
+<h2>Von Hand beheben</h2>
+<ol class="steps"><li><h3>Stammzertifikat speichern</h3><p>Sie bekommen es im Sicherheitsportal oder von der IT-Abteilung. Die nächsten Schritte brauchen es als PEM, also im Textformat. Dieser Befehl nimmt sowohl eine Textdatei als auch eine binäre <code>.cer</code>-Datei:</p><pre class="code"><code>mkdir <span>-p</span> ~/certs
+openssl x509 <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span> 2>/dev/null ||
+openssl x509 <span>-inform</span> der <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span></code></pre></li><li><h3>Fingerabdruck prüfen</h3><p>Er muss mit dem übereinstimmen, den Ihre Firma veröffentlicht hat. Mit einem falschen Stammzertifikat kann sich jemand als beliebige Website ausgeben.</p><pre class="code"><code>openssl x509 <span>-in</span> <span>~/certs/company-root.pem</span> <span>-noout</span> <span>-fingerprint</span> <span>-sha256</span></code></pre></li><li><h3>Datei für Node.js angeben</h3><p>Öffnen Sie danach ein neues Terminalfenster.</p><pre class="code"><code>printf '\nexport <span>NODE_EXTRA_CA_CERTS="$HOME/certs/company-root.pem"\n'</span> >> ~/.zshenv</code></pre></li><li><h3>Prüfen, ob es funktioniert</h3><p>Klappt die Verbindung, lautet die Antwort <code>PONG</code>.</p><pre class="code"><code>npm ping</code></pre></li></ol>
+<h2>Falls es weiterhin nicht klappt</h2>
+<ul class="plain"><li><strong>Ignoring extra certs.</strong> Node.js hat die Datei nicht gefunden. Prüfen Sie den Pfad in <code>~/.zshenv</code>.</li><li><strong>Derselbe Fehler.</strong> Vielleicht ist die Datei noch binär: Node.js überspringt sie dann ohne Meldung. Wandeln Sie sie wie in Schritt 1 in PEM um.</li><li><strong>unable to get local issuer certificate</strong> oder <strong>unable to verify the first certificate.</strong> Die Datei enthält ein anderes Stammzertifikat, oder die Website sendet ihr Zwischenzertifikat nicht mit. Letzteres muss ihr Betreiber beheben.</li></ul>
+<h2>Schalten Sie die Prüfung nicht ab</h2>
+<p><code>strict-ssl=false</code> und <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code> beseitigen den Fehler und mit ihm den Schutz: Jeder zwischen Ihnen und dem Server kann Ihre Pakete austauschen.</p>
+<aside class="offer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg><div><h2>Bald übernimmt das Yakor</h2><p>Yakor trägt das Firmenzertifikat auf einmal in Node.js, Java, Python und Homebrew ein und merkt, wenn ein Update es entfernt. Eine kostenlose, quelloffene App für den Mac.</p><div class="cta"><a class="btn" href="../../de/">So funktioniert Yakor</a></div></div></aside>
+<h2>Dasselbe Problem in anderen Tools</h2>
+<ul class="more"><li><a href="../java-pkix-path-building-failed/">Java: PKIX path building failed</a></li><li><a href="../python-certificate-verify-failed/">Python: CERTIFICATE_VERIFY_FAILED</a></li></ul>
+<p class="fine">Befehle geprüft am 31. Dezember 2026</p>
+</article>
+</main>
+<footer class="bottom wide"><a href="https://github.com/ilyabazhenov/yakor/blob/main/docs/repository.md">Für Repository-Verantwortliche</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/LICENSE">Apache-2.0-Lizenz</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/SECURITY.md">Sicherheit</a><a href="https://github.com/ilyabazhenov/yakor/issues">Problem melden</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/README.md#uninstall">Deinstallieren</a></footer>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>在 macOS 上修复 Java 的 PKIX path building failed</title>
+<meta name="description" content="Maven 和 Gradle 不认识你公司的根证书。用 keytool 把它添加到正确的 Java 的 cacerts，并了解为什么更新后证书会丢失。">
+<link rel="canonical" href="https://yakor.dev/zh/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="de" href="https://yakor.dev/de/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="en" href="https://yakor.dev/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="es" href="https://yakor.dev/es/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="fr" href="https://yakor.dev/fr/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="pt-BR" href="https://yakor.dev/pt/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="ru" href="https://yakor.dev/ru/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="zh-Hans" href="https://yakor.dev/zh/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="x-default" href="https://yakor.dev/java-pkix-path-building-failed/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yakor">
+<meta property="og:url" content="https://yakor.dev/zh/java-pkix-path-building-failed/">
+<meta property="og:title" content="在 macOS 上修复 Java 的 PKIX path building failed">
+<meta property="og:description" content="Maven 和 Gradle 不认识你公司的根证书。用 keytool 把它添加到正确的 Java 的 cacerts，并了解为什么更新后证书会丢失。">
+<meta property="og:image" content="https://yakor.dev/og/zh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="../../icon.svg?7c739864">
+<link rel="preload" as="font" type="font/woff2" href="../../fonts/golos-text-latin.woff2" crossorigin>
+<link rel="stylesheet" href="../../site.css?7c739864">
+<script src="../../site.js?7c739864" defer></script>
+</head>
+<body>
+<header class="top wide"><a class="brand" href="../../zh/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg>Yakor</a><nav><a href="https://github.com/ilyabazhenov/yakor">GitHub</a><details class="lang" data-menu><summary aria-label="语言: 简体中文"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75a6.25 6.25 0 1 0 0 12.5a6.25 6.25 0 1 0 0-12.5zM1.75 8h12.5M8 1.75c2.2 2 2.2 10.5 0 12.5M8 1.75c-2.2 2-2.2 10.5 0 12.5"/></svg><span>简体中文</span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5 12.5 6"/></svg></summary><ul><li><a href="../../de/java-pkix-path-building-failed/" lang="de" hreflang="de">Deutsch<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../java-pkix-path-building-failed/" lang="en" hreflang="en">English<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../es/java-pkix-path-building-failed/" lang="es" hreflang="es">Español<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../fr/java-pkix-path-building-failed/" lang="fr" hreflang="fr">Français<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../pt/java-pkix-path-building-failed/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../ru/java-pkix-path-building-failed/" lang="ru" hreflang="ru">Русский<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../zh/java-pkix-path-building-failed/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">简体中文<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li></ul></details></nav></header>
+<main class="wide">
+<article class="doc">
+<h1>Java：Mac 上的 PKIX path building failed</h1>
+<p class="lead">Java 不认识你公司的根证书。把它添加到构建项目所用 Java 的 <code>cacerts</code> 文件中。</p>
+<div class="demo term"><div><p class="cmd">mvn package</p><pre class="bad">[ERROR] Could not transfer artifact from/to corp (https://maven.meridian.example): <b>PKIX path building failed</b>: <b>unable to find valid certification path to requested target</b></pre></div></div>
+<h2>为什么会这样</h2>
+<p>每个 Java 都有自己的信任列表，即 <code>cacerts</code> 文件。默认情况下它不理会 macOS 钥匙串，所以 Safari 能打开网站，Maven 却报错。Java 更新后，新文件中没有你的证书，错误又会出现。</p>
+<h2>手动修复</h2>
+<ol class="steps"><li><h3>保存根证书</h3><p>从公司的安全门户或 IT 部门获取。后面的步骤需要 PEM，也就是文本格式。无论 <code>.cer</code> 文件是文本格式还是二进制格式，这条命令都能处理：</p><pre class="code"><code>mkdir <span>-p</span> ~/certs
+openssl x509 <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span> 2>/dev/null ||
+openssl x509 <span>-inform</span> der <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span></code></pre></li><li><h3>核对指纹</h3><p>它必须与公司公布的指纹一致。如果根证书不对，别人就能冒充任何网站。</p><pre class="code"><code>openssl x509 <span>-in</span> <span>~/certs/company-root.pem</span> <span>-noout</span> <span>-fingerprint</span> <span>-sha256</span></code></pre></li><li><h3>找到正确的 Java</h3><p>Maven 和 Gradle 使用的 Java 可能与终端中的不同。这条命令会记下 Maven 所用 Java 的文件夹。如果使用 Gradle，请换成 <code>gradle -v</code> 显示的文件夹。</p><pre class="code"><code>JAVA_DIR="$(mvn <span>-v</span> | sed <span>-n</span> 's/.*runtime: //p')"</code></pre></li><li><h3>添加证书</h3><p>该命令会显示证书，并询问是否信任。适用于 Java 9 及更高版本。如果文件归管理员所有，请在前面加上 <code>sudo</code>。</p><pre class="code"><code>"$JAVA_DIR/bin/keytool" <span>-importcert</span> <span>-cacerts</span> <span>-storepass</span> changeit <span>-alias</span> <span>company-root</span> <span>-file</span> <span>~/certs/company-root.pem</span></code></pre></li><li><h3>检查是否生效</h3><p>Maven 会记住失败的下载，因此需要 <code>-U</code>。使用 Gradle 时，请先运行 <code>gradle --stop</code>。</p><pre class="code"><code>mvn <span>-U</span> package</code></pre></li></ol>
+<h2>如果仍然报错</h2>
+<ul class="plain"><li><strong>同样的错误。</strong>构建用的是另一个 Java，例如 IDE 中选择的那个。把它的文件夹写入 <code>JAVA_DIR</code>，然后重复第 4 步。</li><li><strong>更新后错误再次出现。</strong><code>cacerts</code> 文件被替换了。请重复第 3 步和第 4 步。</li><li><strong>请注意：</strong>对于 <code>cacerts</code> 中的证书，Java 在代码签名方面也会信任，无法限制为仅用于网站。</li></ul>
+<h2>不要关闭证书检查</h2>
+<p><code>maven.wagon.http.ssl.insecure=true</code> 以及接受任何证书的代码会消除错误，也会去掉保护：你与服务器之间的任何人都能调换你的依赖库。</p>
+<aside class="offer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg><div><h2>很快 Yakor 就能替你完成</h2><p>它一次就把公司证书添加到 Node.js、Java、Python 和 Homebrew，并在更新清掉证书时及时发现。免费开源的 Mac 应用。</p><div class="cta"><a class="btn" href="../../zh/">了解 Yakor 如何工作</a></div></div></aside>
+<h2>其他工具中的同类问题</h2>
+<ul class="more"><li><a href="../npm-self-signed-cert-in-chain/">npm: SELF_SIGNED_CERT_IN_CHAIN</a></li><li><a href="../python-certificate-verify-failed/">Python: CERTIFICATE_VERIFY_FAILED</a></li></ul>
+<p class="fine">命令验证日期：2026年12月31日</p>
+</article>
+</main>
+<footer class="bottom wide"><a href="https://github.com/ilyabazhenov/yakor/blob/main/docs/repository.md">面向仓库管理者</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/LICENSE">Apache 2.0 许可证</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/SECURITY.md">安全</a><a href="https://github.com/ilyabazhenov/yakor/issues">报告问题</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/README.md#uninstall">如何卸载</a></footer>
+</body>
+</html>

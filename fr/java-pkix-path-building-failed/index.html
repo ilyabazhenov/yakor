@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Java « PKIX path building failed » sur macOS : la solution</title>
+<meta name="description" content="Maven et Gradle ne connaissent pas le certificat racine de votre entreprise. Ajoutez-le avec keytool au cacerts du bon Java, et à nouveau après une mise à jour.">
+<link rel="canonical" href="https://yakor.dev/fr/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="de" href="https://yakor.dev/de/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="en" href="https://yakor.dev/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="es" href="https://yakor.dev/es/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="fr" href="https://yakor.dev/fr/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="pt-BR" href="https://yakor.dev/pt/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="ru" href="https://yakor.dev/ru/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="zh-Hans" href="https://yakor.dev/zh/java-pkix-path-building-failed/">
+<link rel="alternate" hreflang="x-default" href="https://yakor.dev/java-pkix-path-building-failed/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yakor">
+<meta property="og:url" content="https://yakor.dev/fr/java-pkix-path-building-failed/">
+<meta property="og:title" content="Java « PKIX path building failed » sur macOS : la solution">
+<meta property="og:description" content="Maven et Gradle ne connaissent pas le certificat racine de votre entreprise. Ajoutez-le avec keytool au cacerts du bon Java, et à nouveau après une mise à jour.">
+<meta property="og:image" content="https://yakor.dev/og/fr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="../../icon.svg?7c739864">
+<link rel="preload" as="font" type="font/woff2" href="../../fonts/golos-text-latin.woff2" crossorigin>
+<link rel="stylesheet" href="../../site.css?7c739864">
+<script src="../../site.js?7c739864" defer></script>
+</head>
+<body>
+<header class="top wide"><a class="brand" href="../../fr/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg>Yakor</a><nav><a href="https://github.com/ilyabazhenov/yakor">GitHub</a><details class="lang" data-menu><summary aria-label="Langue: Français"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75a6.25 6.25 0 1 0 0 12.5a6.25 6.25 0 1 0 0-12.5zM1.75 8h12.5M8 1.75c2.2 2 2.2 10.5 0 12.5M8 1.75c-2.2 2-2.2 10.5 0 12.5"/></svg><span>Français</span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5 12.5 6"/></svg></summary><ul><li><a href="../../de/java-pkix-path-building-failed/" lang="de" hreflang="de">Deutsch<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../java-pkix-path-building-failed/" lang="en" hreflang="en">English<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../es/java-pkix-path-building-failed/" lang="es" hreflang="es">Español<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../fr/java-pkix-path-building-failed/" lang="fr" hreflang="fr" aria-current="true">Français<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../pt/java-pkix-path-building-failed/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../ru/java-pkix-path-building-failed/" lang="ru" hreflang="ru">Русский<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li><li><a href="../../zh/java-pkix-path-building-failed/" lang="zh-Hans" hreflang="zh-Hans">简体中文<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></a></li></ul></details></nav></header>
+<main class="wide">
+<article class="doc">
+<h1>Java : PKIX path building failed sur Mac</h1>
+<p class="lead">Java ne connaît pas le certificat racine de votre entreprise. Ajoutez-le au fichier <code>cacerts</code> du Java qui compile votre projet.</p>
+<div class="demo term"><div><p class="cmd">mvn package</p><pre class="bad">[ERROR] Could not transfer artifact from/to corp (https://maven.meridian.example): <b>PKIX path building failed</b>: <b>unable to find valid certification path to requested target</b></pre></div></div>
+<h2>Pourquoi cela arrive</h2>
+<p>Chaque Java a sa propre liste de confiance, le fichier <code>cacerts</code>. Par défaut, il ne tient pas compte du trousseau de macOS : le site s’ouvre donc dans Safari alors que Maven échoue. Quand Java se met à jour, le nouveau fichier arrive sans votre certificat et l’erreur revient.</p>
+<h2>Corriger à la main</h2>
+<ol class="steps"><li><h3>Enregistrez le certificat racine</h3><p>Récupérez-le sur votre portail de sécurité ou auprès du service informatique. Les étapes suivantes le demandent au format texte PEM. Cette commande accepte un fichier <code>.cer</code> texte ou binaire :</p><pre class="code"><code>mkdir <span>-p</span> ~/certs
+openssl x509 <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span> 2>/dev/null ||
+openssl x509 <span>-inform</span> der <span>-in</span> ~/Downloads/company.cer <span>-out</span> <span>~/certs/company-root.pem</span></code></pre></li><li><h3>Vérifiez l’empreinte</h3><p>Elle doit correspondre à celle que votre entreprise a publiée. Avec un mauvais certificat racine, quelqu’un peut se faire passer pour n’importe quel site.</p><pre class="code"><code>openssl x509 <span>-in</span> <span>~/certs/company-root.pem</span> <span>-noout</span> <span>-fingerprint</span> <span>-sha256</span></code></pre></li><li><h3>Trouvez le bon Java</h3><p>Maven et Gradle utilisent parfois un autre Java que votre terminal. Cette commande mémorise le dossier de celui qu’utilise Maven. Pour Gradle, indiquez le dossier affiché par <code>gradle -v</code>.</p><pre class="code"><code>JAVA_DIR="$(mvn <span>-v</span> | sed <span>-n</span> 's/.*runtime: //p')"</code></pre></li><li><h3>Ajoutez le certificat</h3><p>La commande affiche le certificat et demande si vous lui faites confiance. Pour Java 9 et versions ultérieures. Si le fichier appartient à un administrateur, faites précéder la commande de <code>sudo</code>.</p><pre class="code"><code>"$JAVA_DIR/bin/keytool" <span>-importcert</span> <span>-cacerts</span> <span>-storepass</span> changeit <span>-alias</span> <span>company-root</span> <span>-file</span> <span>~/certs/company-root.pem</span></code></pre></li><li><h3>Vérifiez que cela fonctionne</h3><p>Maven garde en mémoire un téléchargement échoué, d’où <code>-U</code>. Avec Gradle, exécutez d’abord <code>gradle --stop</code>.</p><pre class="code"><code>mvn <span>-U</span> package</code></pre></li></ol>
+<h2>Si l’erreur persiste</h2>
+<ul class="plain"><li><strong>La même erreur.</strong> La compilation utilise un autre Java, par exemple celui choisi dans votre IDE. Mettez son dossier dans <code>JAVA_DIR</code> et répétez l’étape 4.</li><li><strong>L’erreur est revenue après une mise à jour.</strong> Le fichier <code>cacerts</code> a été remplacé. Répétez les étapes 3 et 4.</li><li><strong>À savoir :</strong> Java fera aussi confiance à un certificat de <code>cacerts</code> pour la signature de code. Il est impossible d’y limiter cette confiance aux sites web.</li></ul>
+<h2>Ne désactivez pas la vérification</h2>
+<p><code>maven.wagon.http.ssl.insecure=true</code> et le code qui accepte n’importe quel certificat suppriment l’erreur, et la protection avec elle : toute personne située entre vous et le serveur peut remplacer vos bibliothèques.</p>
+<aside class="offer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="mark" aria-hidden="true">
+<defs>
+<linearGradient id="ys-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F3339"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<linearGradient id="ys-glyph" gradientUnits="userSpaceOnUse" x1="0" y1="350" x2="0" y2="820"><stop offset="0" stop-color="#8ADDF6"/><stop offset="1" stop-color="#3BA6D8"/></linearGradient>
+<path id="ys-plate" d="M345 100H679C840.7 100 924 183.3 924 345V679C924 840.7 840.7 924 679 924H345C183.3 924 100 840.7 100 679V345C100 183.3 183.3 100 345 100Z"/>
+</defs>
+<use href="#ys-plate" fill="url(#ys-bg)"/>
+<use href="#ys-plate" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3"/>
+<g transform="translate(512 512) scale(0.92) translate(-512 -502)">
+<path d="M512 412V770M386 500H638M272 580C272 700 376 774 512 774C648 774 752 700 752 580" fill="none" stroke="url(#ys-glyph)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="512" cy="274" r="88" fill="#F5A631"/>
+</g>
+</svg><div><h2>Bientôt, Yakor le fera pour vous</h2><p>Yakor ajoute le certificat de votre entreprise à Node.js, Java, Python et Homebrew en une fois et détecte si une mise à jour le retire. Une app Mac gratuite et open source.</p><div class="cta"><a class="btn" href="../../fr/">Voir comment fonctionne Yakor</a></div></div></aside>
+<h2>Le même problème dans d’autres outils</h2>
+<ul class="more"><li><a href="../npm-self-signed-cert-in-chain/">npm: SELF_SIGNED_CERT_IN_CHAIN</a></li><li><a href="../python-certificate-verify-failed/">Python: CERTIFICATE_VERIFY_FAILED</a></li></ul>
+<p class="fine">Commandes vérifiées le 31 décembre 2026</p>
+</article>
+</main>
+<footer class="bottom wide"><a href="https://github.com/ilyabazhenov/yakor/blob/main/docs/repository.md">Pour les responsables du dépôt</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/LICENSE">Licence Apache 2.0</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/SECURITY.md">Sécurité</a><a href="https://github.com/ilyabazhenov/yakor/issues">Signaler un problème</a><a href="https://github.com/ilyabazhenov/yakor/blob/main/README.md#uninstall">Comment désinstaller</a></footer>
+</body>
+</html>
