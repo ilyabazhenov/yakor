@@ -11,6 +11,8 @@ export default tseslint.config(
       'src/renderer/kit/**',
       'test-results/**',
       'scripts/**',
+      'site/**',
+      'dist-site/**',
       '*.mjs',
     ],
   },

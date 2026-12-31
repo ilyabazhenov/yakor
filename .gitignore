@@ -20,3 +20,4 @@ playwright-report/
 *.jks
 *.keystore
 dist-test/
+dist-site/

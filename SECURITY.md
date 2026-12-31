@@ -1,9 +1,11 @@
-# Безопасность
+# Security
 
-Yakor меняет, кому доверяет компьютер, поэтому ошибки в нём важны.
+English · [Русский](SECURITY.ru.md)
 
-**Нашли уязвимость?** Не открывайте обычную задачу. Напишите через [закрытое сообщение на GitHub](https://github.com/ilyabazhenov/yakor/security/advisories/new). Не прикладывайте сертификаты, ключи и адреса вашей компании: для разбора хватит описания и одноразового сертификата.
+Yakor changes who your computer trusts, so its bugs matter.
 
-**В этом репозитории не бывает сертификатов и ключей**, даже тестовых: тесты создают их сами и удаляют. За этим следит `scripts/leaks.mjs`. Он запускается перед коммитом, перед отправкой и на GitHub.
+**Found a vulnerability?** Please do not open a public issue. Send a [private report on GitHub](https://github.com/ilyabazhenov/yakor/security/advisories/new). Do not attach certificates, keys or addresses of your company: a description and a throwaway certificate are enough.
 
-Перед первым коммитом выполните `npm ci && npm run setup`: команда включит эти проверки. Названия, которые нельзя публиковать, перечислите по одному в строке в `.git/info/private-words`. Без этого списка коммит не пройдёт.
+**This repository never holds certificates or keys**, not even test ones: the tests create their own and delete them. `scripts/leaks.mjs` enforces this before every commit and push.
+
+Before your first commit, run `npm ci && npm run setup` to turn these checks on. List the names that must not be published in `.git/info/private-words`, one per line. Without that list the commit will not go through.

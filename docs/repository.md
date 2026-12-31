@@ -1,36 +1,38 @@
-# Репозиторий с сертификатами компании
+# A repository with company certificates
 
-Yakor читает обычный репозиторий Git. Ставить в нём ничего не нужно.
+English · [Русский](repository.ru.md)
 
-## Что положить
+Yakor reads a plain Git repository. There is nothing to install in it.
 
-- **Только корневые сертификаты**: PEM или DER, расширения `.pem`, `.crt`, `.cer`, `.der`. В одном файле может лежать несколько.
-- Промежуточные сертификаты не нужны: их присылает сам сайт.
-- Удобно держать сертификаты в отдельной папке, например `certs/`.
+## What to put there
 
-## Чего там быть не должно
+- **Root certificates only**: PEM or DER, with the extensions `.pem`, `.crt`, `.cer` or `.der`. One file may hold several.
+- Intermediate certificates are not needed: the site sends them itself.
+- It is handy to keep certificates in their own folder, such as `certs/`.
 
-**Закрытых ключей.** Сам сертификат не секрет, а закрытый ключ корня даёт право подделать любой внутренний сайт. Файлы `.p12`, `.pfx`, `.jks` и `.key` Yakor пропускает и предупреждает о них. Если ключ уже попал в репозиторий, удалить файл мало: он остался в истории. Сообщите команде безопасности.
+## What must not be there
 
-## Какой сертификат подойдёт
+**Private keys.** The certificate itself is no secret, but the private key of a root lets anyone fake any internal site. Yakor skips `.p12`, `.pfx`, `.jks` and `.key` files and warns about them. If a key has already reached the repository, deleting the file is not enough: it stays in the history. Tell your security team.
 
-- Корневой: выдан сам себе, подпись верна, разрешено подписывать другие сертификаты.
-- Ключ RSA от 2048 бит или P-256 и сильнее.
-- Срок уже начался и ещё не закончился.
+## Which certificates work
 
-## Где взять отпечаток
+- A root: issued to itself, with a valid signature and the right to sign other certificates.
+- An RSA key of 2048 bits or more, or P-256 and stronger.
+- Already valid and not yet expired.
 
-Опубликуйте отпечаток SHA-256 **не в этом репозитории**, а на портале безопасности или в базе знаний, где другие права на изменение. Человек сверит по нему каждый сертификат.
+## Where people get the fingerprint
+
+Publish the SHA-256 fingerprint **outside this repository**, on your security portal or wiki, where other people control the changes. Everyone checks each certificate against it.
 
 ```bash
 openssl x509 -in root.pem -noout -fingerprint -sha256
 ```
 
-## Замена корня
+## Replacing a root
 
-1. Добавьте новый сертификат рядом со старым за несколько месяцев до конца срока. Yakor предложит его каждому.
-2. Когда сайты перейдут на новый, уберите старый из репозитория. Yakor спросит человека, убрать ли его с Mac. Сам не удаляет.
+1. Add the new certificate next to the old one a few months before the old one expires. Yakor offers it to everyone.
+2. When the sites have moved to the new one, remove the old one from the repository. Yakor asks each person whether to remove it from their Mac. It never deletes it on its own.
 
-## Права
+## Permissions
 
-Кто может менять репозиторий, тот может предложить людям сертификат. Включите обязательное ревью и защиту основной ветки.
+Whoever can change the repository can offer people a certificate. Require reviews and protect the main branch.

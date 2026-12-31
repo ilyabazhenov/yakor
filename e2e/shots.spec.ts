@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from './app';
 
 /** Снимки экранов для просмотра глазами: YAKOR_SHOTS=папка npm run e2e. */
@@ -58,3 +58,24 @@ for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 's
         await shot(name);
       }
   });
+
+/** Снимки для сайта: npm run site:shots. Телефону нужен узкий экран приложения, целое окно там не прочесть. */
+test('снимки: сайт', async ({ open }) => {
+  mkdirSync(dir!, { recursive: true });
+  const { page } = await open('bad');
+  await page.getByText('Java 21 не доверяет').first().waitFor();
+  await expect(page.getByText('Проверяю').first()).toBeHidden({ timeout: 20_000 });
+  const cdp = await page.context().newCDPSession(page);
+  for (const [name, size, clip] of [
+    ['window', { width: 1000, height: 720, deviceScaleFactor: 2 }, { x: 0, y: 0, width: 1000, height: 720 }],
+    ['phone', { width: 574, height: 560, deviceScaleFactor: 3 }, { x: 208, y: 0, width: 346, height: 292 }],
+  ] as const) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { ...size, mobile: false });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.waitForTimeout(400);
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } });
+      writeFileSync(`${dir}/${name}-${colorScheme}.png`, Buffer.from(data, 'base64'));
+    }
+  }
+});

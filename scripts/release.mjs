@@ -2,7 +2,7 @@
 //   npm run release            только собрать и проверить, наружу уходит лишь сборка на нотаризацию Apple
 //   npm run release -- draft   ещё и положить черновик выпуска на GitHub. Публикует человек, после npm run trial
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { UPDATE_KEYS } from '../src/shared/update-keys.ts';
 import { problems } from './app-check.mjs';
 import { pack } from './app.mjs';
@@ -35,7 +35,14 @@ if (bad.length) stop(`приложение не готово:\n  ${bad.join('\n 
 run('spctl', '-a', '-vv', app);
 run('xcrun', 'stapler', 'validate', app);
 run(process.execPath, 'scripts/release-sign.mjs', 'sign', 'release/latest-mac.yml');
-const files = [`release/Yakor-${version}-arm64.zip`, `release/Yakor-${version}-arm64.dmg`, 'release/latest-mac.yml'];
+// Копия без версии в имени: на неё ведёт постоянная ссылка с сайта. Обновления её не видят.
+copyFileSync(`release/Yakor-${version}-arm64.dmg`, 'release/Yakor.dmg');
+const files = [
+  `release/Yakor-${version}-arm64.zip`,
+  `release/Yakor-${version}-arm64.dmg`,
+  'release/Yakor.dmg',
+  'release/latest-mac.yml',
+];
 if (draft)
   run(
     'gh',

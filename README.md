@@ -1,60 +1,62 @@
 # Yakor
 
-Приложение для macOS, которое ставит корневые сертификаты вашей компании и учит инструменты разработчика им доверять.
+English · [Русский](README.ru.md)
 
-Внутренний сайт открывается в Safari, но `npm install`, Maven или `requests` падают с ошибкой сертификата: у каждого инструмента свой список доверия. Yakor берёт сертификаты из репозитория компании, ставит их всюду после вашего согласия и чинит, когда обновление что-то сбросило.
+A macOS app that installs your company root certificates and gets developer tools to trust them.
 
-> Пока это ранняя версия. Нужен Mac с Apple silicon.
+An internal site opens in Safari, but `npm install`, Maven or `requests` fail with a certificate error: every tool keeps its own trust list. Yakor takes the certificates from your company repository, installs them everywhere once you agree, and repairs them when an update resets something.
 
-## Что умеет
+> This is an early version. It needs a Mac with Apple silicon, and the app itself is in Russian for now.
 
-| Инструмент                       | Что делает Yakor                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------ |
-| Safari, Chrome, Git, `curl`, pip | Добавляет сертификат в вашу личную связку ключей, доверие только для сайтов    |
-| Node.js                          | Собирает `~/.yakor/node.pem` и указывает его в `NODE_EXTRA_CA_CERTS`           |
-| Java                             | Добавляет сертификаты в `cacerts` каждой Java, которую можно менять без пароля |
-| Python (`requests`, AWS CLI)     | Собирает `~/.yakor/bundle.pem`: корни macOS и сертификаты компании             |
-| uv                               | Включает связку ключей                                                         |
-| Homebrew (`wget`, Ruby, PHP)     | Добавляет сертификаты в конец `cert.pem`                                       |
+## What it does
 
-- Источник — репозиторий на GitHub, Bitbucket или своём сервере. Yakor читает его вашим Git и не спрашивает паролей. Сертификат можно взять и из файла.
-- Раз в час и после сна проверяет, что доверие на месте. Поломку показывает, исправляет одной кнопкой.
-- Каждое действие с сертификатами и инструментами можно отменить. Убирает только то, что поставил сам: сертификаты от MDM и ваши настройки не трогает.
+| Tool                             | What Yakor does                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| Safari, Chrome, Git, `curl`, pip | Adds the certificate to your personal keychain, trusted for websites only             |
+| Node.js                          | Builds `~/.yakor/node.pem` and sets it in `NODE_EXTRA_CA_CERTS`                       |
+| Java                             | Adds the certificates to the `cacerts` of every Java it can change without a password |
+| Python (`requests`, AWS CLI)     | Builds `~/.yakor/bundle.pem` with the macOS roots and your company certificates       |
+| uv                               | Turns on the keychain                                                                 |
+| Homebrew (`wget`, Ruby, PHP)     | Appends the certificates to `cert.pem`                                                |
 
-## Согласие
+- The source is a repository on GitHub, Bitbucket or your own server. Yakor reads it with your Git and never asks for passwords. You can also add a certificate from a file.
+- Every hour and after sleep it checks that the trust is still in place. It shows what broke and fixes it with one button.
+- Every action on certificates and tools can be undone. Yakor removes only what it added: certificates from MDM and your own settings stay.
 
-Корневой сертификат — это право подтверждать любой сайт. Поэтому Yakor ничего не ставит сам: вы вводите отпечаток с портала безопасности компании, и кнопка «Установить» работает, только если он совпал. Отпечаток из самого репозитория для сверки не годится: тот, кто подменит сертификат, подменит и его.
+## Consent
 
-## Что нужно знать
+A root certificate is the right to vouch for any site. So Yakor installs nothing on its own: you enter the fingerprint from your company security portal, and the Install button works only if it matches. The fingerprint in the repository itself will not do: whoever swaps the certificate can swap that too.
 
-- В связке ключей доверие ограничено сайтами. В файле `cacerts` Java так ограничить нельзя: там сертификату поверят и при проверке подписи кода.
-- Если в сертификате записаны разрешённые домены, Java это ограничение не соблюдает.
-- Если в терминале у вас fish, Yakor покажет команду, которую нужно выполнить один раз. В nushell и других оболочках переменные добавляете вы.
-- Java, которую поставил администратор, Yakor сам не меняет, а даёт готовую команду. Java внутри чужих программ не трогает совсем: сломалась бы их подпись.
-- После правки `cacerts` проверка подписи самой JDK может не пройти. На работу Java это не влияет.
-- Docker Desktop увидит сертификаты после своего перезапуска.
+## Good to know
 
-## Что уходит в сеть
+- Keychain trust is limited to websites. Java `cacerts` has no such limit: the certificate there is also trusted for code signing.
+- If the certificate lists permitted domains, Java ignores that limit.
+- If your terminal runs fish, Yakor shows a command to run once. In nushell and other shells you add the variables yourself.
+- Yakor does not change a Java installed by an administrator. It gives you the command instead. It never touches the Java inside other apps, since that would break their signature.
+- After `cacerts` changes, the signature check of the JDK itself may fail. Java still works as before.
+- Docker Desktop sees the certificates after you restart it.
 
-Yakor обращается только к подключённым репозиториям, к сайтам, которые вы сами добавили для проверки, и к GitHub за обновлениями. Статистики нет. Сертификаты, ключи и имена он никуда не отправляет.
+## What goes online
 
-## Как удалить
+Yakor contacts only the repositories you connect, the sites you add for checking, and GitHub for updates. There are no analytics. It never sends certificates, keys or names anywhere.
 
-1. «Настройки» → «Убрать всё, что сделал Yakor». macOS попросит пароль: сертификаты уходят из связки ключей.
-2. Перетащите приложение в корзину.
+## Uninstall
 
-Если удалить сразу в корзину, терминал продолжит работать, но Mac продолжит доверять сертификатам. Проще всего поставить Yakor снова: он найдёт своё по пометкам в инструментах и уберёт. Если Node.js, Java, Python и Homebrew на Mac нет, пометок тоже нет: тогда удалите сертификат в «Связке ключей» вручную. Вручную нужно почистить всё:
+1. In Settings («Настройки»), choose «Убрать всё, что сделал Yakor» (Remove everything Yakor did). macOS asks for your password because the certificates leave the keychain.
+2. Drag the app to the Trash.
 
-- сертификат в приложении «Связка ключей», раздел «Вход»;
-- папку `~/.yakor` и строку с пометкой `# Yakor` в `~/.zshenv`, а в bash — в `~/.bash_profile` и `~/.bashrc`;
-- в каждой Java записи `yakor-…`: `keytool -list -cacerts -storepass changeit` покажет их, `keytool -delete` уберёт;
-- в `cert.pem` Homebrew блоки после строк `# Yakor`.
+If you trash the app right away, the terminal keeps working, but your Mac keeps trusting the certificates. The easiest way out is to install Yakor again: it finds its own changes by the marks in your tools and removes them. A Mac without Node.js, Java, Python and Homebrew has no such marks, so delete the certificate in Keychain Access yourself. To clean up everything by hand, remove:
 
-## Для владельца репозитория
+- the certificate in Keychain Access, in the login keychain;
+- the `~/.yakor` folder and the line marked `# Yakor` in `~/.zshenv`, or for bash in `~/.bash_profile` and `~/.bashrc`;
+- the `yakor-…` entries in every Java: `keytool -list -cacerts -storepass changeit` lists them, `keytool -delete` removes them;
+- the blocks after the `# Yakor` lines in the Homebrew `cert.pem`.
 
-[Как подготовить репозиторий с сертификатами](docs/repository.md)
+## For repository owners
 
-## Разработка
+[How to set up a certificate repository](docs/repository.md)
+
+## Development
 
 ```bash
 npm ci
@@ -68,10 +70,10 @@ npm run setup
 npm run dev
 ```
 
-`npm run check` проверяет код и запускает тесты без доступа к сети. `npm run e2e` проходит сценарии в настоящем окне с поддельным Mac: связку ключей тесты не трогают, окно не показывают. Об уязвимостях пишите по [SECURITY.md](SECURITY.md).
+`npm run check` checks the code and runs the tests without network access. `npm run e2e` runs the scenarios in a real window with a fake Mac: the tests never touch your keychain or show a window. `npm run site` builds the website into `dist-site`; its texts are in `site/`. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
-## Лицензия
+## License
 
-[Apache 2.0](LICENSE). Код можно использовать и менять, в том числе в закрытых продуктах. Права на название и знак Yakor лицензия не даёт: свою версию назовите иначе.
+[Apache 2.0](LICENSE). You may use and change the code, in closed products too. The license does not cover the Yakor name and logo: give your own version a different name.
 
-Лицензии чужих компонентов лежат внутри приложения, в `Yakor.app/Contents/Resources`.
+Licenses of third-party components are inside the app, in `Yakor.app/Contents/Resources`.

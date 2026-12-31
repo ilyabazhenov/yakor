@@ -3,5 +3,16 @@
   "build/tray/trayTemplate.png": "a725cb0e28b2e125d56206e7151cf32b73bf9406fdc18e0e71756d6e1472a148",
   "build/tray/trayTemplate@2x.png": "032a0425b821a5d97f553c098149f74fb15654906b87dbfdb57bb6b5df181d73",
   "build/tray/trayMarkTemplate.png": "b83d0b31555e4abb2627501d38c51a241d0f136fffa544058aa4f08cb3e3567d",
-  "build/tray/trayMarkTemplate@2x.png": "ec1123250eb3d6e97f652abd55c2f5c6b17731121208ec5a5802c24e056a175c"
+  "build/tray/trayMarkTemplate@2x.png": "ec1123250eb3d6e97f652abd55c2f5c6b17731121208ec5a5802c24e056a175c",
+  "site/shots/window-light.webp": "1f841bb23799765d63fcc129f1f1d078427dd2e95ff007869fd2e8a9ce692732",
+  "site/shots/window-dark.webp": "70dad6549abd0c9d123a5df6e2f1cd3877948ad389e1382f57ac05c3c5de5785",
+  "site/shots/phone-light.webp": "fc58342887943110616997608a5496cbb517a63eb4e09e6e5ad5dd49cbb09cfc",
+  "site/shots/phone-dark.webp": "70e065e365fee9572ccd5bdf4347274766cc5ff4ffb7e1fdb2b3fc8eeab1840b",
+  "site/og/en.png": "d7590f06597e7ee1fdee493923cb5f9e0efc6062f4c455771c970a346eaea614",
+  "site/og/ru.png": "e9c1046000e1bf271de500a6afdcb11f7a8dbf5e7c9fbf9ed97d362cf6bec8a6",
+  "site/og/de.png": "21f232443285fceb77ef1f5e705362443a1562bc0d797880f66306587a00a532",
+  "site/og/es.png": "47a711bd5a161242cbed61476b15e339622d1631335d791aa80766ee20a93914",
+  "site/og/fr.png": "ee8c94f71064cc469c903118e66b7248a3c61259e80c565223a2746499231969",
+  "site/og/pt.png": "991110763b66f3cdcef5cf5c5dffc71f4af00269044b82017a77164204232e11",
+  "site/og/zh.png": "76e425e2e8416c1f640dfe1e63b0f9270c4f65f67c483b41af90acf833f84e2c"
 }
