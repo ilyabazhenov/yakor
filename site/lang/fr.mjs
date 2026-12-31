@@ -6,7 +6,6 @@ export default {
     'npm échoue avec SELF_SIGNED_CERT_IN_CHAIN alors que Safari fonctionne\u00a0? Yakor ajoute les certificats de votre entreprise à Node.js, Java, Python et Homebrew.',
   'Yakor window: Java 21 does not trust the company certificates, with a Fix button':
     'Fenêtre de Yakor\u00a0: Java 21 ne fait pas confiance aux certificats de l’entreprise, avec un bouton pour corriger',
-  'The app itself is in Russian for now.': 'Pour l’instant, l’app elle-même est en russe.',
   Keychain: 'Trousseau',
   'npm, npx, bundlers': 'npm, npx, bundlers',
   Tool: 'Outil',
@@ -81,8 +80,8 @@ export default {
   'Keychain trust is limited to websites. Java cannot do that: it will also trust the certificate for code signing.':
     'Dans le trousseau, la confiance se limite aux sites web. Java ne sait pas le faire\u00a0: il fera aussi confiance au certificat pour la signature de code.',
   'How do I remove Yakor?': 'Comment supprimer Yakor\u00a0?',
-  'In Settings, choose to remove everything Yakor did, then drag the app to the Trash.':
-    'Dans les réglages, choisissez d’annuler tout ce que Yakor a fait, puis placez l’app dans la corbeille.',
+  'In Settings, choose “Remove everything Yakor has done”, then drag the app to the Trash.':
+    'Dans les réglages, choisissez «\u00a0Retirer tout ce que Yakor a fait\u00a0», puis placez l’app dans la corbeille.',
   Example: 'Exemple',
   'Genuine certificate': 'Certificat authentique',
   'Swapped one': 'Falsifié',

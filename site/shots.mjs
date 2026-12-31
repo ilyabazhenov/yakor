@@ -4,7 +4,7 @@
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -24,18 +24,22 @@ const made = [];
 try {
   if (process.argv[2] !== 'og') {
     run(process.execPath, ['scripts/build.mjs', '--test']);
-    run('node_modules/.bin/playwright', ['test', 'shots', '-g', 'снимки: сайт'], {
-      YAKOR_SHOTS: tmp,
-    });
-    for (const [name, size] of [
-      ['window', ['-resize', '1600', '1152']],
-      ['phone', []],
-    ])
-      for (const theme of ['light', 'dark']) {
-        const file = `site/shots/${name}-${theme}.webp`;
-        run('cwebp', ['-quiet', '-q', '84', ...size, join(tmp, `${name}-${theme}.png`), '-o', file]);
-        made.push(file);
-      }
+    for (const { id } of LANGS) {
+      run('node_modules/.bin/playwright', ['test', 'shots', '-g', 'снимки: сайт'], {
+        YAKOR_SHOTS: join(tmp, id),
+        YAKOR_TEST_LANG: id,
+      });
+      mkdirSync(join(root, 'site/shots', id), { recursive: true });
+      for (const [name, size] of [
+        ['window', ['-resize', '1600', '1152']],
+        ['phone', []],
+      ])
+        for (const theme of ['light', 'dark']) {
+          const file = `site/shots/${id}/${name}-${theme}.webp`;
+          run('cwebp', ['-quiet', '-q', '84', ...size, join(tmp, id, `${name}-${theme}.png`), '-o', file]);
+          made.push(file);
+        }
+    }
   }
 
   // Картинка, которую чаты и соцсети показывают рядом со ссылкой. Размер 1200 × 630.

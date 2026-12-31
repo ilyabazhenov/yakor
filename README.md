@@ -6,7 +6,7 @@ A macOS app that installs your company root certificates and gets developer tool
 
 An internal site opens in Safari, but `npm install`, Maven or `requests` fail with a certificate error: every tool keeps its own trust list. Yakor takes the certificates from your company repository, installs them everywhere once you agree, and repairs them when an update resets something.
 
-> This is an early version. It needs a Mac with Apple silicon, and the app itself is in Russian for now.
+> This is an early version. It needs a Mac with Apple silicon.
 
 ## What it does
 
@@ -42,7 +42,7 @@ Yakor contacts only the repositories you connect, the sites you add for checking
 
 ## Uninstall
 
-1. In Settings («Настройки»), choose «Убрать всё, что сделал Yakor» (Remove everything Yakor did). macOS asks for your password because the certificates leave the keychain.
+1. In Settings, choose “Remove everything Yakor has done”. macOS asks for your password because the certificates leave the keychain.
 2. Drag the app to the Trash.
 
 If you trash the app right away, the terminal keeps working, but your Mac keeps trusting the certificates. The easiest way out is to install Yakor again: it finds its own changes by the marks in your tools and removes them. A Mac without Node.js, Java, Python and Homebrew has no such marks, so delete the certificate in Keychain Access yourself. To clean up everything by hand, remove:

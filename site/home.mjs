@@ -1,4 +1,6 @@
 // Главная страница. Тексты стоят парами: русский, английский.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { speak } from './lang.mjs';
 import { cta, doc, ic, mark } from './parts.mjs';
 
@@ -26,12 +28,18 @@ export function home(lang, up, fixes) {
     'Окно Yakor: Java 21 не доверяет сертификатам компании, рядом кнопка «Исправить»',
     'Yakor window: Java 21 does not trust the company certificates, with a Fix button',
   );
-  // Браузер качает один снимок из четырёх: по теме и ширине.
-  const src = (n, m, w, h, media) =>
-    `<source media="${media}" srcset="${up}shots/${n}-${m}.webp" width="${w}" height="${h}">`;
+  // Браузер качает один снимок из четырёх: по теме и ширине. Высота телефонного зависит от языка, берём её из файла.
+  const src = (name, media) => {
+    const file = `shots/${lang.id}/${name}.webp`;
+    const head = readFileSync(join(import.meta.dirname, file));
+    const size = `width="${head.readUInt16LE(26)}" height="${head.readUInt16LE(28)}"`;
+    return media
+      ? `<source media="${media}" srcset="${up}${file}" ${size}>`
+      : `<img src="${up}${file}" ${size} loading="lazy" alt="${badAlt}">`;
+  };
   const NARROW = '(max-width: 600px)',
     DARK = '(prefers-color-scheme: dark)';
-  const shot = `<figure class="win"><div class="crop"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><picture>${src('phone', 'dark', 1038, 876, `${NARROW} and ${DARK}`)}${src('phone', 'light', 1038, 876, NARROW)}${src('window', 'dark', 1600, 1152, DARK)}<img src="${up}shots/window-light.webp" width="1600" height="1152" loading="lazy" alt="${badAlt}"></picture></div>${lang.id === 'ru' ? '' : `<figcaption>${t('Само приложение пока на русском.', 'The app itself is in Russian for now.')}</figcaption>`}</figure>`;
+  const shot = `<figure class="win"><div class="crop"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><picture>${src('phone-dark', `${NARROW} and ${DARK}`)}${src('phone-light', NARROW)}${src('window-dark', DARK)}${src('window-light')}</picture></div></figure>`;
   const TOOLS = [
     ['key', t('Связка ключей', 'Keychain'), 'Safari, Chrome, Git, curl, pip'],
     ['box', 'Node.js', t('npm, npx, сборщики', 'npm, npx, bundlers')],
@@ -161,7 +169,7 @@ export function home(lang, up, fixes) {
       t('Как удалить Yakor?', 'How do I remove Yakor?'),
       t(
         'В настройках нажмите «Убрать всё, что сделал Yakor», затем перетащите приложение в корзину.',
-        'In Settings, choose to remove everything Yakor did, then drag the app to the Trash.',
+        'In Settings, choose “Remove everything Yakor has done”, then drag the app to the Trash.',
       ),
     ],
   ];

@@ -63,8 +63,8 @@ export function buildSite(out) {
       ),
     );
   for (const dir of ['shots', 'og'])
-    for (const f of readdirSync(join(here, dir)))
-      if (/\.(webp|png)$/.test(f)) put(`${dir}/${f}`, readFileSync(join(here, dir, f)));
+    for (const f of readdirSync(join(here, dir), { recursive: true }))
+      if (/\.(webp|png)$/.test(f)) put(join(dir, f), readFileSync(join(here, dir, f)));
 
   const pages = [{ path: '', ...HOME, make: (lang, up) => home(lang, up, FIXES) }];
   for (const f of FIXES)

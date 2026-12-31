@@ -5,7 +5,6 @@ export default {
     'npm 报错 SELF_SIGNED_CERT_IN_CHAIN，Safari 却能正常访问？Yakor 在 macOS 上把公司根证书添加到 Node.js、Java、Python 和 Homebrew。',
   'Yakor window: Java 21 does not trust the company certificates, with a Fix button':
     'Yakor 窗口：Java 21 不信任公司证书，旁边有修复按钮',
-  'The app itself is in Russian for now.': '应用本身目前只有俄语版。',
   Keychain: '钥匙串',
   'npm, npx, bundlers': 'npm、npx、打包工具',
   Tool: '工具',
@@ -79,8 +78,8 @@ export default {
   'Keychain trust is limited to websites. Java cannot do that: it will also trust the certificate for code signing.':
     '钥匙串中的信任仅限于网站。Java 做不到这一点：它在代码签名方面也会信任该证书。',
   'How do I remove Yakor?': '如何移除 Yakor？',
-  'In Settings, choose to remove everything Yakor did, then drag the app to the Trash.':
-    '在设置中选择移除 Yakor 所做的一切，然后把应用拖到废纸篓。',
+  'In Settings, choose “Remove everything Yakor has done”, then drag the app to the Trash.':
+    '在设置中选择“移除 Yakor 所做的一切”，然后把应用拖到废纸篓。',
   Example: '示例',
   'Genuine certificate': '真证书',
   'Swapped one': '被调换的证书',

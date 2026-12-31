@@ -5,10 +5,9 @@ export default {
     'npm meldet SELF_SIGNED_CERT_IN_CHAIN, aber Safari funktioniert? Yakor trägt die Stammzertifikate Ihrer Firma in Node.js, Java, Python und Homebrew ein.',
   'Yakor window: Java 21 does not trust the company certificates, with a Fix button':
     'Yakor-Fenster: Java 21 vertraut den Firmenzertifikaten nicht, daneben eine Taste zum Beheben',
-  'The app itself is in Russian for now.': 'Die App selbst gibt es vorerst nur auf Russisch.',
   Keychain: 'Schlüsselbund',
   'npm, npx, bundlers': 'npm, npx, Bundler',
-  Tool: 'Werkzeug',
+  Tool: 'Tool',
   'Yakor added the company certificate': 'Yakor hat das Firmenzertifikat hinzugefügt',
   'Connect the repository': 'Repository verbinden',
   'GitHub, Bitbucket or your own server. Yakor reads it with your Git and asks for no passwords.':
@@ -18,7 +17,7 @@ export default {
     'Fügen Sie ihn aus Ihrem Sicherheitsportal ein. Ein gefälschtes Zertifikat lässt sich nicht installieren.',
   'Get back to work': 'Weiterarbeiten',
   'Yakor adds the certificate to every tool and checks every hour that it is still there.':
-    'Yakor trägt das Zertifikat in jedes Werkzeug ein und prüft stündlich, ob es noch da ist.',
+    'Yakor trägt das Zertifikat in jedes Tool ein und prüft stündlich, ob es noch da ist.',
   'Trust for websites only': 'Vertrauen nur für Websites',
   'Its own file and <code>NODE_EXTRA_CA_CERTS</code>': 'Eigene Datei und <code>NODE_EXTRA_CA_CERTS</code>',
   'An entry in the <code>cacerts</code> of each Java it can change without a password':
@@ -62,10 +61,10 @@ export default {
     'Safari nutzt den Schlüsselbund von macOS. Node.js, Java und Python führen eigene Vertrauenslisten, und dort fehlt das Stammzertifikat Ihrer Firma.',
   'What if a corporate proxy replaces the certificates?': 'Was, wenn ein Firmen-Proxy die Zertifikate ersetzt?',
   'You get the same errors: the proxy signs sites with its own root certificate. Put that one in the repository and the tools will trust it.':
-    'Dann sehen Sie dieselben Fehler: Der Proxy signiert Websites mit seinem eigenen Stammzertifikat. Legen Sie dieses ins Repository, dann vertrauen ihm die Werkzeuge.',
+    'Dann sehen Sie dieselben Fehler: Der Proxy signiert Websites mit seinem eigenen Stammzertifikat. Legen Sie dieses ins Repository, dann vertrauen ihm die Tools.',
   'Can I just turn certificate checks off?': 'Kann ich die Zertifikatsprüfung nicht einfach abschalten?',
   'Then the tool will accept any site as genuine, even a fake one. Yakor keeps the checks on and adds your company certificate to them.':
-    'Dann hält das Werkzeug jede Website für echt, auch eine gefälschte. Yakor lässt die Prüfung an und ergänzt sie um das Zertifikat Ihrer Firma.',
+    'Dann hält das Tool jede Website für echt, auch eine gefälschte. Yakor lässt die Prüfung an und ergänzt sie um das Zertifikat Ihrer Firma.',
   'Do I need administrator rights?': 'Brauche ich Administratorrechte?',
   'Usually not: macOS only asks you to confirm the keychain change. If an administrator installed your Java, Yakor gives you the command to run.':
     'Meist nicht: macOS bittet Sie nur, die Änderung am Schlüsselbund zu bestätigen. Hat ein Administrator Ihr Java installiert, zeigt Yakor Ihnen den Befehl, den Sie ausführen müssen.',
@@ -79,8 +78,8 @@ export default {
   'Keychain trust is limited to websites. Java cannot do that: it will also trust the certificate for code signing.':
     'Im Schlüsselbund gilt das Vertrauen nur für Websites. Java kann das nicht einschränken: Es vertraut dem Zertifikat auch bei signiertem Code.',
   'How do I remove Yakor?': 'Wie entferne ich Yakor?',
-  'In Settings, choose to remove everything Yakor did, then drag the app to the Trash.':
-    'Machen Sie in den Einstellungen alles rückgängig, was Yakor geändert hat, und ziehen Sie die App dann in den Papierkorb.',
+  'In Settings, choose “Remove everything Yakor has done”, then drag the app to the Trash.':
+    'Wählen Sie in den Einstellungen „Alles entfernen, was Yakor gemacht hat“ und ziehen Sie die App dann in den Papierkorb.',
   Example: 'Beispiel',
   'Genuine certificate': 'Echtes Zertifikat',
   'Swapped one': 'Gefälschtes',
@@ -91,7 +90,7 @@ export default {
   Install: 'Installieren',
   'Install Yakor on your Mac': 'Yakor auf Ihrem Mac installieren',
   'Connect the repository and check the fingerprint. Yakor sets up the tools.':
-    'Verbinden Sie das Repository und prüfen Sie den Fingerabdruck. Yakor richtet die Werkzeuge ein.',
+    'Verbinden Sie das Repository und prüfen Sie den Fingerabdruck. Yakor richtet die Tools ein.',
   'Download for Mac': 'Für Mac laden',
   'Link copied': 'Link kopiert',
   'Send to my Mac': 'An meinen Mac senden',
@@ -101,16 +100,16 @@ export default {
   'Make npm, Java and\u00a0Python trust your company certificates':
     'Damit npm, Java und Python Ihren Firmenzertifikaten vertrauen',
   'An internal site opens in Safari, but <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.':
-    'Eine interne Website öffnet sich in Safari, aber <code>npm install</code> bricht mit einem Zertifikatsfehler ab? Yakor holt die Zertifikate aus dem Repository Ihrer Firma, trägt sie in die Werkzeuge auf Ihrem Mac ein und merkt, wenn sie verloren gehen.',
+    'Eine interne Website öffnet sich in Safari, aber <code>npm install</code> bricht mit einem Zertifikatsfehler ab? Yakor holt die Zertifikate aus dem Repository Ihrer Firma, trägt sie in die Tools auf Ihrem Mac ein und merkt, wenn sie verloren gehen.',
   'Code on GitHub': 'Code auf GitHub',
   'One person adds\u00a0it, everyone gets\u00a0it': 'Einer fügt es hinzu, alle bekommen es',
   'Your company issues a new certificate. The team has five developers, each with all of these tools.':
-    'Ihre Firma stellt ein neues Zertifikat aus. Im Team sind fünf Entwickler, jeder mit all diesen Werkzeugen.',
+    'Ihre Firma stellt ein neues Zertifikat aus. Im Team sind fünf Entwickler, jeder mit all diesen Tools.',
   'Installs only what you have checked': 'Installiert nur, was Sie geprüft haben',
   'Java updated and the certificates are gone?': 'Java aktualisiert, Zertifikate weg?',
   'Yakor notices, tells you what broke and fixes it with one button.':
     'Yakor merkt es, sagt Ihnen, was nicht mehr geht, und behebt es mit einer Taste.',
-  'Supported tools': 'Unterstützte Werkzeuge',
+  'Supported tools': 'Unterstützte Tools',
   'Fix it by hand:': 'Von Hand beheben:',
   'Why you can trust it': 'Warum Sie Yakor vertrauen können',
   Questions: 'Fragen',
@@ -154,7 +153,7 @@ export default {
   'It adds your company certificate to Node.js, Java, Python and Homebrew at once and notices if an update resets it. A free, open source Mac app.':
     'Yakor trägt das Firmenzertifikat auf einmal in Node.js, Java, Python und Homebrew ein und merkt, wenn ein Update es entfernt. Eine kostenlose, quelloffene App für den Mac.',
   'See how Yakor works': 'So funktioniert Yakor',
-  'The same problem in other tools': 'Dasselbe Problem in anderen Werkzeugen',
+  'The same problem in other tools': 'Dasselbe Problem in anderen Tools',
   'Commands checked: {date}': 'Befehle geprüft am {date}',
   'Fix Java “PKIX path building failed” on macOS': 'Java-Fehler „PKIX path building failed“ am Mac beheben',
   'Maven and Gradle do not know your company root certificate. Add it to the cacerts of the right Java with keytool, and see why updates reset it.':

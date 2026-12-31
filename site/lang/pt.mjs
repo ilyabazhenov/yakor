@@ -5,8 +5,7 @@ export default {
     'O npm falha com SELF_SIGNED_CERT_IN_CHAIN e o Safari funciona? O Yakor adiciona os certificados raiz da sua empresa ao Node.js, Java, Python e Homebrew no Mac.',
   'Yakor window: Java 21 does not trust the company certificates, with a Fix button':
     'Janela do Yakor: o Java 21 não confia nos certificados da empresa, com um botão para corrigir',
-  'The app itself is in Russian for now.': 'Por enquanto, o app em si está em russo.',
-  Keychain: 'Chaves do macOS',
+  Keychain: 'Acesso às Chaves',
   'npm, npx, bundlers': 'npm, npx, bundlers',
   Tool: 'Ferramenta',
   'Yakor added the company certificate': 'O Yakor adicionou o certificado da empresa',
@@ -24,7 +23,7 @@ export default {
   'An entry in the <code>cacerts</code> of each Java it can change without a password':
     'Uma entrada no <code>cacerts</code> de cada Java que dá para alterar sem senha',
   'One bundle: macOS and company roots': 'Um arquivo único: raízes do macOS e da empresa',
-  'Turns on the keychain': 'Ativa o uso das Chaves',
+  'Turns on the keychain': 'Ativa o uso do Acesso às Chaves',
   'Extends <code>cert.pem</code>': 'Complementa o <code>cert.pem</code>',
   'What starts working': 'O que passa a funcionar',
   'What Yakor does': 'O que o Yakor faz',
@@ -41,7 +40,7 @@ export default {
   'It contacts your repositories, the sites you add, and GitHub for updates.':
     'Ele acessa os seus repositórios, os sites que você adicionar e o GitHub, para atualizações.',
   'Find the certificate and check it': 'Encontrar o certificado e conferir',
-  'Add it to the keychain': 'Adicionar às Chaves',
+  'Add it to the keychain': 'Adicionar ao Acesso às Chaves',
   'Append it to the Node.js file': 'Acrescentar ao arquivo do Node.js',
   'Import it into each Java with <code>keytool</code>': 'Importar em cada Java com o <code>keytool</code>',
   'Rebuild the bundle for Python': 'Refazer o arquivo único para o Python',
@@ -60,7 +59,7 @@ export default {
     'Comece com um arquivo: o Yakor também instala um certificado a partir dele. O repositório é um Git comum com certificados e não precisa de configuração especial.',
   'Why does Safari open the site when npm fails?': 'Por que o Safari abre o site e o npm falha?',
   'Safari uses the macOS keychain. Node.js, Java and Python keep their own trust lists, and your company root certificate is not on them.':
-    'O Safari usa as Chaves do macOS. O Node.js, o Java e o Python têm suas próprias listas de confiança, e o certificado raiz da sua empresa não está nelas.',
+    'O Safari usa o Acesso às Chaves do macOS. O Node.js, o Java e o Python têm suas próprias listas de confiança, e o certificado raiz da sua empresa não está nelas.',
   'What if a corporate proxy replaces the certificates?': 'E se um proxy corporativo substituir os certificados?',
   'You get the same errors: the proxy signs sites with its own root certificate. Put that one in the repository and the tools will trust it.':
     'Você verá os mesmos erros: o proxy assina os sites com o próprio certificado raiz. Coloque esse certificado no repositório e as ferramentas vão confiar nele.',
@@ -69,7 +68,7 @@ export default {
     'Aí a ferramenta vai aceitar qualquer site como verdadeiro, até um falso. O Yakor mantém a verificação e acrescenta a ela o certificado da sua empresa.',
   'Do I need administrator rights?': 'Preciso de permissão de administrador?',
   'Usually not: macOS only asks you to confirm the keychain change. If an administrator installed your Java, Yakor gives you the command to run.':
-    'Normalmente não: o macOS só pede que você confirme a alteração nas Chaves. Se um administrador instalou o seu Java, o Yakor mostra o comando a executar.',
+    'Normalmente não: o macOS só pede que você confirme a alteração no Acesso às Chaves. Se um administrador instalou o seu Java, o Yakor mostra o comando a executar.',
   'Where do I get the fingerprint?': 'Onde encontro a impressão digital?',
   'On your security portal or company wiki. The one in the repository will not do: whoever swaps the certificate can swap that too.':
     'No portal de segurança ou na wiki da empresa. A do repositório não serve: quem troca o certificado também pode trocá-la.',
@@ -78,10 +77,10 @@ export default {
     'O macOS verifica a assinatura do desenvolvedor e a notarização da Apple na primeira abertura. Para verificar por conta própria, execute <code>spctl -a -vv /Applications/Yakor.app</code> e procure <code>Notarized Developer ID</code>.',
   'What is different about Java?': 'O que há de diferente no Java?',
   'Keychain trust is limited to websites. Java cannot do that: it will also trust the certificate for code signing.':
-    'Nas Chaves, a confiança se limita a sites. O Java não consegue fazer isso: ele também vai confiar no certificado para assinatura de código.',
+    'No Acesso às Chaves, a confiança se limita a sites. O Java não consegue fazer isso: ele também vai confiar no certificado para assinatura de código.',
   'How do I remove Yakor?': 'Como removo o Yakor?',
-  'In Settings, choose to remove everything Yakor did, then drag the app to the Trash.':
-    'Nos Ajustes, escolha remover tudo o que o Yakor fez e depois arraste o app para o Lixo.',
+  'In Settings, choose “Remove everything Yakor has done”, then drag the app to the Trash.':
+    'Nos Ajustes, escolha “Remover tudo o que o Yakor fez” e depois arraste o app para o Lixo.',
   Example: 'Exemplo',
   'Genuine certificate': 'Certificado autêntico',
   'Swapped one': 'Foi trocado',
@@ -129,7 +128,7 @@ export default {
   'npm does not know your company’s root certificate. Save it to a file and point <code>NODE_EXTRA_CA_CERTS</code> at that file.':
     'O npm não conhece o certificado raiz da sua empresa. Salve-o em um arquivo e indique esse arquivo em <code>NODE_EXTRA_CA_CERTS</code>.',
   'Internal sites are signed with a company certificate. A corporate proxy may sign outside sites with its own one too, such as <code>registry.npmjs.org</code>. Safari looks for that certificate in the keychain, but Node.js keeps its own trust list.':
-    'Os sites internos são assinados com um certificado da empresa. Um proxy corporativo também pode assinar com o dele sites externos, como <code>registry.npmjs.org</code>. O Safari procura esse certificado nas Chaves, mas o Node.js tem a própria lista de confiança.',
+    'Os sites internos são assinados com um certificado da empresa. Um proxy corporativo também pode assinar com o dele sites externos, como <code>registry.npmjs.org</code>. O Safari procura esse certificado no Acesso às Chaves, mas o Node.js tem a própria lista de confiança.',
   'Point Node.js at the file': 'Indique o arquivo ao Node.js',
   'Then open a new terminal window.': 'Depois, abra uma nova janela do terminal.',
   'Check that it works': 'Verifique se funciona',
@@ -164,7 +163,7 @@ export default {
   'Java does not know your company’s root certificate. Add it to the <code>cacerts</code> file of the Java that builds your project.':
     'O Java não conhece o certificado raiz da sua empresa. Adicione-o ao arquivo <code>cacerts</code> do Java que compila o seu projeto.',
   'Every Java has its own trust list, the <code>cacerts</code> file. By default it ignores the macOS keychain, so the site opens in Safari while Maven fails. When Java updates, the new file comes without your certificate and the error returns.':
-    'Cada Java tem a própria lista de confiança, o arquivo <code>cacerts</code>. Por padrão, ele ignora as Chaves do macOS, por isso o site abre no Safari enquanto o Maven falha. Quando o Java é atualizado, o novo arquivo vem sem o seu certificado e o erro volta.',
+    'Cada Java tem a própria lista de confiança, o arquivo <code>cacerts</code>. Por padrão, ele ignora o Acesso às Chaves do macOS, por isso o site abre no Safari enquanto o Maven falha. Quando o Java é atualizado, o novo arquivo vem sem o seu certificado e o erro volta.',
   'Find the right Java': 'Encontre o Java certo',
   'Maven and Gradle may use a different Java from your terminal. This command stores the folder of the one Maven runs on. For Gradle, put in the folder that <code>gradle -v</code> shows.':
     'O Maven e o Gradle podem usar um Java diferente do que o seu terminal usa. Este comando guarda a pasta do Java usado pelo Maven. Para o Gradle, coloque a pasta que <code>gradle -v</code> mostra.',
@@ -189,7 +188,7 @@ export default {
   'The <code>requests</code> library does not know your company’s root certificate. Build a file with that certificate and the usual ones, and set it in <code>REQUESTS_CA_BUNDLE</code>.':
     'A biblioteca <code>requests</code> não conhece o certificado raiz da sua empresa. Crie um arquivo com esse certificado e os habituais e indique-o em <code>REQUESTS_CA_BUNDLE</code>.',
   'Internal sites are signed with a company certificate, and a corporate proxy may sign outside sites with its own. <code>requests</code> takes its trust list from the <code>certifi</code> package and ignores the macOS keychain. So the site opens in Safari while the script fails.':
-    'Os sites internos são assinados com um certificado da empresa, e um proxy corporativo pode assinar sites externos com o dele. O <code>requests</code> usa a lista de confiança do pacote <code>certifi</code> e ignora as Chaves do macOS. Por isso o site abre no Safari enquanto o script falha.',
+    'Os sites internos são assinados com um certificado da empresa, e um proxy corporativo pode assinar sites externos com o dele. O <code>requests</code> usa a lista de confiança do pacote <code>certifi</code> e ignora o Acesso às Chaves do macOS. Por isso o site abre no Safari enquanto o script falha.',
   'Build the bundle': 'Crie o arquivo único',
   'Run this where <code>requests</code> is installed, such as your virtual environment. The company certificate alone is not enough: <code>requests</code> would stop opening public sites. Repeat the command after you update <code>certifi</code>.':
     'Execute isto onde o <code>requests</code> está instalado, como no seu ambiente virtual. Só o certificado da empresa não basta: o <code>requests</code> deixaria de abrir sites públicos. Repita o comando depois de atualizar o <code>certifi</code>.',

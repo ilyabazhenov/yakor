@@ -65,16 +65,24 @@ for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 's
       }
   });
 
-/** Снимки для сайта: npm run site:shots. Телефону нужен узкий экран приложения, целое окно там не прочесть. */
+/** Снимки для сайта: npm run site:shots. Телефону нужна только суть экрана, целое окно там не прочесть. */
 test('снимки: сайт', async ({ open }) => {
   mkdirSync(dir!, { recursive: true });
   const { page } = await open('bad');
-  await page.getByText('Java 21 не доверяет').first().waitFor();
-  await expect(page.getByText('Проверяю').first()).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator('h1').first()).toContainText('Java 21');
+  await expect(page.getByText(word('ui.checking'), { exact: true }).first()).toBeHidden({ timeout: 20_000 });
   const cdp = await page.context().newCDPSession(page);
+  const narrow = { width: 574, height: 560, deviceScaleFactor: 3 };
+  await cdp.send('Emulation.setDeviceMetricsOverride', { ...narrow, mobile: false });
+  // Заголовок на разных языках занимает от одной строки до трёх, поэтому низ ищем по кнопке под ним.
+  const fix = await page
+    .getByRole('button', { name: word('ui.fix'), exact: true })
+    .first()
+    .boundingBox();
+  const TOP = 60;
   for (const [name, size, clip] of [
     ['window', { width: 1000, height: 720, deviceScaleFactor: 2 }, { x: 0, y: 0, width: 1000, height: 720 }],
-    ['phone', { width: 574, height: 560, deviceScaleFactor: 3 }, { x: 208, y: 0, width: 346, height: 292 }],
+    ['phone', narrow, { x: 208, y: TOP, width: 346, height: Math.round(fix!.y + fix!.height) + 16 - TOP }],
   ] as const) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { ...size, mobile: false });
     for (const colorScheme of ['light', 'dark'] as const) {
