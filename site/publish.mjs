@@ -79,7 +79,7 @@ try {
       tree,
       ...(last ? ['-p', last] : []),
       '-m',
-      `Сайт из ${git(['rev-parse', '--short', 'HEAD'])}`,
+      `Site from ${git(['rev-parse', '--short', 'HEAD'])}`,
     ]);
     execFileSync('git', ['push', 'origin', `${commit}:refs/heads/${BRANCH}`], {
       stdio: 'inherit',
