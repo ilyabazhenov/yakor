@@ -16,16 +16,16 @@ const signer = '../scripts/release-sign.mjs';
 const { pair, read, signFile } = (await import(signer)) as Signer;
 const [ours, spare, foreign] = [pair(), pair(), pair()];
 const KEYS = [ours.open, spare.open];
-const now = { version: '0.1.0', platform: 'darwin', arch: 'arm64' };
+const now = { version: '0.1.0', platform: 'darwin' };
 const YML = `version: 0.2.0
 files:
-  - url: Yakor-0.2.0-arm64.zip
+  - url: Yakor-0.2.0-universal.zip
     sha512: AAAA==
     size: 100
-  - url: Yakor-0.2.0-arm64.dmg
+  - url: Yakor-0.2.0-universal.dmg
     sha512: BBBB==
     size: 200
-path: Yakor-0.2.0-arm64.zip
+path: Yakor-0.2.0-universal.zip
 sha512: AAAA==
 releaseDate: '2026-12-31T10:00:00.000Z'
 `;
@@ -42,7 +42,7 @@ describe('описание выпуска', () => {
     for (const k of [ours, spare])
       expect(check(signed(k.secret), now, KEYS)).toMatchObject({
         version: '0.2.0',
-        file: 'Yakor-0.2.0-arm64.zip',
+        file: 'Yakor-0.2.0-universal.zip',
         size: 100,
       });
   });
@@ -62,7 +62,7 @@ describe('описание выпуска', () => {
       signed(foreign.secret, [foreign.open]),
     ];
     for (const x of bad) expect(() => check(x, now, KEYS)).toThrow('отклонено');
-    expect(() => check(good, { ...now, arch: 'x64' }, KEYS)).toThrow('подпись');
+    expect(() => check(good, { ...now, platform: 'win32' }, KEYS)).toThrow('подпись');
     expect(() => check(good, now, [])).toThrow('подпись');
   });
   it('старую и ту же версию не берёт, даже подписанную', () => {

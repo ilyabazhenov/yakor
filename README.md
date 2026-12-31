@@ -6,7 +6,7 @@ A macOS app that installs your company root certificates and gets your browser a
 
 An internal site won’t open in the browser, and `npm install`, Maven or `requests` fail with a certificate error. Adding the certificate to the keychain fixes only the browser: Node.js, Java and Python keep their own trust lists. Yakor takes the certificates from your company repository, installs them everywhere once you agree, and repairs them when an update resets something.
 
-> This is an early version. It needs a Mac with Apple silicon.
+> This is an early version. It runs on Macs with Apple silicon or Intel, macOS 13 or later.
 
 ## What it does
 

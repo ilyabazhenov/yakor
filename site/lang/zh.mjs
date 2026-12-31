@@ -95,7 +95,8 @@ export default {
   'Link copied': '链接已拷贝',
   'Send to my Mac': '发送到我的 Mac',
   'Signed with Developer ID, notarized by Apple': '使用 Developer ID 签名，经 Apple 公证',
-  'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon': '免费开源，适用于搭载 Apple 芯片的 Mac',
+  'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon or\u00a0Intel':
+    '免费开源，适用于搭载 Apple 芯片或 Intel 处理器的 Mac',
   'Make your browser, npm, Java and\u00a0Python trust company certificates':
     '让浏览器、npm、Java 和 Python 信\u2060任你公司的证书',
   'An internal site won’t open, and <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.':

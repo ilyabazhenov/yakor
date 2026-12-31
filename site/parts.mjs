@@ -24,7 +24,7 @@ export const doc = (lang, name, hash = '') =>
 
 export function cta(t, { code = true } = {}) {
   return `<div class="cta"><a class="btn not-phone" href="${DOWNLOAD}">${ic('download')}${t('Скачать для Mac', 'Download for Mac')}</a><button class="btn only-phone" type="button" data-share data-done="${t('Ссылка скопирована', 'Link copied')}">${ic('share')}<span>${t('Отправить себе на Mac', 'Send to my Mac')}</span></button>${code ? `<a class="btn is-quiet" href="${REPO}">${t('Код на GitHub', 'Code on GitHub')}</a>` : ''}</div>
-<ul class="fine"><li>${ic('shield')}${t('Подписано Developer ID, проверено Apple', 'Signed with Developer ID, notarized by Apple')}</li><li>${ic('code')}${t('Бесплатно, с открытым кодом. Для\u00a0Mac с\u00a0Apple\u00a0silicon', 'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon')}</li></ul>`;
+<ul class="fine"><li>${ic('shield')}${t('Подписано Developer ID, проверено Apple', 'Signed with Developer ID, notarized by Apple')}</li><li>${ic('code')}${t('Бесплатно, с открытым кодом. Для\u00a0Mac с\u00a0Apple\u00a0silicon или\u00a0Intel', 'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon or\u00a0Intel')}</li></ul>`;
 }
 
 /** Только свои файлы: ни чужих скриптов, ни счётчиков. Заголовком на GitHub Pages это не задать. */

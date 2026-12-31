@@ -13,6 +13,8 @@ export interface Release {
 }
 export const APP_ID = 'dev.yakor.app';
 export const FIELD = 'yakorSignature';
+/** Сборка одна на все Mac: и Intel, и Apple silicon. */
+export const ARCH = 'universal';
 
 export const message = (r: Release): Buffer =>
   Buffer.from(
@@ -31,7 +33,7 @@ export function newer(a: string, b: string): boolean {
 /** Описание из `latest-mac.yml`, которому можно верить, или причина отказа. Ключи — Ed25519 в виде DER base64. */
 export function check(
   info: Record<string, unknown>,
-  now: { version: string; platform: string; arch: string },
+  now: { version: string; platform: string },
   keys: readonly string[],
 ): Release {
   const no = (why: string) => new Error(`Описание выпуска отклонено: ${why}`);
@@ -52,7 +54,7 @@ export function check(
   const r: Release = {
     app: APP_ID,
     platform: now.platform,
-    arch: now.arch,
+    arch: ARCH,
     version,
     file: f.url,
     sha512: f.sha512,

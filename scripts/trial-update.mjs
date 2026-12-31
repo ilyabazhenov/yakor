@@ -1,6 +1,6 @@
 // Пробное обновление 0.1 → 0.2 на этом Mac: настоящие подписанные сборки, свой сервер, одноразовые ключи.
 // Окно не показываем, данные и копия приложения во временной папке.  npm run trial
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { homedir, tmpdir } from 'node:os';
@@ -39,6 +39,7 @@ async function build() {
           config,
           '--mac',
           'zip',
+          '--universal',
           '--publish',
           'never',
           `-c.directories.output=${join(root, v)}`,
@@ -67,20 +68,22 @@ const version = (app) =>
   sh('/usr/libexec/PlistBuddy', '-c', 'Print CFBundleShortVersionString', join(app, 'Contents/Info.plist')).trim();
 
 /** Запускает 0.1, даёт ей найти выпуск, закрывает и смотрит, что оказалось на диске. */
-async function attempt(name, { prepare = () => {}, want }) {
+async function attempt(name, { prepare = () => {}, want, intel = false }) {
   const dir = join(root, 'run');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir);
   const app = join(dir, 'Yakor.app');
-  sh('ditto', join(root, '0.1.0/mac-arm64/Yakor.app'), app);
+  sh('ditto', join(root, '0.1.0/mac-universal/Yakor.app'), app);
   feed = join(dir, 'feed');
-  cpSync(join(root, '0.2.0'), feed, { recursive: true, filter: (f) => !f.includes('mac-arm64') });
+  cpSync(join(root, '0.2.0'), feed, { recursive: true, filter: (f) => !f.includes('mac-universal') });
   const yml = join(feed, 'latest-mac.yml');
   signFile(yml, ours.secret, [ours.open]);
   prepare({ yml, feed });
   seen = [];
+  const bin = join(app, 'Contents/MacOS/Yakor');
+  const args = ['--background', `--user-data-dir=${join(dir, 'data')}`];
   const run = () =>
-    spawn(join(app, 'Contents/MacOS/Yakor'), ['--background', `--user-data-dir=${join(dir, 'data')}`], {
+    spawn(intel ? 'arch' : bin, intel ? ['-x86_64', bin, ...args] : args, {
       stdio: 'ignore',
       // Домашняя папка тоже своя: иначе пробная копия правила бы настоящие ~/.zshenv и ~/.yakor.
       env: { ...process.env, HOME: join(dir, 'home') },
@@ -88,15 +91,22 @@ async function attempt(name, { prepare = () => {}, want }) {
   mkdirSync(join(dir, 'home'));
   const p = run();
   const gone = new Promise((ok) => p.on('exit', ok));
-  const end = Date.now() + (want.version === '0.2.0' ? 25_000 : 12_000);
+  // С запасом: установщик распаковывает и проверяет полгигабайта, а Rosetta сначала переводит программу целиком.
+  const end = Date.now() + (want.version === '0.2.0' ? 120_000 : 12_000);
   const ready = () => existsSync(join(homedir(), 'Library/Caches', `${ID}.ShipIt`, 'ShipItState.plist'));
   while (Date.now() < end && !(want.version === '0.2.0' && ready())) await pause(250);
   await pause(500);
+  // Файл появляется, когда установщик принял подпись. При отказе его быть не должно, даже если версия ещё прежняя.
+  const taken = ready();
   p.kill('SIGTERM');
   await gone;
-  for (let i = 0; i < 40 && want.version === '0.2.0' && version(app) !== want.version; i++) await pause(250);
+  for (let i = 0; i < 120 && want.version === '0.2.0' && version(app) !== want.version; i++) await pause(250);
   const got = { version: version(app), asked: seen.some((x) => x.endsWith('.zip')) };
-  const ok = got.version === want.version && got.asked === want.asked && seen.includes('latest-mac.yml');
+  const ok =
+    got.version === want.version &&
+    got.asked === want.asked &&
+    taken === (want.version === '0.2.0') &&
+    seen.includes('latest-mac.yml');
   console.log(`${ok ? '✓' : '✗'} ${name}: на диске ${got.version}, архив ${got.asked ? 'скачан' : 'не скачан'}`);
   if (ok && want.version === '0.2.0') {
     sh('codesign', '--verify', '--deep', '--strict', app);
@@ -104,7 +114,7 @@ async function attempt(name, { prepare = () => {}, want }) {
     const before = readFileSync(state, 'utf8');
     const q = run();
     const quit = new Promise((r) => q.on('exit', r));
-    await pause(4000);
+    await pause(intel ? 30_000 : 4000);
     q.kill('SIGTERM');
     await quit;
     const same = JSON.parse(readFileSync(state, 'utf8')).format === JSON.parse(before).format;
@@ -131,7 +141,7 @@ try {
   await new Promise((ok) => server.listen(PORT, '127.0.0.1', ok));
   clean();
   const no = { version: '0.1.0', asked: false };
-  const zip = 'Yakor-0.2.0-arm64.zip';
+  const zip = 'Yakor-0.2.0-universal.zip';
   const results = [];
   const cases = [
     ['подписи описания нет', { want: no, prepare: ({ yml }) => edit(yml, /^yakorSignature.*\n/m, '') }],
@@ -174,9 +184,14 @@ try {
     ],
     ['настоящий выпуск', { want: { version: '0.2.0', asked: true } }],
   ];
+  if (process.arch === 'arm64') {
+    const rosetta = spawnSync('arch', ['-x86_64', '/usr/bin/true']).status === 0;
+    if (rosetta) cases.push(['настоящий выпуск на Intel', { intel: true, want: { version: '0.2.0', asked: true } }]);
+    else console.log('Intel не проверен: нет Rosetta, softwareupdate --install-rosetta');
+  }
   const only = process.argv[2];
   for (const [name, o] of cases) if (!only || name.includes(only)) results.push(await attempt(name, o));
-  process.exitCode = results.every(Boolean) ? 0 : 1;
+  process.exitCode = results.length && results.every(Boolean) ? 0 : 1;
 } finally {
   server.close();
   rmSync(root, { recursive: true, force: true });

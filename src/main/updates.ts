@@ -76,7 +76,7 @@ export class Updates {
       try {
         this.release = check(
           info as unknown as Record<string, unknown>,
-          { version: d.version, platform: process.platform, arch: process.arch },
+          { version: d.version, platform: process.platform },
           UPDATE_KEYS,
         );
       } catch {

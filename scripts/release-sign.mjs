@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, message } from '../src/core/release.ts';
+import { ARCH, check, message } from '../src/core/release.ts';
 import { UPDATE_KEYS } from '../src/shared/update-keys.ts';
 
 const SERVICE = 'Yakor update key';
@@ -33,13 +33,14 @@ export function read(text) {
 /** Оставляет в описании только zip: dmg скачивают руками, обновлению он не нужен. */
 export const zipOnly = (text) => text.replace(/^ {2}- url: .+\.dmg\n {4}sha512: .+\n {4}size: \d+\n/gm, '');
 
-export function signFile(file, secret, keys, now = { platform: 'darwin', arch: 'arm64' }) {
+export function signFile(file, secret, keys, now = { platform: 'darwin' }) {
   const text = zipOnly(readFileSync(file, 'utf8')).replace(/^yakorSignature: .*\n?/gm, '');
   const info = read(text);
   const [f] = info.files;
   const r = {
     app: 'dev.yakor.app',
     ...now,
+    arch: ARCH,
     version: info.version,
     file: f?.url,
     sha512: f?.sha512,

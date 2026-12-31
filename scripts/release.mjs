@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { UPDATE_KEYS } from '../src/shared/update-keys.ts';
-import { problems } from './app-check.mjs';
+import { archs, problems } from './app-check.mjs';
 import { pack } from './app.mjs';
 
 const run = (bin, ...a) => execFileSync(bin, a, { stdio: 'inherit' });
@@ -32,17 +32,18 @@ run('npm', 'ci');
 run('npm', 'run', 'check');
 run('npm', 'run', 'leaks');
 pack({ extra: ['-c.mac.notarize=true'] });
-const app = 'release/mac-arm64/Yakor.app';
+const app = 'release/mac-universal/Yakor.app';
+if (archs(app).join() !== 'arm64,x64') stop(`приложение собрано не для всех Mac: ${archs(app).join()}`);
 const bad = await problems(app);
 if (bad.length) stop(`приложение не готово:\n  ${bad.join('\n  ')}`);
 run('spctl', '-a', '-vv', app);
 run('xcrun', 'stapler', 'validate', app);
 run(process.execPath, 'scripts/release-sign.mjs', 'sign', 'release/latest-mac.yml');
 // Копия без версии в имени: на неё ведёт постоянная ссылка с сайта. Обновления её не видят.
-copyFileSync(`release/Yakor-${version}-arm64.dmg`, 'release/Yakor.dmg');
+copyFileSync(`release/Yakor-${version}-universal.dmg`, 'release/Yakor.dmg');
 const files = [
-  `release/Yakor-${version}-arm64.zip`,
-  `release/Yakor-${version}-arm64.dmg`,
+  `release/Yakor-${version}-universal.zip`,
+  `release/Yakor-${version}-universal.dmg`,
   'release/Yakor.dmg',
   'release/latest-mac.yml',
 ];

@@ -1,7 +1,7 @@
 // Сборка приложения для этого Mac: подписана, но не отправлена в Apple и никуда не выложена.  npm run app
 import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { problems } from './app-check.mjs';
+import { LOCAL, problems } from './app-check.mjs';
 
 /** Чья подпись, знает только этот Mac: git config yakor.identity <отпечаток сертификата Developer ID>. */
 export function identity() {
@@ -29,8 +29,9 @@ export function pack({ out = 'release', extra = [], env = {} } = {}) {
   );
 }
 if (process.argv[1].endsWith('scripts/app.mjs')) {
-  pack({ extra: ['--dir', '-c.mac.timestamp=none'] });
-  const bad = await problems('release/mac-arm64/Yakor.app');
+  // Только под свой процессор: так быстрее. Для всех Mac собирает выпуск.
+  pack({ extra: ['--dir', `--${process.arch}`, '-c.mac.timestamp=none'] });
+  const bad = await problems(LOCAL);
   if (bad.length) throw new Error(`Приложение не готово:\n  ${bad.join('\n  ')}`);
-  console.log('Готово: release/mac-arm64/Yakor.app');
+  console.log(`Готово: ${LOCAL}`);
 }

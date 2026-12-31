@@ -97,8 +97,8 @@ export default {
   'Link copied': 'Lien copié',
   'Send to my Mac': 'Envoyer vers mon Mac',
   'Signed with Developer ID, notarized by Apple': 'Signée avec Developer ID, authentifiée par Apple',
-  'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon':
-    'Gratuite et open source. Pour Mac avec puce Apple',
+  'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon or\u00a0Intel':
+    'Gratuite et open source. Pour Mac avec puce Apple ou\u00a0Intel',
   'Make your browser, npm, Java and\u00a0Python trust company certificates':
     'Pour que le navigateur, npm, Java et Python fassent confiance aux certificats de votre entreprise',
   'An internal site won’t open, and <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.':

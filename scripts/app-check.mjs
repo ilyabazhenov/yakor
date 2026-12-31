@@ -1,9 +1,10 @@
 // Готовое приложение: не ушло ли в него лишнее и не пустит ли оно чужой код.  node scripts/app-check.mjs путь/Yakor.app
 import { extractAll, listPackage } from '@electron/asar';
 import fuses from '@electron/fuses';
-import { spawnSync } from 'node:child_process';
+import { downloadArtifact } from '@electron/get';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,45 +46,88 @@ const walk = (d) =>
   );
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const machO = (f) => ['cffaedfe', 'cafebabe', 'cafebabf'].includes(readFileSync(f).subarray(0, 4).toString('hex'));
+const FRAMEWORK = 'Contents/Frameworks/Electron Framework.framework';
+const ELECTRON = join(dirname(fileURLToPath(import.meta.url)), '../node_modules/electron');
+const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
+
+/** Архитектуры программы в именах Node: `arm64`, `x64`. */
+const archsOf = (f) =>
+  execFileSync('lipo', ['-archs', f], { encoding: 'utf8' })
+    .trim()
+    .split(' ')
+    .map((a) => (a === 'x86_64' ? 'x64' : a))
+    .sort();
+/** Куда ложится сборка для процессора этого Mac. */
+export const LOCAL = `release/${process.arch === 'arm64' ? 'mac-arm64' : 'mac'}/Yakor.app`;
+export const archs = (app) => archsOf(join(app, 'Contents/MacOS', basename(app, '.app')));
+
+/** Electron, с которым сверяем: архив из кэша, проверенный по суммам из пакета. */
+async function original(arch, dir) {
+  const zip = await downloadArtifact({
+    version: json(join(ELECTRON, 'package.json')).version,
+    artifactName: 'electron',
+    platform: 'darwin',
+    arch,
+    checksums: json(join(ELECTRON, 'checksums.json')),
+  });
+  const to = join(dir, arch);
+  execFileSync('ditto', ['-x', '-k', zip, to]);
+  return join(to, 'Electron.app', FRAMEWORK);
+}
 
 export async function problems(app, { signed = true } = {}) {
   const bad = [];
   const res = join(app, 'Contents/Resources');
-  const wire = await getCurrentFuseWire(app);
-  for (const [name, on] of Object.entries(FUSES))
-    if (wire[FuseV1Options[name]] !== (on ? 49 : 48))
-      bad.push(`fuse ${name} должен быть ${on ? 'включён' : 'выключен'}`);
-
-  const asar = join(res, 'app.asar');
-  for (const f of listPackage(asar).map((x) => x.slice(1)))
-    if (!INSIDE.some((r) => r.test(f))) bad.push(`лишний файл в app.asar: ${f}`);
-  for (const f of readdirSync(res)) if (!RESOURCES.test(f)) bad.push(`лишний файл в Resources: ${f}`);
-  for (const f of LICENSES) if (!existsSync(join(res, f))) bad.push(`нет лицензий: ${f}`);
-  const dir = mkdtempSync(join(tmpdir(), 'yakor-asar-'));
+  const ours = join(app, FRAMEWORK);
+  const all = archs(app);
+  const dir = mkdtempSync(join(tmpdir(), 'yakor-check-'));
   try {
-    extractAll(asar, dir);
+    // У каждой архитектуры свои fuses, а getCurrentFuseWire читает только первые.
+    for (const arch of all) {
+      const half = join(dir, `fuses-${arch}`);
+      if (all.length > 1)
+        execFileSync('lipo', [
+          join(ours, 'Electron Framework'),
+          '-thin',
+          arch === 'x64' ? 'x86_64' : arch,
+          '-output',
+          half,
+        ]);
+      const wire = await getCurrentFuseWire(all.length > 1 ? half : app);
+      for (const [name, on] of Object.entries(FUSES))
+        if (wire[FuseV1Options[name]] !== (on ? 49 : 48))
+          bad.push(`fuse ${name} (${arch}) должен быть ${on ? 'включён' : 'выключен'}`);
+    }
+    for (const f of walk(app))
+      if (machO(f) && archsOf(f).join() !== all.join())
+        bad.push(`${relative(app, f)}: собран для ${archsOf(f).join()}, а приложение для ${all.join()}`);
+
+    const asar = join(res, 'app.asar');
+    for (const f of listPackage(asar).map((x) => x.slice(1)))
+      if (!INSIDE.some((r) => r.test(f))) bad.push(`лишний файл в app.asar: ${f}`);
+    for (const f of readdirSync(res)) if (!RESOURCES.test(f)) bad.push(`лишний файл в Resources: ${f}`);
+    for (const f of LICENSES) if (!existsSync(join(res, f))) bad.push(`нет лицензий: ${f}`);
+    const inside = join(dir, 'asar');
+    mkdirSync(inside);
+    extractAll(asar, inside);
     // Шрифты и значки — двоичные файлы, их состав уже ограничен списком выше.
-    for (const [where, what] of inDir(dir, ownWords(), { binaries: true })) bad.push(`${where}: ${what}`);
+    for (const [where, what] of inDir(inside, ownWords(), { binaries: true })) bad.push(`${where}: ${what}`);
     if (existsSync(join(res, 'app-update.yml')))
       for (const [where, what] of inDir(res, ownWords(), { binaries: true, skip: (f) => !f.endsWith('.yml') }))
         bad.push(`${where}: ${what}`);
+
+    // Electron внутри тот же, что в пакете. Программы подписаны заново, поэтому у них сверяем только имена.
+    const theirs = await Promise.all(all.map((arch) => original(arch, dir)));
+    for (const f of walk(ours)) {
+      const name = relative(ours, f);
+      if (/_CodeSignature\//.test(name)) continue;
+      const from = theirs.map((d) => join(d, name)).filter((x) => existsSync(x));
+      if (!from.length) bad.push(`в Electron такого файла нет: ${name}`);
+      else if (!machO(f) && !/Info\.plist$/.test(name) && from.some((x) => sha(f) !== sha(x)))
+        bad.push(`файл Electron изменён: ${name}`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
-  }
-
-  // Electron внутри тот же, что в пакете. Программы подписаны заново, поэтому у них сверяем только имена.
-  const ours = join(app, 'Contents/Frameworks/Electron Framework.framework');
-  const theirs = join(
-    dirname(fileURLToPath(import.meta.url)),
-    '../node_modules/electron/dist/Electron.app/Contents/Frameworks/Electron Framework.framework',
-  );
-  for (const f of walk(ours)) {
-    const name = relative(ours, f);
-    if (/_CodeSignature\//.test(name)) continue;
-    const from = join(theirs, name);
-    if (!existsSync(from)) bad.push(`в Electron такого файла нет: ${name}`);
-    else if (!machO(f) && !/Info\.plist$/.test(name) && sha(f) !== sha(from))
-      bad.push(`файл Electron изменён: ${name}`);
   }
   if (!signed) return bad;
   const programs = [
@@ -105,7 +149,7 @@ export async function problems(app, { signed = true } = {}) {
   return bad;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const app = process.argv[2] ?? 'release/mac-arm64/Yakor.app';
+  const app = process.argv[2] ?? LOCAL;
   if (!statSync(app, { throwIfNoEntry: false })) throw new Error(`Нет приложения ${app}`);
   const bad = await problems(app);
   console.log(
