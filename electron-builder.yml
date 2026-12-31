@@ -1,7 +1,7 @@
 appId: dev.yakor.app
 productName: Yakor
 copyright: Yakor
-electronLanguages: [ru, en]
+electronLanguages: [ru, en, zh-CN, es, pt-BR, fr, de]
 # В приложении только собранное: main и движок одним файлом каждый, без node_modules.
 files:
   - dist/**/*

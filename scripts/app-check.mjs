@@ -37,7 +37,7 @@ const INSIDE = [
   /^package\.json$/,
 ];
 const RESOURCES =
-  /^(app\.asar|app-update\.yml|icon\.icns|(ru|en|en_GB)\.lproj|LICENSES?\.(electron\.txt|chromium\.html|yakor\.txt))$/;
+  /^(app\.asar|app-update\.yml|icon\.icns|(ru|en|en_GB|zh_CN|es|es_419|pt_BR|fr|de)\.lproj|LICENSES?\.(electron\.txt|chromium\.html|yakor\.txt))$/;
 const LICENSES = ['LICENSE.electron.txt', 'LICENSES.chromium.html', 'LICENSES.yakor.txt'];
 const walk = (d) =>
   readdirSync(d, { withFileTypes: true }).flatMap((e) =>

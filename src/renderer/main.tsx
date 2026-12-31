@@ -7,7 +7,10 @@ import './kit/controls.css';
 import './kit/nav.css';
 import './kit/dialog.css';
 import './yakor.css';
+import { setLang, tag } from '../i18n/index.ts';
 import { App } from './App';
 import { Tray } from './Tray';
 
+setLang(window.yakor.lang);
+document.documentElement.lang = tag();
 createRoot(document.getElementById('root')!).render(location.hash === '#tray' ? <Tray /> : <App />);

@@ -183,10 +183,20 @@ describe('обновления', () => {
   });
   it('пункты «Что нового» чистит от разметки', async () => {
     const { notes } = await make();
-    expect(notes('<ul><li>Раз <b>два</b></li><li>&lt;script&gt; &amp;amp;</li></ul>')).toEqual([
-      'Раз два',
-      '<script> &amp;',
-    ]);
-    expect(notes(null)).toEqual([]);
+    const one = ['Раз два', '<script> &amp;'];
+    expect(notes('<ul><li>Раз <b>два</b></li><li>&lt;script&gt; &amp;amp;</li></ul>')).toEqual({ en: one, ru: one });
+    expect(notes(null)).toEqual({ en: [], ru: [] });
+  });
+  it('у каждого языка свои пункты', async () => {
+    const { notes } = await make();
+    const five = (w: string) => `<ul>${[1, 2, 3, 4, 5].map((n) => `<li>${w} ${n}</li>`).join('')}</ul>`;
+    for (const [en, ru] of [
+      ['<h2>en</h2>', '<h2>ru</h2>'],
+      ['<h2 dir="auto"><a id="en" href="#en"></a>en</h2>', '<h2 dir="auto">\nru</h2>'],
+    ]) {
+      const news = notes(`${en}\n${five('new')}\n${ru}\n${five('новое')}`);
+      expect(news.en).toEqual([1, 2, 3, 4, 5].map((n) => `new ${n}`));
+      expect(news.ru).toEqual([1, 2, 3, 4, 5].map((n) => `новое ${n}`));
+    }
   });
 });

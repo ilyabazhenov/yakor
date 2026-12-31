@@ -22,7 +22,7 @@ const vos = make({
 });
 
 const mac = new Mac({ java: !!JAVA, zshenv: scene === 'special' ? 'export NODE_EXTRA_CA_CERTS=~/corp.pem\n' : '' });
-const e = mac.engine({ data: process.argv[2]! });
+const e = mac.raw({ data: process.argv[2]!, lang: process.argv[4] ?? 'ru' });
 const { d } = e as unknown as { d: Deps };
 const box = { mer: [c27, c24, c12], vos: [vos], fail: '' };
 d.git.fetch = (a): Promise<Fetched> => {

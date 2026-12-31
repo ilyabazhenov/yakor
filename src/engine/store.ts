@@ -3,7 +3,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } fr
 import { join } from 'node:path';
 import { writeAtomic } from '../platform/files.ts';
 import type { Refusal } from '../core/cert.ts';
-import type { Decision, Settings, SourceProblem } from '../shared/model.ts';
+import type { Label } from '../i18n/say.ts';
+import { isChoice } from '../shared/langs.ts';
+import type { Decision, Settings, SourceProblem, Via } from '../shared/model.ts';
 
 export const FORMAT = 1;
 
@@ -46,10 +48,7 @@ export interface CertRecord {
   decision: Decision;
   /** Источники, где он есть сейчас. */
   sources: string[];
-  /** Откуда взялся впервые: для подписи, когда источника уже нет. */
-  group: string;
-  origin: string;
-  file?: string | undefined;
+  via: Via;
   commit?: Commit | undefined;
   addedAt: string;
   installedAt?: string | undefined;
@@ -81,8 +80,9 @@ export interface EventRecord {
   id: string;
   at: string;
   icon: string;
-  title: string;
-  text: string;
+  /** Фраза хранится ключом: сменится язык, сменится и история. */
+  title: Label;
+  text: Label;
   undo?: Undo | undefined;
   undone?: boolean | undefined;
 }
@@ -120,12 +120,21 @@ export const empty = (): State => ({
   broken: {},
   events: [],
   sites: [],
-  settings: { login: true, hourly: true, notify: true, autoUpdate: true },
+  settings: { login: true, hourly: true, notify: true, autoUpdate: true, lang: 'auto' },
 });
 
 const rec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const lists = (v: unknown): boolean =>
   rec(v) && Object.values(v).every((x) => Array.isArray(x) && x.every((y) => typeof y === 'string'));
+/** До языков здесь лежали русские слова: «Из файла», «На этом Mac», «repo в GitHub». */
+function via(c: Record<string, unknown>): Via {
+  if (rec(c.via)) return c.via as Via;
+  const word = (v: unknown) => (typeof v === 'string' ? v : '');
+  if (c.file === 'На этом Mac') return { how: 'found' };
+  if (c.file) return { how: 'file', name: word(c.file) };
+  const [repo = '', host = ''] = word(c.origin).split(' в ');
+  return { how: 'repo', name: word(c.group), repo, host };
+}
 /** Форма, без которой движок работать не может. Лишние поля не мешают: их оставила более новая версия. */
 export function looksRight(v: unknown): v is State {
   return (
@@ -175,7 +184,15 @@ export class Store {
     if (!existsSync(this.file)) return empty();
     try {
       const v: unknown = JSON.parse(readFileSync(this.file, 'utf8'));
-      if (looksRight(v)) return { ...v, settings: { ...empty().settings, ...v.settings } };
+      if (looksRight(v)) {
+        for (const c of Object.values(v.certs)) {
+          c.via = via(c as unknown as Record<string, unknown>);
+          if (c.name === 'Сертификат без имени') c.name = '';
+        }
+        const settings = { ...empty().settings, ...v.settings };
+        if (!isChoice(settings.lang)) settings.lang = 'auto';
+        return { ...v, settings };
+      }
     } catch {
       /* ниже */
     }

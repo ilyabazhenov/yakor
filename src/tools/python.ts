@@ -1,14 +1,17 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
-import { plural } from '../core/text.ts';
+import { say } from '../i18n/say.ts';
 import { byVersion, list, real, text, writeAtomic } from '../platform/files.ts';
 import type { ShellEnv } from '../platform/mac/shell-env.ts';
 import type { Places } from '../platform/places.ts';
 import type { Cert, Change, Installation, Look, Target } from '../platform/types.ts';
 
 const VAR = 'REQUESTS_CA_BUNDLE';
-const OURS = '# Yakor: сертификаты компании\n';
+/** Признак в файле, а не текст для чтения: переводить и менять его нельзя. */
+const OURS = '# Yakor: company certificates\n';
+/** Так её писала сборка до языков. */
+const BEFORE = '# Yakor: сертификаты компании\n';
 
 /** Python, который человек поставил сам. Системный из `/usr/bin` не считаем. */
 export function findPythons(at: Places): { version: string; bin: string }[] {
@@ -48,7 +51,7 @@ export class PythonTool implements Target {
     const aws = this.at.brew.some((b) => real(join(b, 'bin/aws')));
     if (!all.length && !aws) return Promise.resolve([]);
     const n = all.length;
-    const detail = n === 0 ? 'AWS CLI' : n === 1 ? all[0]!.version : `${n} ${plural(n, 'версия', 'версии', 'версий')}`;
+    const detail = n === 0 ? 'AWS CLI' : n === 1 ? all[0]!.version : say('tool.versions', { n });
     return Promise.resolve([
       {
         id: 'python',
@@ -81,7 +84,8 @@ export class PythonTool implements Target {
   }
   mine(): Promise<Root[]> {
     const t = text(this.file) ?? '';
-    return Promise.resolve(t.includes(OURS) ? rootsIn(t.slice(t.indexOf(OURS))) : []);
+    const at = Math.max(t.indexOf(OURS), t.indexOf(BEFORE));
+    return Promise.resolve(at < 0 ? [] : rootsIn(t.slice(at)));
   }
 
   needs() {
@@ -92,8 +96,8 @@ export class PythonTool implements Target {
   }
   words() {
     return {
-      now: 'Общий файл ~/.yakor/bundle.pem: корни macOS и сертификаты компании',
-      then: 'Yakor соберёт общий файл ~/.yakor/bundle.pem: корни macOS и сертификаты компании',
+      now: say('tool.pythonNow'),
+      then: say('tool.pythonThen'),
       file: '~/.yakor/bundle.pem',
     };
   }

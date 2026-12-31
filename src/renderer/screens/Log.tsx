@@ -1,16 +1,17 @@
 import type { EventView, Snapshot } from '../../shared/model.ts';
+import { t, tell } from '../../i18n/index.ts';
 import { Icon, type IconName } from '../kit/Icon';
 import { Act, Empty, Page, Quiet, type Ctx } from '../parts';
-import { cap, clock, dayWord } from '../words.ts';
+import { clock, dayHead } from '../words.ts';
 
 export function Log({ s, x }: { s: Snapshot; x: Ctx }) {
   const days = new Map<string, EventView[]>();
   for (const e of s.events) {
-    const d = cap(dayWord(e.at));
+    const d = dayHead(e.at);
     days.set(d, [...(days.get(d) ?? []), e]);
   }
   return (
-    <Page title="История">
+    <Page title={t('nav.log')}>
       {[...days].map(([d, list]) => (
         <section key={d}>
           <h3>{d}</h3>
@@ -20,16 +21,16 @@ export function Log({ s, x }: { s: Snapshot; x: Ctx }) {
                 <time dateTime={e.at}>{clock(e.at)}</time>
                 <Icon name={e.icon as IconName} />
                 <div className="yk-cell">
-                  <div className="yk-name" title={e.title}>
-                    {e.title}
+                  <div className="yk-name" title={tell(e.title)}>
+                    {tell(e.title)}
                   </div>
-                  <div className="yk-meta" title={e.text}>
-                    {e.text}
+                  <div className="yk-meta" title={tell(e.text)}>
+                    {tell(e.text)}
                   </div>
                 </div>
                 {e.back &&
                   (e.undone ? (
-                    <Quiet>{e.back === 'return' ? 'Возвращено' : 'Отменено'}</Quiet>
+                    <Quiet>{e.back === 'return' ? t('list.returned') : t('list.undone')}</Quiet>
                   ) : (
                     <Act
                       variant="ghost"
@@ -37,7 +38,7 @@ export function Log({ s, x }: { s: Snapshot; x: Ctx }) {
                       dis={!!s.busy}
                       onClick={() => void x.send('undo', { event: e.id })}
                     >
-                      {e.back === 'return' ? 'Вернуть' : 'Отменить'}
+                      {e.back === 'return' ? t('ui.return') : t('ui.undo')}
                     </Act>
                   ))}
               </div>
@@ -45,12 +46,7 @@ export function Log({ s, x }: { s: Snapshot; x: Ctx }) {
           </div>
         </section>
       ))}
-      {!days.size && (
-        <Empty
-          title="Пока пусто"
-          text="Здесь появится каждое изменение. Что сделано с сертификатами, можно будет отменить."
-        />
-      )}
+      {!days.size && <Empty title={t('list.none')} text={t('list.noneText')} />}
     </Page>
   );
 }

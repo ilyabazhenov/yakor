@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readFileSync, rmSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, join } from 'node:path';
+import { say, type Label } from '../../i18n/say.ts';
 import { canReplace, modeOf, real, tilde, writeAtomic } from '../files.ts';
 import type { Places } from '../places.ts';
 import type { Env, EnvNeed, Run, Trouble } from '../types.ts';
@@ -97,39 +98,39 @@ export class ShellEnv implements Env {
     if (this.kind === 'other')
       return {
         kind: 'own',
-        title: 'Нужна ваша строка',
-        text: `Yakor настраивает zsh, bash и fish, а у вас ${basename(this.shell)}. Добавьте эту переменную в настройки своей оболочки.`,
+        title: say('trouble.line'),
+        text: say('trouble.shellText', { shell: basename(this.shell) }),
         command: `${name}=${ours}`,
       };
     const v = await this.value(name);
     if (this.blind)
       return {
         kind: 'unsure',
-        title: 'Не проверен',
-        text: 'Терминал не ответил, поэтому Yakor не видит ваших настроек. Так бывает, если новое окно терминала открывается дольше 15 секунд или сразу запускает другую программу.',
+        title: say('trouble.unsure'),
+        text: say('trouble.muteText'),
       };
     if (v === ours) return undefined;
     if (!v && this.kind === 'fish')
       return {
         kind: 'own',
-        title: 'Нужна ваша команда',
-        text: 'Настройки fish Yakor сам не меняет. Выполните эту команду в терминале один раз.',
+        title: say('trouble.command'),
+        text: say('trouble.fishText'),
         command: `set -Ux ${name} ${ours}`,
       };
     const shut = v ? null : this.shut();
     if (shut)
       return {
         kind: 'own',
-        title: 'Нужна ваша строка',
-        text: `Yakor не может изменить ${tilde(shut, this.at.home)}: файл защищён от записи. Добавьте в него эту строку сами.`,
+        title: say('trouble.line'),
+        text: say('trouble.shutText', { file: tilde(shut, this.at.home) }),
         command: LINE,
       };
     if (!v) return undefined;
     const where = this.whereSet(name);
     return {
       kind: 'own',
-      title: 'Своя настройка',
-      text: `Вы уже задали ${name}${where ? ` в ${where}` : ''}. Yakor её не меняет. Чтобы он сам следил за этим инструментом, уберите эту строку.`,
+      title: say('trouble.own'),
+      text: where ? say('trouble.ownTextIn', { name, file: where }) : say('trouble.ownText', { name }),
     };
   }
 
@@ -146,10 +147,8 @@ export class ShellEnv implements Env {
     );
   }
   /** Уже запущенные программы помнят переменные, а файлов за ними больше нет. */
-  goodbye(): string {
-    return this.kind === 'fish'
-      ? `В fish выполните set -Ue ${NAMES.join(' ')}`
-      : 'Уже открытые терминалы откройте заново';
+  goodbye(): Label {
+    return this.kind === 'fish' ? say('bye.fish', { command: `set -Ue ${NAMES.join(' ')}` }) : say('bye.shell');
   }
   /** Включена ли переменная нашим файлом. */
   uses(name: string): boolean {
@@ -170,12 +169,12 @@ export class ShellEnv implements Env {
   async sync(needs: EnvNeed[]): Promise<void> {
     const before = this.ours();
     if (needs.length) {
-      const say = (n: EnvNeed) => {
+      const row = (n: EnvNeed) => {
         const q = (v: string) => `"${v.startsWith(`${this.at.home}/`) ? `$HOME${v.slice(this.at.home.length)}` : v}"`;
         const test = `[ -z "\${${n.name}:-}" ]${n.file ? ` && [ -f ${q(n.file)} ]` : ''}`;
         return `if ${test}; then export ${n.name}=${q(n.value)}; fi`;
       };
-      const body = `# Создан Yakor и собирается заново при каждом изменении. Свои значения задавайте в ~/.zshrc.\n${needs.map(say).join('\n')}\n`;
+      const body = `# Created by Yakor and rebuilt on every change. Set your own values in ~/.zshrc.\n${needs.map(row).join('\n')}\n`;
       if (!existsSync(this.file) || readFileSync(this.file, 'utf8') !== body) writeAtomic(this.file, body, 0o644);
       for (const p of this.profiles()) this.tryLine(p, true);
     } else {

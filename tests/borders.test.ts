@@ -11,12 +11,20 @@ const imports = (f: string) => [...readFileSync(f, 'utf8').matchAll(/from '([^']
 /** Кто на кого может ссылаться. Нарушение границы дорого обойдётся, когда появится Windows. */
 it.each([
   ['src/core', /^(\.\/|node:crypto$)/],
-  ['src/shared', /^\.\//],
+  ['src/shared', /^(\.\/|\.\.\/i18n\/say\.ts$)/],
+  ['src/i18n', /^(\.\/|\.\.\/shared\/langs\.ts$)/],
   ['src/sources', /^(\.\/|\.\.\/core\/|\.\.\/shared\/|\.\.\/platform\/(run|types)\.ts|node:)/],
-  ['src/tools', /^(\.\.\/core\/|\.\.\/platform\/|node:)/],
+  ['src/tools', /^(\.\.\/core\/|\.\.\/i18n\/say\.ts$|\.\.\/platform\/|node:)/],
   ['src/renderer', /^(\.|react|@fontsource)/],
 ])('%s знает только своё', (dir, ok) => {
   for (const f of files(dir)) for (const i of imports(f)) expect(i, f).toMatch(ok);
+});
+it('словари знают только окно и main: движку хватает ключей', () => {
+  for (const dir of ['src/core', 'src/shared', 'src/sources', 'src/tools', 'src/platform', 'src/engine'])
+    for (const f of files(dir))
+      for (const i of imports(f)) if (i.includes('i18n')) expect(i, f).toMatch(/\/i18n\/say\.ts$/);
+  // Сам он ссылается на словарь только типом: в сборку движка слова не попадают.
+  expect(readFileSync('src/i18n/say.ts', 'utf8')).not.toMatch(/^import (?!type)/m);
 });
 it('окно не видит Node, движка и системы', () => {
   for (const f of files('src/renderer'))

@@ -112,8 +112,7 @@ export async function openWith(
     return 'skip';
   }
   if (i.kind === 'java') {
-    const major = Number(/\d+/.exec(i.name)?.[0] ?? 0);
-    if (major < 11 || i.name.startsWith('Java в ')) return 'skip';
+    if ((i.major ?? 0) < 11 || i.inside) return 'skip';
     const dir = mkdtempSync(join(tmpdir(), 'yakor-'));
     try {
       writeFileSync(join(dir, 'YakorCheck.java'), JAVA);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fpsIn, pem, readCerts, split, sure } from '../src/core/cert.ts';
-import { cleanFp, plural, visible } from '../src/core/text.ts';
+import { cleanFp, visible } from '../src/core/text.ts';
 import { valid } from '../src/shared/requests.ts';
 import { from, make } from './support/certs.ts';
 
@@ -70,9 +70,30 @@ describe('отпечаток', () => {
     fp.match(/../g)!.join(':'),
     `SHA256 Fingerprint=${fp.match(/../g)!.join(':')}`,
     ` sha-256: ${fp.match(/.{4}/g)!.join(' ')}\n`,
+    ...[
+      'SHA-256 Fingerprint: ',
+      'SHA-256-Fingerabdruck: ',
+      'Empreinte SHA-256 du certificat : ',
+      'Huella digital SHA-256 de la CA: ',
+      'Impressão digital da CA SHA-256: ',
+      'SHA-256 指纹：',
+      'Отпечаток SHA-256: ',
+      'SHA256:',
+      'SHA256',
+      'SHA 256: ',
+      'SHA256 (Root CA) = ',
+      'SHA2-256(Root CA)= ',
+      'SHA-256 Root CA 2027: ',
+      'Root CA ',
+    ].map((label) => label + fp.match(/../g)!.join(':')),
   ])('понимает %s', (s) => expect(cleanFp(s)).toBe(fp));
-  it('склоняет', () =>
-    expect([1, 2, 5, 11, 21, 112].map((n) => plural(n, 'а', 'б', 'в'))).toEqual(['а', 'б', 'в', 'в', 'а', 'в']));
+  it('недописанный, длинный и чужой за целый не выдаёт', () => {
+    const real = 'B5'.repeat(31) + 'C4';
+    for (const s of [real.slice(1), real.slice(2), `${real}A`, `${real}AB`, `1${real}`, `AB${real}`, `${real} 0`])
+      expect(cleanFp(s), s).not.toBe(real);
+    expect(cleanFp('SHA-256: AB:CD')).toBe('ABCD');
+    expect(cleanFp('')).toBe('');
+  });
 });
 
 describe('просьбы окна', () => {

@@ -3,8 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sure, type Root } from '../../core/cert.ts';
+import { say } from '../../i18n/say.ts';
 import {
   Cancelled,
+  Failure,
   KEYCHAIN,
   type Cert,
   type Change,
@@ -39,7 +41,7 @@ export class Keychain implements Keys {
       {
         id: KEYCHAIN,
         kind: 'keychain',
-        name: 'Связка ключей',
+        name: say('tool.keychain'),
         detail: this.system,
         who: 'Safari, Chrome, Git, curl, pip',
         path: '',
@@ -56,7 +58,7 @@ export class Keychain implements Keys {
             const r = await this.run(SECURITY, ['verify-cert', '-L', '-l', '-c', file, '-p', 'ssl']);
             if (r.code === 0) has.push(c.fp);
             // Не ответила вовремя: это не «доверия нет».
-            else if (r.code >= 124) throw new Error('macOS не ответила');
+            else if (r.code >= 124) throw new Failure(say('err.macos'));
           }),
         );
     });
@@ -89,18 +91,16 @@ export class Keychain implements Keys {
               () => true,
             );
             if (!had && !late) await this.run(SECURITY, ['delete-certificate', '-Z', sha1(c.der), chain]);
-            throw this.stop?.signal.aborted || cancelled(r.err)
-              ? new Cancelled()
-              : new Error('macOS не добавила сертификат в связку ключей');
+            throw this.stop?.signal.aborted || cancelled(r.err) ? new Cancelled() : new Failure(say('err.keychainAdd'));
           }
           const r = await this.run(SECURITY, ['remove-trusted-cert', file], human);
           // Без доверия и убирать нечего. Любой другой отказ значит, что доверие осталось.
           if (r.code !== 0 && !/could not be found|-25300/i.test(r.err))
             throw this.stop?.signal.aborted || cancelled(r.err)
               ? new Cancelled()
-              : new Error('macOS не убрала доверие к сертификату');
+              : new Failure(say('err.keychainTrust'));
           await this.run(SECURITY, ['delete-certificate', '-Z', sha1(c.der), chain], human);
-          if (await this.stored(c, chain)) throw new Error('macOS не убрала сертификат из связки ключей');
+          if (await this.stored(c, chain)) throw new Failure(say('err.keychainRemove'));
         }
       });
     } finally {
@@ -129,19 +129,17 @@ export class Keychain implements Keys {
 
   words() {
     // Docker Desktop читает связку только при запуске. Сами его не перезапускаем: там могут работать контейнеры.
-    const docker = this.docker ? '. Docker Desktop увидит их после своего перезапуска' : '';
-    const now = `Сертификаты лежат в вашей личной связке ключей. Права администратора не нужны${docker}`;
-    return { now, then: 'Yakor добавит сертификаты в вашу личную связку ключей. Права администратора не нужны' };
+    return { now: say(this.docker ? 'tool.keychainNowDocker' : 'tool.keychainNow'), then: say('tool.keychainThen') };
   }
 
   private async login(): Promise<string> {
     const chain = (await this.run(SECURITY, ['login-keychain'])).out.trim().replace(/^"|"$/g, '');
-    if (!chain) throw new Error('Не нашлась личная связка ключей');
+    if (!chain) throw new Failure(say('err.noKeychain'));
     return chain;
   }
   private async stored(c: Cert, chain: string): Promise<boolean> {
     const r = await this.run(SECURITY, ['find-certificate', '-a', '-Z', chain]);
-    if (r.code >= 124) throw new Error('macOS не ответила');
+    if (r.code >= 124) throw new Failure(say('err.macos'));
     return r.out.includes(sha1(c.der));
   }
   private async files(certs: Cert[], work: (all: [Cert, string][]) => Promise<void>): Promise<void> {

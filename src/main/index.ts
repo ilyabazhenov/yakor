@@ -19,6 +19,8 @@ import updater from 'electron-updater';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { release } from 'node:os';
+import { setLang, t, tell } from '../i18n/index.ts';
+import { pickLang, type Lang } from '../shared/langs.ts';
 import type { Go, UpdateAction, UpdateView } from '../shared/bridge.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { valid } from '../shared/requests.ts';
@@ -58,18 +60,32 @@ async function leave(): Promise<boolean> {
 const send = (channel: string, value: unknown) => {
   for (const w of [win, pop]) if (w && !w.isDestroyed()) w.webContents.send(channel, value);
 };
+/** Список языков из настроек macOS. Язык, который человек задал там одному Yakor, стоит в нём первым. */
+const macLang = (): Lang => pickLang(test ? [process.env.YAKOR_TEST_LANG ?? 'ru'] : app.getPreferredSystemLanguages());
+let lang: Lang = macLang();
+setLang(lang);
+/** Язык пришёл из движка: он знает и macOS, и выбор человека. Меню macOS само не переведёт. */
+function speak(l: Lang): void {
+  if (l === lang) return;
+  lang = l;
+  setLang(l);
+  menu();
+}
+
 const engine = new EngineHost(
   test || join(here, '../engine/index.js'),
-  [app.getPath('userData'), process.getSystemVersion?.() ?? release()],
+  () => [app.getPath('userData'), process.getSystemVersion?.() ?? release(), macLang()],
   {
     changed: (s) => {
+      speak(s.lang);
       send('changed', s);
       applySettings(s);
       mark(s);
     },
-    notify: (n) => {
+    notify: (n, l) => {
+      speak(l);
       if (test || !Notification.isSupported()) return;
-      const x = new Notification({ title: n.title, body: n.text, silent: true });
+      const x = new Notification({ title: tell(n.title), body: tell(n.text), silent: true });
       x.on('click', () => show('home'));
       x.show();
     },
@@ -91,7 +107,7 @@ const updates = new Updates({
   },
 });
 
-const web = {
+const web = () => ({
   preload: join(here, 'preload.cjs'),
   sandbox: true,
   contextIsolation: true,
@@ -100,7 +116,8 @@ const web = {
   spellcheck: false,
   devTools: !app.isPackaged,
   backgroundThrottling: !test,
-};
+  additionalArguments: [`--yakor-lang=${lang}`],
+});
 
 /** Страница рисуется как обычно, а окно прозрачно и пропускает мышь насквозь. */
 function invisible(): void {
@@ -130,7 +147,7 @@ function show(go?: Go): void {
       trafficLightPosition: { x: 18, y: 19 },
       backgroundColor: '#00000000',
       show: false,
-      webPreferences: web,
+      webPreferences: web(),
     });
     win.once('ready-to-show', () => reveal());
     // Окно закрыли, а Yakor продолжает следить из строки меню.
@@ -181,7 +198,7 @@ function showTray(): void {
       skipTaskbar: true,
       alwaysOnTop: true,
       roundedCorners: true,
-      webPreferences: web,
+      webPreferences: web(),
     });
     pop.on('blur', () => pop?.hide());
     void pop.loadURL(`${PAGE}#tray`);
@@ -203,18 +220,18 @@ function mark(s: Snapshot): void {
     !s.ready
       ? 'Yakor'
       : s.damaged
-        ? 'Yakor: данные не прочитались'
+        ? t('tip.damaged')
         : s.broken
-          ? `Yakor: ${s.broken.tool} не доверяет сертификатам`
+          ? t('tip.lost', { tool: s.broken.tool })
           : wait
-            ? 'Yakor: сертификат ждёт решения'
+            ? t('tip.wait')
             : left
-              ? 'Yakor: сертификат остался'
+              ? t('tip.left')
               : deaf
-                ? 'Yakor: репозиторий не читается'
+                ? t('tip.unread')
                 : s.certs.some((c) => c.decision === 'yes')
-                  ? 'Yakor: всё на месте'
-                  : 'Yakor: сертификатов компании нет',
+                  ? t('tip.fine')
+                  : t('tip.none'),
   );
   if (now === was) return;
   was = now;
@@ -252,10 +269,10 @@ ipcMain.handle('pick', async (e) => {
     ? process.env.YAKOR_TEST_FILE
     : (
         await dialog.showOpenDialog(win, {
-          title: 'Сертификат компании',
-          buttonLabel: 'Выбрать',
+          title: t('pick.title'),
+          buttonLabel: t('pick.button'),
           properties: ['openFile'],
-          filters: [{ name: 'Сертификаты', extensions: ['pem', 'crt', 'cer', 'der', 'cert'] }],
+          filters: [{ name: t('pick.filter'), extensions: ['pem', 'crt', 'cer', 'der', 'cert'] }],
         })
       ).filePaths[0];
   return file ? engine.ask('addFile', { path: file }) : null;
@@ -291,53 +308,53 @@ function menu(): void {
       {
         label: 'Yakor',
         submenu: [
-          { role: 'about', label: 'О программе Yakor' },
-          { label: 'Проверить обновления…', enabled: app.isPackaged, click: () => { show('set'); void updates.check(); } }, // prettier-ignore
+          { role: 'about', label: t('menu.about') },
+          { label: t('menu.updates'), enabled: app.isPackaged, click: () => { show('set'); void updates.check(); } }, // prettier-ignore
           { type: 'separator' },
-          { label: 'Настройки…', accelerator: 'Cmd+,', click: go('set') },
+          { label: t('menu.settings'), accelerator: 'Cmd+,', click: go('set') },
           { type: 'separator' },
-          { role: 'hide', label: 'Скрыть Yakor' },
-          { role: 'hideOthers', label: 'Скрыть остальные' },
+          { role: 'hide', label: t('menu.hide') },
+          { role: 'hideOthers', label: t('menu.hideOthers') },
           { type: 'separator' },
-          { role: 'quit', label: 'Завершить Yakor' },
+          { role: 'quit', label: t('menu.quit') },
         ],
       },
       {
-        label: 'Правка',
+        label: t('menu.edit'),
         submenu: [
-          { role: 'undo', label: 'Отменить ввод' },
-          { role: 'redo', label: 'Повторить ввод' },
+          { role: 'undo', label: t('menu.undo') },
+          { role: 'redo', label: t('menu.redo') },
           { type: 'separator' },
-          { role: 'cut', label: 'Вырезать' },
-          { role: 'copy', label: 'Скопировать' },
-          { role: 'paste', label: 'Вставить' },
-          { role: 'selectAll', label: 'Выбрать всё' },
+          { role: 'cut', label: t('menu.cut') },
+          { role: 'copy', label: t('menu.copy') },
+          { role: 'paste', label: t('menu.paste') },
+          { role: 'selectAll', label: t('menu.selectAll') },
         ],
       },
       {
-        label: 'Разделы',
+        label: t('menu.view'),
         submenu: (
           [
-            ['Обзор', 'home'],
-            ['Сертификаты', 'certs'],
-            ['Источники', 'sources'],
-            ['История', 'log'],
+            [t('nav.home'), 'home'],
+            [t('nav.certs'), 'certs'],
+            [t('nav.sources'), 'sources'],
+            [t('nav.log'), 'log'],
           ] as const
         ).map(([label, g], i) => ({ label, accelerator: `Cmd+${i + 1}`, click: go(g) })),
       },
       {
         role: 'windowMenu',
-        label: 'Окно',
+        label: t('menu.window'),
         submenu: [
-          { role: 'close', label: 'Закрыть окно' },
-          { role: 'minimize', label: 'Свернуть' },
-          { role: 'zoom', label: 'Изменить масштаб' },
+          { role: 'close', label: t('menu.close') },
+          { role: 'minimize', label: t('menu.minimize') },
+          { role: 'zoom', label: t('menu.zoom') },
         ],
       },
       {
         role: 'help',
-        label: 'Справка',
-        submenu: [{ label: 'Yakor на GitHub', click: () => void shell.openExternal(HUB) }],
+        label: t('menu.help'),
+        submenu: [{ label: t('menu.hub'), click: () => void shell.openExternal(HUB) }],
       },
     ]),
   );
@@ -364,8 +381,8 @@ function menuBar(): void {
   tray.on('right-click', () =>
     tray?.popUpContextMenu(
       Menu.buildFromTemplate([
-        { label: 'Открыть Yakor', click: () => show() },
-        { label: 'Завершить', role: 'quit' },
+        { label: t('tray.open'), click: () => show() },
+        { label: t('menu.quitShort'), role: 'quit' },
       ]),
     ),
   );

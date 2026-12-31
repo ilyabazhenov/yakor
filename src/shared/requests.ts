@@ -1,3 +1,4 @@
+import { isChoice } from './langs.ts';
 import type { Outcome, Preview, Settings, Snapshot } from './model.ts';
 
 /** Всё, о чём окно может попросить движок. Окну не верим: каждое поле проверяется здесь. */
@@ -48,7 +49,7 @@ const SHAPES: Record<Request, Shape | null> = {
   reset: null,
   addSite: { url: str(2000) },
   removeSite: { url: str(2000) },
-  settings: { login: bool, hourly: bool, notify: bool, autoUpdate: bool },
+  settings: { login: bool, hourly: bool, notify: bool, autoUpdate: bool, lang: isChoice },
 };
 /** Поля, которых может не быть. */
 const PARTIAL = new Set<Request>(['settings']);

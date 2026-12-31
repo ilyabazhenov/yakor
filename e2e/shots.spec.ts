@@ -1,9 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { tellIn } from '../src/i18n/index';
+import { say, type Key } from '../src/i18n/say';
+import { isLang } from '../src/shared/langs';
 import { expect, test } from './app';
 
-/** Снимки экранов для просмотра глазами: YAKOR_SHOTS=папка npm run e2e. */
+/** Снимки экранов для просмотра глазами: YAKOR_SHOTS=папка npm run e2e. Язык задаёт YAKOR_TEST_LANG. */
 const dir = process.env.YAKOR_SHOTS;
 test.skip(!dir, 'нужна папка для снимков');
+const asked = process.env.YAKOR_TEST_LANG;
+const lang = isLang(asked) ? asked : 'ru';
+const word = (k: Key) => tellIn(lang, say(k as 'nav.home'));
 
 for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 'special', 'left', 'torn'])
   test(`снимки: ${scene}`, async ({ open }) => {
@@ -17,19 +23,19 @@ for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 's
         await page.screenshot({ path: `${dir}/${scene}-${name}-${colorScheme}.png` });
       }
     };
-    await expect(page.getByText('Проверяю').first()).toBeHidden({ timeout: 20_000 });
+    await expect(page.getByText(word('ui.checking'), { exact: true }).first()).toBeHidden({ timeout: 20_000 });
     await shot('home');
     if (scene === 'first') {
-      await page.getByRole('button', { name: 'Подключить репозиторий' }).click();
+      await page.getByRole('button', { name: word('ui.connect') }).click();
       await page.locator('[data-in=addr]').fill('git@bitbucket.org:meridian/ca-certificates.git');
-      await page.getByText('Доступ есть').waitFor();
+      await page.locator('.yk-under .is-ok').waitFor();
       await shot('add');
       await page.locator('[data-in=addr]').fill('git@bitbucket.org:nobody/nothing.git');
-      await page.getByText('Нет доступа').waitFor();
+      await page.getByText(word('repo.denied')).waitFor();
       await shot('add-denied');
     }
     if (scene === 'queue') {
-      await page.getByRole('button', { name: 'Посмотреть первый' }).click();
+      await page.getByRole('button', { name: word('home.lookFirst') }).click();
       await shot('ask');
       await page.locator('[data-in=fp]').fill(known.c24.fp);
       await shot('ask-diff');
@@ -48,10 +54,10 @@ for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 's
     }
     if (scene === 'ok' || scene === 'bad' || scene === 'gone' || scene === 'source')
       for (const [name, title] of [
-        ['certs', 'Сертификаты'],
-        ['sources', 'Источники'],
-        ['log', 'История'],
-        ['set', 'Настройки'],
+        ['certs', word('nav.certs')],
+        ['sources', word('nav.sources')],
+        ['log', word('nav.log')],
+        ['set', word('nav.set')],
       ] as const) {
         await page.locator('.yk-side').getByRole('button', { name: title }).click();
         if (name === 'sources') await page.locator('.yk-tool-head').last().click();

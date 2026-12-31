@@ -171,6 +171,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }
+/* Здесь фраза, а не имя: её дочитывают до конца. */
+.yk-card .yk-name,
+.yk-card .yk-meta,
+.yk-cert .yk-meta {
+  white-space: normal;
+}
 .yk-cell {
   flex: 1;
   min-width: 0;
@@ -545,6 +551,12 @@
   align-items: center;
   gap: 16px;
   padding: 10px 12px 10px 16px;
+}
+
+/* Список языков: шире самого длинного названия, уже строки. */
+.yk-set > .hx-input-wrap {
+  flex: none;
+  width: 232px;
 }
 
 .yk-upd {
@@ -935,11 +947,12 @@ body {
   margin: 0;
 }
 .yk-tray .yk-pop {
-  width: auto;
+  width: 100%;
   border-radius: 0;
   box-shadow: none;
 }
-.yk-tray .yk-name {
+.yk-tray .yk-name,
+.yk-tray .yk-meta {
   white-space: normal;
 }
 /* Всё, что под открытым окном, недоступно, но в раскладке этой обёртки нет. */

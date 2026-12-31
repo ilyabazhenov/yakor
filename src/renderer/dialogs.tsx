@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { cleanFp } from '../core/text.ts';
 import type { CertView, Outcome, Preview, Snapshot } from '../shared/model.ts';
+import { t, tell } from '../i18n/index.ts';
+import { say } from '../i18n/say.ts';
 import { StatusLine, TextInput } from './kit/Field';
 import { Icon } from './kit/Icon';
 import { Act, Hex, Kv, Quiet, Rich, Sheet, State, TOOL_ICON, type Ctx } from './parts';
-import { certsN, day, left, plural, PROBLEM, when } from './words.ts';
+import { day, left, origin, problem, unfit, when } from './words.ts';
 
 /** Согласие: установить можно, только когда введённый отпечаток совпал. Последнее слово у движка, он сверяет сам. */
 export function CertDialog({
@@ -33,10 +35,7 @@ export function CertDialog({
   const bad = junk || (!!got && !same && !part);
   const theirs = got.match(/.{1,4}/g) ?? [];
   const into = s.tools.filter(
-    (t) =>
-      !t.trouble ||
-      !['own', 'admin', 'sealed'].includes(t.trouble.kind) ||
-      (t.trouble.kind === 'own' && t.trouble.command),
+    ({ trouble: no }) => !no || !['own', 'admin', 'sealed'].includes(no.kind) || (no.kind === 'own' && no.command),
   );
   const n = into.length - 1;
 
@@ -52,7 +51,7 @@ export function CertDialog({
     setBusy(false);
     hold(false);
     if (!r.ok) return setError(r);
-    x.say({ text: r.text ?? '', ok: true, event: r.event, word: 'Отменить' });
+    x.say({ text: r.text ?? '', ok: true, event: r.event, word: 'undo' });
     close();
   };
   const decline = async () => {
@@ -60,65 +59,63 @@ export function CertDialog({
     if (c.decision === 'wait') await x.send('decline', { fp: c.fp });
   };
   const note = error ? (
-    <StatusLine tone={error.code === 'cancelled' ? 'attn' : 'error'}>{error.text}</StatusLine>
+    <StatusLine tone={error.code === 'cancelled' ? 'attn' : 'error'}>{tell(error.text)}</StatusLine>
   ) : same ? (
-    <StatusLine tone="ok">Отпечатки совпали. macOS попросит пароль или Touch ID</StatusLine>
+    <StatusLine tone="ok">{t('ask.same')}</StatusLine>
   ) : junk ? (
-    <StatusLine tone="error">Это не похоже на отпечаток SHA-256</StatusLine>
+    <StatusLine tone="error">{t('ask.junk')}</StatusLine>
   ) : bad ? (
-    <StatusLine tone="error">
-      Отпечатки разные. Не устанавливайте этот сертификат и сообщите команде безопасности
-    </StatusLine>
+    <StatusLine tone="error">{t('ask.diff')}</StatusLine>
   ) : (
-    <p className="hx-field-note">
-      {part ? `Введено ${got.length} из 64 знаков` : 'Установить можно только после сверки'}
-    </p>
+    <p className="hx-field-note">{part ? t('ask.part', { n: got.length }) : t('ask.must')}</p>
   );
   return (
     <Sheet
-      title={`Установить ${c.name}?`}
-      lead="Mac будет доверять всем сайтам, которые подтверждены этим сертификатом. Соглашайтесь, только если его выпустила ваша компания."
+      title={t('ask.title', { cert: c.name })}
+      lead={t('ask.lead')}
       note={note}
       onClose={leave}
       onEnter={() => void install()}
       foot={
         <>
           {busy ? (
-            <span className="yk-quiet grow">{late ? 'Настраиваю инструменты' : 'Подтвердите в окне macOS'}</span>
+            <span className="yk-quiet grow">{late ? t('ask.setting') : t('ui.confirm')}</span>
           ) : (
             <>
               <span className="yk-pull">
                 <Act variant="ghost" big onClick={() => void decline()}>
-                  Не доверять
+                  {t('ask.no')}
                 </Act>
               </span>
               <span className="grow" />
             </>
           )}
           <Act big dis={late} onClick={leave}>
-            {busy ? 'Отменить' : 'Позже'}
+            {busy ? t('ask.stop') : t('ask.later')}
           </Act>
           <Act variant="primary" big dis={!same} busy={busy} onClick={() => void install()}>
-            Установить
+            {t('ask.yes')}
           </Act>
         </>
       }
     >
       <Kv
         rows={[
+          [t('ui.from'), c.goneAt ? <span className="yk-state is-attn">{t('ask.gone')}</span> : origin(c.via)],
+          c.commit?.author && [t('ask.author'), t('ui.pair', { a: c.commit.author, b: when(c.commit.date) })],
           [
-            'Откуда',
-            c.goneAt ? <span className="yk-state is-attn">Компания убрала его из репозитория</span> : c.origin,
+            t('ask.valid'),
+            c.soon
+              ? t('ask.tillSoon', { date: day(c.to), time: left(c.daysLeft) })
+              : t('ask.till', { date: day(c.to) }),
           ],
-          c.commit?.author && ['Автор в коммите', `${c.commit.author}, ${when(c.commit.date)}`],
-          ['Действует', `до ${day(c.to)} года${c.soon ? `, осталось ${left(c.daysLeft)}` : ''}`],
-          c.limited && ['Ограничение', 'Только адреса, записанные в сертификате. Java это не соблюдает'],
+          c.limited && [t('ui.limit'), t('ui.limitText')],
           [
-            'Куда встанет',
+            t('ask.into'),
             <span className="yk-into" key="i">
-              <span>{`Связка ключей${n > 0 ? ` и ${n} ${plural(n, 'инструмент', 'инструмента', 'инструментов')}` : ''}`}</span>
+              <span>{n > 0 ? t('ask.intoTools', { n }) : t('ask.intoKeychain')}</span>
               <Act variant="ghost" aria-expanded={where} onClick={() => setWhere(!where)}>
-                {where ? 'Скрыть' : 'Показать'}
+                {where ? t('ask.hide') : t('ask.show')}
               </Act>
             </span>,
           ],
@@ -126,27 +123,25 @@ export function CertDialog({
       />
       {where && (
         <ul className="yk-files">
-          {into.map((t) => (
-            <li key={t.id}>
-              <Icon name={TOOL_ICON[t.kind]} />
-              <span>{t.name}</span>
-              <span className="yk-quiet">{t.file ? <Rich>{t.file}</Rich> : 'новая запись'}</span>
+          {into.map((x) => (
+            <li key={x.id}>
+              <Icon name={TOOL_ICON[x.kind]} />
+              <span>{tell(x.name)}</span>
+              <span className="yk-quiet">{x.file ? <Rich>{tell(x.file)}</Rich> : t('ask.newEntry')}</span>
             </li>
           ))}
         </ul>
       )}
       <div className="yk-fp">
-        <h3>Отпечаток SHA-256</h3>
+        <h3>{t('ui.fingerprint')}</h3>
         {full ? (
           <Hex fp={c.fp} mark={(g, i) => (theirs[i] === g ? (same ? 'is-same' : '') : 'is-diff')} />
         ) : (
-          <p className="yk-veil">
-            Появится после сверки. Возьмите отпечаток с портала безопасности, а не из репозитория.
-          </p>
+          <p className="yk-veil">{t('ask.veil')}</p>
         )}
       </div>
       <label className="hx-field">
-        <span className="hx-field-label">Отпечаток с портала безопасности</span>
+        <span className="hx-field-label">{t('ask.field')}</span>
         <TextInput
           className="yk-mono"
           data-in="fp"
@@ -154,7 +149,7 @@ export function CertDialog({
           maxLength={400}
           value={typed}
           invalid={bad}
-          placeholder="Вставьте, чтобы сверить"
+          placeholder={t('ask.paste')}
           onChange={(e) => {
             setTyped(e.target.value);
             setError(null);
@@ -175,17 +170,17 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
     const mine = ++turn.current;
     if (!text) return setR('empty');
     setR('checking');
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       window.yakor.ask('preview', { url: text }).then(
         (p) => mine === turn.current && setR(p),
         () => mine === turn.current && setR({ ok: false, problem: 'failed', certs: [], secrets: [], refused: [] }),
       );
     }, 600);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [text]);
   const got = typeof r === 'string' ? null : r;
   const good = got?.ok ? got : null;
-  const bad = got && !got.ok ? PROBLEM[got.problem ?? 'failed'] : null;
+  const bad = got && !got.ok ? problem(got.problem ?? 'failed') : null;
   const connect = async () => {
     if (!good || busy) return;
     setBusy(true);
@@ -193,27 +188,28 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
     setBusy(false);
     if (a.ok || a.code === 'same') close();
   };
-  const names = (l: string[]) => (l.length > 3 ? `${l.slice(0, 3).join(', ')} и ещё ${l.length - 3}` : l.join(', '));
+  const names = (l: string[]) =>
+    l.length > 3 ? say('log.more', { list: l.slice(0, 3), n: l.length - 3 }) : say('log.list', { list: l });
   return (
     <Sheet
-      title="Подключить репозиторий"
-      lead="Yakor прочитает его через ваш Git. Пароли и ключи он не хранит."
+      title={t('ui.connect')}
+      lead={t('add.lead')}
       onClose={close}
       onEnter={() => void connect()}
       foot={
         <>
-          <span className="yk-quiet grow">{good ? 'Каждый сертификат сверите отдельно' : ''}</span>
+          <span className="yk-quiet grow">{good ? t('add.each') : ''}</span>
           <Act big onClick={close}>
-            Отмена
+            {t('add.cancel')}
           </Act>
           <Act variant="primary" big dis={!good} busy={busy} onClick={() => void connect()}>
-            Подключить
+            {t('ui.connectShort')}
           </Act>
         </>
       }
     >
       <label className="hx-field">
-        <span className="hx-field-label">Адрес</span>
+        <span className="hx-field-label">{t('add.address')}</span>
         <TextInput
           data-in="addr"
           maxLength={2000}
@@ -227,18 +223,20 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
           <>
             <span className="yk-state is-ok">
               <Icon name="check" />
-              Доступ есть, {plural(good.certs.length, 'найден', 'найдено', 'найдено')} {certsN(good.certs.length)}
+              {t('add.found', { n: good.certs.length })}
             </span>
             <span className="yk-quiet">
-              Ветка {good.branch}, {good.folder ? `папка ${good.folder}/` : 'корень'}
+              {good.folder
+                ? t('add.branch', { branch: good.branch ?? '', folder: good.folder })
+                : t('add.branchRoot', { branch: good.branch ?? '' })}
             </span>
           </>
         ) : bad ? (
           <State kind={got?.problem === 'host' || got?.problem === 'offline' ? 'attn' : 'bad'}>{bad[0]}</State>
         ) : r === 'checking' ? (
-          <State kind="busy">Проверяю доступ</State>
+          <State kind="busy">{t('add.checking')}</State>
         ) : (
-          <Quiet>Вставьте ссылку из браузера или адрес для git clone</Quiet>
+          <Quiet>{t('add.paste')}</Quiet>
         )}
       </div>
       {bad && (
@@ -249,9 +247,8 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
       {got && got.secrets.length > 0 && (
         <StatusLine tone="attn">
           {got.secrets.length > 1
-            ? `Пропущены файлы, где может быть закрытый ключ: ${names(got.secrets)}`
-            : `Файл ${got.secrets[0]} пропущен: в нём может быть закрытый ключ`}
-          . Сообщите владельцу репозитория
+            ? t('add.secrets', { files: names(got.secrets) })
+            : t('add.secret', { file: got.secrets[0]! })}
         </StatusLine>
       )}
       {good && (
@@ -260,15 +257,17 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
             {good.certs.map((c) => (
               <li key={c.fp}>
                 <Icon name="shield" />
-                <span className="grow yk-name">{c.name}</span>
-                <span className="yk-quiet">до {day(c.to)} года</span>
+                <span className="grow yk-name">{tell(c.name)}</span>
+                <span className="yk-quiet">{t('add.till', { date: day(c.to) })}</span>
               </li>
             ))}
           </ul>
         </div>
       )}
       {got && got.refused.length > 0 && (
-        <p className="hx-field-note">Не подошли: {names(got.refused.map((f) => `${f.name} (${f.why})`))}</p>
+        <p className="hx-field-note">
+          {t('add.unfit', { files: unfit(got.refused.slice(0, 3), got.refused.length - 3) })}
+        </p>
       )}
     </Sheet>
   );

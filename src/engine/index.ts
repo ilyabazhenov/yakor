@@ -7,6 +7,7 @@ import { Keychain } from '../platform/mac/keychain.ts';
 import { systemRoots } from '../platform/mac/roots.ts';
 import { ShellEnv } from '../platform/mac/shell-env.ts';
 import { places } from '../platform/places.ts';
+import { isLang } from '../shared/langs.ts';
 import { run } from '../platform/run.ts';
 import { GitSource } from '../sources/git.ts';
 import { BrewTool } from '../tools/homebrew.ts';
@@ -33,6 +34,7 @@ const deps: Deps = {
   run,
   places: at,
   system: `macOS ${process.argv[3] ?? ''}`.trim(),
+  lang: isLang(process.argv[4]) ? process.argv[4] : 'en',
   tools: [
     new NodeTool(at, env),
     new JavaTool(at, run),
