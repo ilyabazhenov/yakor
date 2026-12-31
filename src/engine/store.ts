@@ -156,13 +156,20 @@ export class Store {
     } catch {
       /* ниже */
     }
+    // Файл не трогаем, пока человек не решил: иначе следующий запуск счёл бы Yakor новым и убрал настройки.
     this.damaged = true;
-    // Нечитаемое откладываем, а не затираем: по нему можно разобраться.
-    renameSync(this.file, `${this.file}.${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}.bad`);
     return empty();
+  }
+  /** Человек решил начать заново. Нечитаемое откладываем, а не затираем: по нему можно разобраться. */
+  reset(): void {
+    if (existsSync(this.file))
+      renameSync(this.file, `${this.file}.${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}.bad`);
+    this.damaged = false;
+    this.save();
   }
 
   save(): void {
+    if (this.damaged) return;
     // История не растёт бесконечно.
     this.state.events = this.state.events.slice(0, 500);
     writeAtomic(this.file, `${JSON.stringify(this.state, null, 1)}\n`);

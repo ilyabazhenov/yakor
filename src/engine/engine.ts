@@ -911,8 +911,7 @@ export class Engine {
   }
   /** Человек решил начать заново после нечитаемого файла. */
   async reset(): Promise<Outcome> {
-    this.store.damaged = false;
-    this.store.save();
+    this.store.reset();
     await this.check();
     return { ok: true };
   }

@@ -4,6 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -276,6 +277,16 @@ describe.concurrent('поломка и возврат', () => {
     expect(row(e, c.fp)).toEqual(ALL);
     expect(mac.read('.yakor/env.sh')).toContain('NODE_EXTRA');
     expect(statSync(join(mac.home, 'data')).mode & 0o777).toBe(0o700);
+    // Закрыли, не решив: и следующий запуск ничего не трогает.
+    const third = mac.engine();
+    await third.start();
+    await third.check();
+    expect(third.snapshot().damaged).toBe(true);
+    expect(mac.read('.yakor/env.sh')).toContain('NODE_EXTRA');
+    await third.reset();
+    expect(third.snapshot()).toMatchObject({ damaged: false, certs: [] });
+    expect(readdirSync(join(mac.home, 'data')).filter((f) => f.endsWith('.bad'))).toHaveLength(1);
+    expect(mac.chain.has(c.fp)).toBe(true);
   });
 });
 

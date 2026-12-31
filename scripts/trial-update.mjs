@@ -20,11 +20,22 @@ async function build() {
     stdio: 'inherit',
     env: { ...process.env, YAKOR_TRIAL_KEYS: JSON.stringify([ours.open]) },
   });
+  // Из командной строки раздел публикации не заменить, только дополнить, поэтому свой файл настроек.
+  const config = join(root, 'builder.yml');
+  writeFileSync(
+    config,
+    readFileSync('electron-builder.yml', 'utf8').replace(
+      /^publish:[\s\S]*/m,
+      `publish:\n  provider: generic\n  url: http://127.0.0.1:${PORT}\n`,
+    ),
+  );
   const one = (v) =>
     new Promise((ok, no) => {
       const p = spawn(
         'node_modules/.bin/electron-builder',
         [
+          '--config',
+          config,
           '--mac',
           'zip',
           '--publish',
@@ -34,8 +45,6 @@ async function build() {
           '-c.mac.notarize=false',
           '-c.mac.timestamp=none',
           `-c.extraMetadata.version=${v}`,
-          '-c.publish.provider=generic',
-          `-c.publish.url=http://127.0.0.1:${PORT}`,
         ],
         { stdio: ['ignore', 'ignore', 'inherit'] },
       );
