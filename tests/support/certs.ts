@@ -50,9 +50,10 @@ export function make(o: Options = {}): Made {
     ssl('req', '-new', '-key', 'k', '-config', 'c.cnf', '-out', 'r');
     const [a, b] = o.days ?? [stamp(-1), stamp(400)];
     writeFileSync(at('i'), '');
+    // Пути относительные: в файле настроек openssl обратная черта Windows пропадает.
     writeFileSync(
       at('ca.cnf'),
-      `[ca]\ndefault_ca=d\n[d]\ndatabase=${at('i')}\nnew_certs_dir=${dir}\nrand_serial=yes\ndefault_md=sha256\npolicy=p\nunique_subject=no\nemail_in_dn=no\n[p]\ncommonName=supplied\n`,
+      `[ca]\ndefault_ca=d\n[d]\ndatabase=i\nnew_certs_dir=.\nrand_serial=yes\ndefault_md=sha256\npolicy=p\nunique_subject=no\nemail_in_dn=no\n[p]\ncommonName=supplied\n`,
     );
     if (o.by) {
       writeFileSync(at('bk'), o.by.key);

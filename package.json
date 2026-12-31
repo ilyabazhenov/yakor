@@ -6,6 +6,7 @@
   "productName": "Yakor",
   "description": "Ставит корневые сертификаты компании из репозитория и учит инструменты разработчика им доверять",
   "author": "ilyabazhenov",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/ilyabazhenov/yakor.git"

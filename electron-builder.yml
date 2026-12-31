@@ -8,6 +8,11 @@ files:
   - package.json
   - '!node_modules'
   - '!**/*.map'
+  - '!dist/LICENSES.yakor.txt'
+# Лицензии лежат рядом с программой, чтобы их можно было открыть.
+extraResources:
+  - from: dist/LICENSES.yakor.txt
+    to: LICENSES.yakor.txt
 asar:
   smartUnpack: false
 npmRebuild: false

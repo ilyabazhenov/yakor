@@ -63,7 +63,7 @@ describe.concurrent('согласие', () => {
     expect([mac.chain.size, mac.read('.yakor/node.pem'), mac.read('.zshenv')]).toEqual([0, '', '']);
     expect(existsSync(join(mac.home, 'data/pending.json'))).toBe(false);
   });
-  it('окно с паролем можно снять из Yakor', async () => {
+  it('окно с паролем можно снять из Yakor', async ({ expect }) => {
     const mac = new Mac();
     const e = mac.engine();
     const c = cert('Root');

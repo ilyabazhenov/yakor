@@ -247,7 +247,7 @@ describe.concurrent('когда не всё в порядке', () => {
     await wait;
     expect(await e.undo(id)).toMatchObject({ ok: true });
   });
-  it('выход дописывает начатое, а новое и долгую проверку не ждёт', async () => {
+  it('выход дописывает начатое, а новое и долгую проверку не ждёт', async ({ expect }) => {
     const mac = new Mac();
     const e = mac.engine();
     const c = cert('A');

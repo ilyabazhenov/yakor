@@ -37,7 +37,8 @@ const INSIDE = [
   /^package\.json$/,
 ];
 const RESOURCES =
-  /^(app\.asar|app-update\.yml|icon\.icns|(ru|en|en_GB)\.lproj|LICENSES?\.(electron\.txt|chromium\.html))$/;
+  /^(app\.asar|app-update\.yml|icon\.icns|(ru|en|en_GB)\.lproj|LICENSES?\.(electron\.txt|chromium\.html|yakor\.txt))$/;
+const LICENSES = ['LICENSE.electron.txt', 'LICENSES.chromium.html', 'LICENSES.yakor.txt'];
 const walk = (d) =>
   readdirSync(d, { withFileTypes: true }).flatMap((e) =>
     e.isSymbolicLink() ? [] : e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)],
@@ -57,6 +58,7 @@ export async function problems(app, { signed = true } = {}) {
   for (const f of listPackage(asar).map((x) => x.slice(1)))
     if (!INSIDE.some((r) => r.test(f))) bad.push(`лишний файл в app.asar: ${f}`);
   for (const f of readdirSync(res)) if (!RESOURCES.test(f)) bad.push(`лишний файл в Resources: ${f}`);
+  for (const f of LICENSES) if (!existsSync(join(res, f))) bad.push(`нет лицензий: ${f}`);
   const dir = mkdtempSync(join(tmpdir(), 'yakor-asar-'));
   try {
     extractAll(asar, dir);
