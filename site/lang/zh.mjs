@@ -96,9 +96,10 @@ export default {
   'Send to my Mac': '发送到我的 Mac',
   'Signed with Developer ID, notarized by Apple': '使用 Developer ID 签名，经 Apple 公证',
   'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon': '免费开源，适用于搭载 Apple 芯片的 Mac',
-  'Make npm, Java and\u00a0Python trust your company certificates': '让 npm、Java 和 Python 信任你公司的证书',
-  'An internal site opens in Safari, but <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.':
-    '内部网站在 Safari 中能打开，<code>npm install</code> 却报证书错误？Yakor 从公司的仓库获取证书，添加到你 Mac 上的各个工具，并在证书丢失时及时发现。',
+  'Make your browser, npm, Java and\u00a0Python trust company certificates':
+    '让浏览器、npm、Java 和 Python 信\u2060任你公司的证书',
+  'An internal site won’t open, and <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.':
+    '内部网站打不开，<code>npm install</code> 也报证书错误？Yakor 从公司的仓库获取证书，添加到你 Mac 上的各个工具，并在证书丢失时及时发现。',
   'Code on GitHub': 'GitHub 上的代码',
   'One person adds\u00a0it, everyone gets\u00a0it': '一个人添加，所有人都能用',
   'Your company issues a new certificate. The team has five developers, each with all of these tools.':

@@ -2,9 +2,9 @@
 
 English · [Русский](README.ru.md)
 
-A macOS app that installs your company root certificates and gets developer tools to trust them.
+A macOS app that installs your company root certificates and gets your browser and developer tools to trust them.
 
-An internal site opens in Safari, but `npm install`, Maven or `requests` fail with a certificate error: every tool keeps its own trust list. Yakor takes the certificates from your company repository, installs them everywhere once you agree, and repairs them when an update resets something.
+An internal site won’t open in the browser, and `npm install`, Maven or `requests` fail with a certificate error. Adding the certificate to the keychain fixes only the browser: Node.js, Java and Python keep their own trust lists. Yakor takes the certificates from your company repository, installs them everywhere once you agree, and repairs them when an update resets something.
 
 > This is an early version. It needs a Mac with Apple silicon.
 
@@ -19,13 +19,13 @@ An internal site opens in Safari, but `npm install`, Maven or `requests` fail wi
 | uv                               | Turns on the keychain                                                                 |
 | Homebrew (`wget`, Ruby, PHP)     | Appends the certificates to `cert.pem`                                                |
 
-- The source is a repository on GitHub, Bitbucket or your own server. Yakor reads it with your Git and never asks for passwords. You can also add a certificate from a file.
+- Certificates come from a repository on GitHub, Bitbucket or your own server. Yakor reads it with your Git and never asks for passwords. You can also add a certificate from a file.
 - Every hour and after sleep it checks that the trust is still in place. It shows what broke and fixes it with one button.
 - Every action on certificates and tools can be undone. Yakor removes only what it added: certificates from MDM and your own settings stay.
 
 ## Consent
 
-A root certificate is the right to vouch for any site. So Yakor installs nothing on its own: you enter the fingerprint from your company security portal, and the Install button works only if it matches. The fingerprint in the repository itself will not do: whoever swaps the certificate can swap that too.
+A root certificate is the right to vouch for any site. So Yakor installs nothing on its own: you enter the fingerprint from your company security portal, and the Install button works only if it matches. Yakor doesn’t show the certificate’s own fingerprint before installation, and warns you when the two differ. The fingerprint in the repository itself will not do: whoever swaps the certificate can swap that too.
 
 ## Good to know
 
@@ -42,7 +42,7 @@ Yakor contacts only the repositories you connect, the sites you add for checking
 
 ## Uninstall
 
-1. In Settings, choose “Remove everything Yakor has done”. macOS asks for your password because the certificates leave the keychain.
+1. Go to Settings → Removal → “Remove everything”. macOS asks for your password because the certificates leave the keychain.
 2. Drag the app to the Trash.
 
 If you trash the app right away, the terminal keeps working, but your Mac keeps trusting the certificates. The easiest way out is to install Yakor again: it finds its own changes by the marks in your tools and removes them. A Mac without Node.js, Java, Python and Homebrew has no such marks, so delete the certificate in Keychain Access yourself. To clean up everything by hand, remove:

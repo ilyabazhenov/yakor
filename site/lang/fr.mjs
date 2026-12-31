@@ -99,10 +99,10 @@ export default {
   'Signed with Developer ID, notarized by Apple': 'Signée avec Developer ID, authentifiée par Apple',
   'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon':
     'Gratuite et open source. Pour Mac avec puce Apple',
-  'Make npm, Java and\u00a0Python trust your company certificates':
-    'Pour que npm, Java et Python fassent confiance aux certificats de votre entreprise',
-  'An internal site opens in Safari, but <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.':
-    'Un site interne s’ouvre dans Safari, mais <code>npm install</code> échoue avec une erreur de certificat\u00a0? Yakor prend les certificats dans le dépôt de votre entreprise, les ajoute aux outils de votre Mac et détecte leur disparition.',
+  'Make your browser, npm, Java and\u00a0Python trust company certificates':
+    'Pour que le navigateur, npm, Java et Python fassent confiance aux certificats de votre entreprise',
+  'An internal site won’t open, and <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.':
+    'Un site interne ne s’ouvre pas et <code>npm install</code> échoue avec une erreur de certificat\u00a0? Yakor prend les certificats dans le dépôt de votre entreprise, les ajoute aux outils de votre Mac et détecte leur disparition.',
   'Code on GitHub': 'Code sur GitHub',
   'One person adds\u00a0it, everyone gets\u00a0it': 'Une personne l’ajoute, toute l’équipe le reçoit',
   'Your company issues a new certificate. The team has five developers, each with all of these tools.':

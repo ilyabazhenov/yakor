@@ -18,8 +18,8 @@ export const HOME = {
 /** Заголовок страницы и картинки для ссылок. */
 export const headline = (t) =>
   t(
-    'Чтобы npm, Java и\u00a0Python доверяли сертификатам компании',
-    'Make npm, Java and\u00a0Python trust your company certificates',
+    'Чтобы браузер, npm, Java и\u00a0Python доверяли сертификатам компании',
+    'Make your browser, npm, Java and\u00a0Python trust company certificates',
   );
 
 export function home(lang, up, fixes) {
@@ -186,7 +186,7 @@ export function home(lang, up, fixes) {
 
   return `<section class="hero"><div>
 <h1>${headline(t)}</h1>
-<p class="lead">${t('Внутренний сайт открывается в Safari, а <code>npm install</code> падает с ошибкой сертификата? Yakor возьмёт сертификаты из репозитория компании, поставит их в инструменты на вашем Mac и заметит, если они слетят.', 'An internal site opens in Safari, but <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.')}</p>
+<p class="lead">${t('Внутренний сайт не открывается, а <code>npm install</code> падает с ошибкой сертификата? Yakor возьмёт сертификаты из репозитория компании, поставит их в инструменты на вашем Mac и заметит, если они слетят.', 'An internal site won’t open, and <code>npm install</code> fails with a certificate error? Yakor takes the certificates from your company repository, adds them to the tools on your Mac and notices if they get reset.')}</p>
 ${cta(t)}</div>${term}</section>
 <section><h2>${t('Один добавил\u00a0— получили все', 'One person adds\u00a0it, everyone gets\u00a0it')}</h2><p class="lead">${t('Компания выпустила новый сертификат. В команде пять разработчиков, у каждого стоят все эти инструменты.', 'Your company issues a new certificate. The team has five developers, each with all of these tools.')}</p>${team}</section>
 <section class="band"><h2>${t('Ставит только то, что вы проверили', 'Installs only what you have checked')}</h2><div class="how">${steps}${check}</div></section>
