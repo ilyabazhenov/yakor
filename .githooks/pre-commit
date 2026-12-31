@@ -1,0 +1,4 @@
+#!/bin/sh
+# Нет node или скрипта: действия нет. Непроверенное не пропускаем.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+exec node "$(git rev-parse --show-toplevel)/scripts/leaks.mjs"

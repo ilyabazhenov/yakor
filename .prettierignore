@@ -1,0 +1,10 @@
+dist
+release
+node_modules
+package-lock.json
+src/renderer/kit
+docs/mockups
+docs/features
+scripts/leaks.mjs
+scripts/probe
+test-results

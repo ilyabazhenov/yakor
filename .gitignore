@@ -1,0 +1,21 @@
+node_modules/
+dist/
+release/
+coverage/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+.env*
+
+# Сертификаты и ключи не хранятся здесь никогда, даже тестовые: тесты создают их сами
+*.pem
+*.cer
+*.crt
+*.der
+*.p12
+*.pfx
+*.p7b
+*.key
+*.jks
+*.keystore
