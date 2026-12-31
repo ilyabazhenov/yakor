@@ -1,5 +1,5 @@
 import { _electron, test as base, type ElectronApplication, type Page } from '@playwright/test';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -36,7 +36,9 @@ export const test = base.extend<{ open: (scene: string, env?: Record<string, str
       all.push({ app, dirs: [data, known.home] });
       const order = async (what: string) => {
         const f = join(data, 'order');
-        writeFileSync(f, what);
+        // Файл появляется сразу с командой: пустой движок прочитал бы и удалил, а команда пропала бы.
+        writeFileSync(`${f}.new`, what);
+        renameSync(`${f}.new`, f);
         while (existsSync(f)) await new Promise((ok) => setTimeout(ok, 20));
         await new Promise((ok) => setTimeout(ok, 60));
       };

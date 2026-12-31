@@ -230,7 +230,7 @@ test('пока идёт установка, окно согласия не за�
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.send('go', 'log'));
   await expect(page.getByRole('dialog').getByRole('heading').first()).toHaveText(title!);
   await page.getByRole('button', { name: 'Отменить' }).click();
-  await expect(page.getByText('Вы не подтвердили установку')).toBeVisible();
+  await expect(page.getByText('Вы отменили установку')).toBeVisible();
 });
 
 test('после исправления фокус переходит на заголовок', async ({ open }) => {

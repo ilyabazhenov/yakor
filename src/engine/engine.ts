@@ -493,7 +493,8 @@ export class Engine {
       } catch (e) {
         // Отмена разошлась с паролем на мгновение: доверие уже записано, и молчать об этом нельзя.
         if (this.s.owned[KEYCHAIN]?.includes(fp)) return no('late', say('no.late', { cert }));
-        if (e instanceof Cancelled) return no('cancelled', say('no.install'));
+        // Окно macOS снял сам Yakor по просьбе человека: это его отмена, а не отказ в macOS.
+        if (e instanceof Cancelled) return no('cancelled', say(ask.off ? 'no.cancelled' : 'no.install'));
         return no('failed', reason(e));
       }
     }

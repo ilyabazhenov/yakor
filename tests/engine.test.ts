@@ -57,7 +57,8 @@ describe.concurrent('согласие', () => {
     const c = cert('Root');
     await add(e, c, false);
     mac.deny = true;
-    expect(await e.approve(c.fp, c.fp)).toMatchObject({ ok: false, code: 'cancelled' });
+    const text = 'Вы не подтвердили установку в macOS. Ничего не изменилось';
+    expect(await e.approve(c.fp, c.fp)).toMatchObject({ ok: false, code: 'cancelled', text });
     expect(e.snapshot().certs[0]).toMatchObject({ decision: 'wait' });
     expect([mac.chain.size, mac.read('.yakor/node.pem'), mac.read('.zshenv')]).toEqual([0, '', '']);
     expect(existsSync(join(mac.home, 'data/pending.json'))).toBe(false);
@@ -72,7 +73,9 @@ describe.concurrent('согласие', () => {
     await expect.poll(() => mac.calls.some((x) => x[1] === 'add-trusted-cert')).toBe(true);
     expect(e.snapshot().busy).toMatchObject({ what: 'install', human: true });
     e.cancelInstall();
-    expect(await wait).toMatchObject({ code: 'cancelled' });
+    // Отказался человек в Yakor, а не в macOS: слова те же, что и при отмене до появления окна.
+    expect(await wait).toMatchObject({ code: 'cancelled', text: 'Вы отменили установку. Ничего не изменилось' });
+    expect([mac.chain.size, e.snapshot().certs[0]!.decision]).toEqual([0, 'wait']);
   });
   it('отмена до появления окна macOS не теряется', async () => {
     const mac = new Mac();
