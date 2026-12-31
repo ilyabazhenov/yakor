@@ -10,6 +10,10 @@ export const SITE = `${HOST}/`;
 export const REPO = 'https://github.com/ilyabazhenov/yakor';
 /** Имя без версии: `scripts/release.mjs` кладёт в каждый выпуск такую копию. */
 export const DOWNLOAD = `${REPO}/releases/latest/download/Yakor.dmg`;
+/** Вышел ли первый выпуск. Пока нет, сайт не предлагает скачать и не обещает подпись Apple. После выпуска поставить `true`. */
+export const RELEASED = false;
+/** Обе версии текста собираются всегда: так перевод не потеряется до переключения. */
+export const released = (after, before) => (RELEASED ? after : before);
 
 export const ic = (n) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON_PATHS[n]}"/></svg>`;
 export const picture = (name) => readFileSync(join(root, `build/${name}.svg`), 'utf8').trim();
@@ -23,8 +27,12 @@ export const doc = (lang, name, hash = '') =>
   `${REPO}/blob/main/${lang.id !== 'ru' ? name : name.replace(/\.md$/, '.ru.md')}${hash}`;
 
 export function cta(t, { code = true } = {}) {
-  return `<div class="cta"><a class="btn not-phone" href="${DOWNLOAD}">${ic('download')}${t('Скачать для Mac', 'Download for Mac')}</a><button class="btn only-phone" type="button" data-share data-done="${t('Ссылка скопирована', 'Link copied')}">${ic('share')}<span>${t('Отправить себе на Mac', 'Send to my Mac')}</span></button>${code ? `<a class="btn is-quiet" href="${REPO}">${t('Код на GitHub', 'Code on GitHub')}</a>` : ''}</div>
-<ul class="fine"><li>${ic('shield')}${t('Подписано Developer ID, проверено Apple', 'Signed with Developer ID, notarized by Apple')}</li><li>${ic('code')}${t('Бесплатно, с открытым кодом. Для\u00a0Mac с\u00a0Apple\u00a0silicon или\u00a0Intel', 'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon or\u00a0Intel')}</li></ul>`;
+  const get = `<div class="cta"><a class="btn not-phone" href="${DOWNLOAD}">${ic('download')}${t('Скачать для Mac', 'Download for Mac')}</a><button class="btn only-phone" type="button" data-share data-done="${t('Ссылка скопирована', 'Link copied')}">${ic('share')}<span>${t('Отправить себе на Mac', 'Send to my Mac')}</span></button>${code ? `<a class="btn is-quiet" href="${REPO}">${t('Код на GitHub', 'Code on GitHub')}</a>` : ''}</div>`;
+  const wait = `<div class="cta"><a class="btn" href="${REPO}">${t('Скоро. Следить на GitHub', 'Coming soon. Follow on GitHub')}</a></div>`;
+  const signed = `<li>${ic('shield')}${t('Подписано Developer ID, проверено Apple', 'Signed with Developer ID, notarized by Apple')}</li>`;
+  const soon = `<li>${ic('download')}${t('Первый выпуск готовится', 'The first release is on its way')}</li>`;
+  return `${released(get, wait)}
+<ul class="fine">${released(signed, soon)}<li>${ic('code')}${t('Бесплатно, с открытым кодом. Для\u00a0Mac с\u00a0Apple\u00a0silicon или\u00a0Intel', 'Free and open source. For\u00a0Macs with\u00a0Apple\u00a0silicon or\u00a0Intel')}</li></ul>`;
 }
 
 /** Только свои файлы: ни чужих скриптов, ни счётчиков. Заголовком на GitHub Pages это не задать. */

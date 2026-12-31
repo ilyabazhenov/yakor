@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { inDir, ownWords } from '../scripts/leaks.mjs';
 import { buildSite } from './build.mjs';
-import { DOWNLOAD, HOST, root } from './parts.mjs';
+import { DOWNLOAD, HOST, RELEASED, root } from './parts.mjs';
 
 process.chdir(root);
 const BRANCH = 'gh-pages';
@@ -45,8 +45,10 @@ if (process.argv[2] !== 'push') {
 if (git(['status', '--porcelain'])) stop('есть незакоммиченные изменения');
 git(['fetch', '--quiet', 'origin']);
 if (git(['rev-parse', 'HEAD']) !== git(['rev-parse', 'origin/main'])) stop('эта версия ещё не в main на GitHub');
-// Кнопка «Скачать» есть на каждой странице: без выпуска она ведёт в никуда.
-if (!(await fetch(DOWNLOAD, { method: 'HEAD' })).ok) stop(`нет файла ${DOWNLOAD}`);
+// С выпуском кнопка «Скачать» есть на главной: без файла она ведёт в никуда. А забытое «Скоро» прячет готовый выпуск.
+const { ok, status } = await fetch(DOWNLOAD, { method: 'HEAD' });
+if (!ok && (RELEASED || status !== 404)) stop(`нет файла ${DOWNLOAD}, ответ ${status}`);
+if (ok && !RELEASED) stop('выпуск уже есть, поставьте RELEASED = true в site/parts.mjs');
 
 const tmp = mkdtempSync(join(tmpdir(), 'yakor-site-'));
 try {

@@ -1,7 +1,7 @@
 // Страницы об ошибках: сначала ручное решение, потом Yakor. Тексты стоят парами: русский, английский.
 // Каждую команду перед правкой выполняем на одноразовом корне. Дата проверки видна внизу страницы.
 import { speak } from './lang.mjs';
-import { markSmall } from './parts.mjs';
+import { markSmall, released } from './parts.mjs';
 
 const CHECKED = '2026-12-31';
 // Слова с дефисом не рвём на переносе строки: `-cacerts` и `company-root.pem` должны читаться целиком.
@@ -258,7 +258,7 @@ export function fix(page, lang, up) {
 <ul class="plain">${x.still.map((s) => `<li>${s}</li>`).join('')}</ul>
 <h2>${t('Не отключайте проверку', 'Do not turn the checks off')}</h2>
 <p>${x.never}</p>
-<aside class="offer">${markSmall}<div><h2>${t('Или поручите это Yakor', 'Or let Yakor do it')}</h2><p>${t('Он добавит сертификат компании в Node.js, Java, Python и Homebrew сразу и заметит, если обновление его сбросит. Приложение для Mac, бесплатное, с открытым кодом.', 'It adds your company certificate to Node.js, Java, Python and Homebrew at once and notices if an update resets it. A free, open source Mac app.')}${x.limit ? ` ${x.limit}` : ''}</p><div class="cta"><a class="btn" href="${home}">${t('Посмотреть Yakor', 'See how Yakor works')}</a></div></div></aside>
+<aside class="offer">${markSmall}<div><h2>${released(t('Или поручите это Yakor', 'Or let Yakor do it'), t('Скоро это сделает Yakor', 'Soon Yakor will do it for you'))}</h2><p>${t('Он добавит сертификат компании в Node.js, Java, Python и Homebrew сразу и заметит, если обновление его сбросит. Приложение для Mac, бесплатное, с открытым кодом.', 'It adds your company certificate to Node.js, Java, Python and Homebrew at once and notices if an update resets it. A free, open source Mac app.')}${x.limit ? ` ${x.limit}` : ''}</p><div class="cta"><a class="btn" href="${home}">${t('Посмотреть Yakor', 'See how Yakor works')}</a></div></div></aside>
 <h2>${t('Та же ошибка в других инструментах', 'The same problem in other tools')}</h2>
 <ul class="more">${more.join('')}</ul>
 <p class="fine">${t('Команды проверены: {date}', 'Commands checked: {date}').replace('{date}', checked)}</p>

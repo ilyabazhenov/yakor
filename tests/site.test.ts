@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const HOST = 'https://yakor.dev/';
 const generator = '../site/build.mjs';
 const languages = '../site/lang.mjs';
+const parts = '../site/parts.mjs';
 type Lang = { id: string; dir: string; tag: string; words?: Record<string, string> };
 let langs: Lang[] = [];
 let used = new Set<string>();
@@ -78,6 +79,18 @@ describe('сайт', () => {
       seen.add(title).add(about);
     }
     expect(seen.size).toBe(pages.size * 2);
+  });
+  it('до первого выпуска не предлагает скачать и не обещает подпись, после — предлагает', async () => {
+    const { RELEASED, DOWNLOAD } = (await import(parts)) as {
+      RELEASED: boolean;
+      DOWNLOAD: string;
+    };
+    for (const l of langs) {
+      const html = pages.get(l.dir)!;
+      expect(html.includes(DOWNLOAD), l.id).toBe(RELEASED);
+      expect(html.includes('spctl'), l.id).toBe(RELEASED);
+    }
+    if (!RELEASED) for (const [at, html] of pages) expect(html, at).not.toContain('/releases/');
   });
   it('страница 404 работает на любой глубине', () => {
     const html = readFileSync(join(out, '404.html'), 'utf8');

@@ -208,4 +208,14 @@ export default {
     '<code>verify=False</code> supprime l’erreur, et la protection avec elle\u00a0: toute personne située entre vous et le serveur peut lire et modifier le trafic, mots de passe compris.',
   'In Python it sets up <code>requests</code> and the AWS CLI. Other libraries still need <code>SSL_CERT_FILE</code>.':
     'Pour Python, Yakor configure <code>requests</code> et l’AWS CLI. Les autres bibliothèques ont toujours besoin de <code>SSL_CERT_FILE</code>.',
+  // До первого выпуска, см. RELEASED в site/parts.mjs
+  'Coming soon. Follow on GitHub': 'Bientôt. Suivre sur GitHub',
+  'The first release is on its way': 'La première version est en préparation',
+  'When can I download Yakor?': 'Quand pourrai-je télécharger Yakor\u00a0?',
+  'The first release is on its way. It will appear on GitHub, signed with Developer ID and notarized by Apple. To hear about it, open the repository and choose Watch, Custom, Releases.':
+    'La première version est en préparation. Elle paraîtra sur GitHub, signée avec Developer ID et authentifiée par Apple. Pour en être informé, ouvrez le dépôt et choisissez Watch, Custom, Releases.',
+  'Yakor is coming soon': 'Yakor arrive bientôt',
+  'The first release will appear on GitHub. You can already read the code there.':
+    'La première version paraîtra sur GitHub. Le code y est déjà consultable.',
+  'Soon Yakor will do it for you': 'Bientôt, Yakor le fera pour vous',
 };

@@ -205,4 +205,14 @@ export default {
     '<code>verify=False</code> 会消除错误，也会去掉保护：你与服务器之间的任何人都能读取和修改流量，包括密码。',
   'In Python it sets up <code>requests</code> and the AWS CLI. Other libraries still need <code>SSL_CERT_FILE</code>.':
     '在 Python 方面，它会设置 <code>requests</code> 和 AWS CLI。其他库仍然需要 <code>SSL_CERT_FILE</code>。',
+  // До первого выпуска, см. RELEASED в site/parts.mjs
+  'Coming soon. Follow on GitHub': '即将推出，在 GitHub 上关注',
+  'The first release is on its way': '首个版本正在准备中',
+  'When can I download Yakor?': '什么时候可以下载 Yakor？',
+  'The first release is on its way. It will appear on GitHub, signed with Developer ID and notarized by Apple. To hear about it, open the repository and choose Watch, Custom, Releases.':
+    '首个版本正在准备中，将在 GitHub 上发布，使用 Developer ID 签名并经 Apple 公证。想收到通知，请打开仓库并选择 Watch, Custom, Releases。',
+  'Yakor is coming soon': 'Yakor 即将推出',
+  'The first release will appear on GitHub. You can already read the code there.':
+    '首个版本将在 GitHub 上发布，代码现在就可以在那里阅读。',
+  'Soon Yakor will do it for you': '很快 Yakor 就能替你完成',
 };

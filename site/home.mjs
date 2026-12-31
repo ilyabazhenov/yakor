@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { speak } from './lang.mjs';
-import { cta, doc, ic, mark } from './parts.mjs';
+import { cta, doc, ic, mark, released } from './parts.mjs';
 
 export const HOME = {
   ru: [
@@ -151,13 +151,22 @@ export function home(lang, up, fixes) {
         'On your security portal or company wiki. The one in the repository will not do: whoever swaps the certificate can swap that too.',
       ),
     ],
-    [
-      t('Как убедиться, что файл настоящий?', 'How do I know the download is genuine?'),
-      t(
-        'macOS сама проверит подпись разработчика и отметку Apple при первом запуске. Проверить вручную: <code>spctl -a -vv /Applications/Yakor.app</code>, в ответе будет <code>Notarized Developer ID</code>.',
-        'macOS checks the developer signature and Apple’s notarization on first launch. To check yourself, run <code>spctl -a -vv /Applications/Yakor.app</code> and look for <code>Notarized Developer ID</code>.',
-      ),
-    ],
+    released(
+      [
+        t('Как убедиться, что файл настоящий?', 'How do I know the download is genuine?'),
+        t(
+          'macOS сама проверит подпись разработчика и отметку Apple при первом запуске. Проверить вручную: <code>spctl -a -vv /Applications/Yakor.app</code>, в ответе будет <code>Notarized Developer ID</code>.',
+          'macOS checks the developer signature and Apple’s notarization on first launch. To check yourself, run <code>spctl -a -vv /Applications/Yakor.app</code> and look for <code>Notarized Developer ID</code>.',
+        ),
+      ],
+      [
+        t('Когда можно будет скачать Yakor?', 'When can I download Yakor?'),
+        t(
+          'Первый выпуск готовится. Он появится на GitHub с подписью Developer ID и проверкой Apple. Чтобы узнать о нём, откройте репозиторий и выберите Watch, Custom, Releases.',
+          'The first release is on its way. It will appear on GitHub, signed with Developer ID and notarized by Apple. To hear about it, open the repository and choose Watch, Custom, Releases.',
+        ),
+      ],
+    ),
     [
       t('Чем Java отличается от остальных?', 'What is different about Java?'),
       t(
@@ -182,7 +191,7 @@ export function home(lang, up, fixes) {
 <p class="lbl">${t('Отпечаток из репозитория', 'Fingerprint in the repository')}</p><div class="good">${cells(FP)}</div><div class="bad">${cells(BAD)}</div>
 <p class="lbl">${t('Отпечаток с портала безопасности', 'Fingerprint on the security portal')}</p>${cells(FP)}
 <div class="foot"><p class="good">${ic('check')}${t('Отпечатки совпали', 'Fingerprints match')}</p><p class="bad">${ic('alert')}${t('Отпечатки разные. Установить нельзя', 'They differ. Cannot be installed')}</p><span class="fakebtn">${t('Установить', 'Install')}</span></div></div>`;
-  const end = `<section class="end band">${mark}<h2>${t('Поставьте Yakor на свой Mac', 'Install Yakor on your Mac')}</h2><p class="lead">${t('Подключите репозиторий и сверьте отпечаток. Инструменты он настроит сам.', 'Connect the repository and check the fingerprint. Yakor sets up the tools.')}</p>${cta(t, { code: false })}</section>`;
+  const end = `<section class="end band">${mark}<h2>${released(t('Поставьте Yakor на свой Mac', 'Install Yakor on your Mac'), t('Yakor скоро выйдет', 'Yakor is coming soon'))}</h2><p class="lead">${released(t('Подключите репозиторий и сверьте отпечаток. Инструменты он настроит сам.', 'Connect the repository and check the fingerprint. Yakor sets up the tools.'), t('Первый выпуск появится на GitHub. Код там можно прочитать уже сейчас.', 'The first release will appear on GitHub. You can already read the code there.'))}</p>${cta(t, { code: false })}</section>`;
 
   return `<section class="hero"><div>
 <h1>${headline(t)}</h1>
