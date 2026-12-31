@@ -1,5 +1,5 @@
 import type { AppUpdater, UpdateInfo } from 'electron-updater';
-import { check, type Release } from '../core/release.ts';
+import { check, newer, type Release } from '../core/release.ts';
 import type { UpdateView } from '../shared/bridge.ts';
 import { UPDATE_KEYS } from '../shared/update-keys.ts';
 
@@ -61,7 +61,8 @@ export class Updates {
     const system = u.isUpdateSupported?.bind(u);
     // Это описание потом и скачивают, поэтому проверка стоит здесь. Отказ — ошибка, а не «обновлений нет».
     u.isUpdateSupported = async (info: UpdateInfo) => {
-      if (!this.isNew(info.version)) return true;
+      // Более старую и ту же версию отсеет сам electron-updater: это не подделка.
+      if (info.version === d.version || newer(d.version, info.version)) return true;
       try {
         this.release = check(
           info as unknown as Record<string, unknown>,
@@ -87,9 +88,6 @@ export class Updates {
     u.on('download-progress', (p) => this.put({ percent: Math.floor(p.percent) }));
     u.on('update-downloaded', () => this.put({ phase: 'ready' }));
     u.on('error', (e) => this.fail(e));
-  }
-  private isNew(v: string): boolean {
-    return v !== this.d.version;
   }
   private put(p: Partial<UpdateView>): void {
     this.view = { ...this.view, ...p };

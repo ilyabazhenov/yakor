@@ -1,7 +1,7 @@
 /** Точка входа движка: отдельный процесс, чтобы `keytool` и `git` не подвешивали окно. */
-import { existsSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { release } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { Keychain } from '../platform/mac/keychain.ts';
 import { systemRoots } from '../platform/mac/roots.ts';
 import { ShellEnv } from '../platform/mac/shell-env.ts';
@@ -16,6 +16,7 @@ import { UvTool } from '../tools/uv.ts';
 import { Engine, type Deps } from './engine.ts';
 import { serve, type Port } from './serve.ts';
 import { Store } from './store.ts';
+import { watching } from './watching.ts';
 
 const data = process.argv[2];
 if (!data) throw new Error('Нет папки для данных');
@@ -41,24 +42,4 @@ const deps: Deps = {
 };
 const engine: Engine = new Engine(deps);
 
-let watchers: FSWatcher[] = [];
-let later: ReturnType<typeof setTimeout> | undefined;
-/** Следим за папками, а не за файлами: при замене файла прежний наблюдатель слепнет. */
-function follow(): void {
-  for (const w of watchers) w.close();
-  watchers = engine.watched().flatMap((file) => {
-    try {
-      return [
-        watch(dirname(file), (_, name) => {
-          if (name !== basename(file) || engine.working) return;
-          // Homebrew пишет файлы пачкой: ждём, пока уляжется.
-          clearTimeout(later);
-          later = setTimeout(() => void engine.check({ sources: false, sites: false }).then(follow), 4000);
-        }),
-      ];
-    } catch {
-      return [];
-    }
-  });
-}
-serve(engine, deps, (process as unknown as { parentPort: Port }).parentPort, follow);
+serve(engine, deps, (process as unknown as { parentPort: Port }).parentPort, watching(engine));

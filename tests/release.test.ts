@@ -39,7 +39,12 @@ function signed(secret = ours.secret, keys = KEYS): Record<string, unknown> {
 
 describe('описание выпуска', () => {
   it('подходит с рабочим и запасным ключом, dmg в нём нет', () => {
-    for (const k of [ours, spare]) expect(check(signed(k.secret), now, KEYS)).toMatchObject({ version: '0.2.0', file: 'Yakor-0.2.0-arm64.zip', size: 100 });
+    for (const k of [ours, spare])
+      expect(check(signed(k.secret), now, KEYS)).toMatchObject({
+        version: '0.2.0',
+        file: 'Yakor-0.2.0-arm64.zip',
+        size: 100,
+      });
   });
   it('любая правка ломает подпись', () => {
     const good = signed();
@@ -61,24 +66,38 @@ describe('описание выпуска', () => {
     expect(() => check(good, now, [])).toThrow('подпись');
   });
   it('старую и ту же версию не берёт, даже подписанную', () => {
-    for (const version of ['0.2.0', '0.10.0', '1.0.0']) expect(() => check(signed(), { ...now, version }, KEYS)).toThrow('не новее');
-    expect([newer('0.10.0', '0.9.9'), newer('1.0.0', '1.0.0'), newer('1.0.0-beta.1', '0.1.0')]).toEqual([true, false, false]);
+    for (const version of ['0.2.0', '0.10.0', '1.0.0'])
+      expect(() => check(signed(), { ...now, version }, KEYS)).toThrow('не новее');
+    expect([newer('0.10.0', '0.9.9'), newer('1.0.0', '1.0.0'), newer('1.0.0-beta.1', '0.1.0')]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
   it('подписать негодное описание нельзя', () => {
     expect(() => signed(ours.secret, [spare.open])).toThrow('подпись');
   });
 });
 
+type Fake = EventEmitter & {
+  info: Record<string, unknown> | null;
+  downloads: number;
+  isUpdateSupported: (x: unknown) => Promise<boolean>;
+  checkForUpdates: () => Promise<void>;
+  downloadUpdate: () => Promise<void>;
+  quitAndInstall: ReturnType<typeof vi.fn>;
+};
 describe('обновления', () => {
   async function make() {
     vi.resetModules();
     vi.doMock('../src/shared/update-keys.ts', () => ({ UPDATE_KEYS: KEYS }));
     const { Updates, notes } = await import('../src/main/updates.ts');
-    const u = Object.assign(new EventEmitter(), {
-      info: signed() as Record<string, unknown> | null,
+    const info: Record<string, unknown> | null = signed();
+    const supported: (x: unknown) => Promise<boolean> = () => Promise.resolve(true);
+    const u: Fake = Object.assign(new EventEmitter(), {
+      info,
       downloads: 0,
-      quit: vi.fn(),
-      isUpdateSupported: (_: unknown): Promise<boolean> => Promise.resolve(true),
+      isUpdateSupported: supported,
       // Порядок событий как у electron-updater: сначала проверка описания, потом «есть обновление».
       async checkForUpdates() {
         if (!u.info) throw new Error('net::ERR_INTERNET_DISCONNECTED');
@@ -132,7 +151,10 @@ describe('обновления', () => {
   });
   it('пункты «Что нового» чистит от разметки', async () => {
     const { notes } = await make();
-    expect(notes('<ul><li>Раз <b>два</b></li><li>&lt;script&gt; &amp;amp;</li></ul>')).toEqual(['Раз два', '<script> &amp;']);
+    expect(notes('<ul><li>Раз <b>два</b></li><li>&lt;script&gt; &amp;amp;</li></ul>')).toEqual([
+      'Раз два',
+      '<script> &amp;',
+    ]);
     expect(notes(null)).toEqual([]);
   });
 });

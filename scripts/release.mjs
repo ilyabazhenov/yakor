@@ -1,0 +1,48 @@
+// Выпуск с Mac автора: проверки → сборка и нотаризация → проверка приложения → подпись описания → черновик на GitHub.
+//   npm run release            только собрать и проверить, наружу уходит лишь сборка на нотаризацию Apple
+//   npm run release -- draft   ещё и положить черновик выпуска на GitHub. Публикует человек, после npm run trial
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { UPDATE_KEYS } from '../src/shared/update-keys.ts';
+import { problems } from './app-check.mjs';
+import { pack } from './app.mjs';
+
+const run = (bin, ...a) => execFileSync(bin, a, { stdio: 'inherit' });
+const out = (bin, ...a) => execFileSync(bin, a, { encoding: 'utf8' }).trim();
+const stop = (why) => {
+  throw new Error(`Выпуск остановлен: ${why}`);
+};
+if (process.env.YAKOR_TRIAL_KEYS) stop('задана переменная пробных ключей YAKOR_TRIAL_KEYS');
+if (UPDATE_KEYS.length < 2) stop('нет ключей обновлений, создайте их: npm run release:keys');
+if (!process.env.APPLE_KEYCHAIN_PROFILE) stop('не задан профиль нотаризации APPLE_KEYCHAIN_PROFILE');
+if (out('git', 'status', '--porcelain')) stop('есть незакоммиченные изменения');
+const draft = process.argv[2] === 'draft';
+if (draft && out('git', 'rev-parse', 'HEAD') !== out('git', 'rev-parse', '@{u}'))
+  stop('последний коммит не отправлен на GitHub');
+
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+run('npm', 'run', 'check');
+run('npm', 'run', 'leaks');
+pack({ extra: ['-c.mac.notarize=true'] });
+const app = 'release/mac-arm64/Yakor.app';
+const bad = await problems(app);
+if (bad.length) stop(`приложение не готово:\n  ${bad.join('\n  ')}`);
+run('spctl', '-a', '-vv', app);
+run('xcrun', 'stapler', 'validate', app);
+run(process.execPath, 'scripts/release-sign.mjs', 'sign', 'release/latest-mac.yml');
+const files = [`release/Yakor-${version}-arm64.zip`, `release/Yakor-${version}-arm64.dmg`, 'release/latest-mac.yml'];
+if (draft)
+  run(
+    'gh',
+    'release',
+    'create',
+    `v${version}`,
+    '--draft',
+    '--target',
+    out('git', 'rev-parse', 'HEAD'),
+    '--title',
+    version,
+    '--generate-notes',
+    ...files,
+  );
+else console.log(`Собрано и проверено, на GitHub ничего не отправлено:\n  ${files.join('\n  ')}`);

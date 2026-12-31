@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { readCerts } from '../../src/core/cert.ts';
 import type { Deps, Engine } from '../../src/engine/engine.ts';
 import { serve, type Port } from '../../src/engine/serve.ts';
+import { watching } from '../../src/engine/watching.ts';
 import { SourceError, type Fetched } from '../../src/sources/git.ts';
 import type { SourceProblem } from '../../src/shared/model.ts';
 import { from, make, type Made } from './certs.ts';
@@ -86,5 +87,5 @@ void prepare().then(() => {
     });
   }, 50);
   timer.unref();
-  serve(e, d, port);
+  serve(e, d, port, watching(e, 300));
 });

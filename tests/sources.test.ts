@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Engine } from '../src/engine/engine.ts';
 import { siteUrl, verdict } from '../src/engine/sites.ts';
+import { run } from '../src/platform/run.ts';
 import type { Fetched } from '../src/sources/git.ts';
 import { SourceError } from '../src/sources/git.ts';
 import { readCerts } from '../src/core/cert.ts';
@@ -165,6 +166,46 @@ describe('сайты', () => {
       expect(e.snapshot().tools.map((t) => t.trouble?.title)).toEqual(e.snapshot().tools.map(() => undefined));
     },
   );
+  const WGET = '/opt/homebrew/bin/wget';
+  it.runIf(existsSync(WGET))('wget с файлом Homebrew открывает сайт только после установки', async () => {
+    const mac = new Mac();
+    const e = mac.engine();
+    const a = cert('A');
+    hosted(e, [a]);
+    await e.connect(URL_);
+    const url = await site(a);
+    // Сервер живёт в этом же процессе, поэтому ждать программу синхронно нельзя.
+    const get = async () =>
+      (await run(WGET, ['-qO-', `--ca-certificate=${mac.brewFile}`, '--ca-directory=/нет', url])).out;
+    expect(await get()).toBe('');
+    await e.approve(a.fp, a.fp);
+    expect(await get()).toBe('ok');
+    await e.remove(a.fp);
+    expect(await get()).toBe('');
+  });
+  const PY = ['/opt/homebrew/bin/python3', '/usr/bin/python3'].find((x) => {
+    try {
+      execFileSync(x, ['-c', 'import requests'], { stdio: 'pipe' });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  it.runIf(PY)('requests с общим файлом открывает сайт', async () => {
+    const mac = new Mac();
+    const e = mac.engine();
+    const a = cert('A');
+    hosted(e, [a]);
+    await e.connect(URL_);
+    const url = await site(a);
+    const get = async () => {
+      const env = { REQUESTS_CA_BUNDLE: join(mac.home, '.yakor/bundle.pem') };
+      return (await run(PY!, ['-c', `import requests; print(requests.get('${url}').text)`], { env })).out.trim();
+    };
+    expect(await get()).toBe('');
+    await e.approve(a.fp, a.fp);
+    expect(await get()).toBe('ok');
+  });
   it('различает недоверие и ошибку самого сайта', () => {
     expect(
       [

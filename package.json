@@ -26,7 +26,8 @@
     "e2e": "node scripts/build.mjs --test && playwright test",
     "app": "node scripts/app.mjs",
     "release:keys": "node scripts/release-sign.mjs keys",
-    "trial": "node scripts/trial-update.mjs"
+    "trial": "node scripts/trial-update.mjs",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",

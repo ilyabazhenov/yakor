@@ -94,7 +94,7 @@ export function CertDialog({ s, c, x, close }: { s: Snapshot; c: CertView; x: Ct
           ],
           c.commit?.author && ['Автор в коммите', `${c.commit.author}, ${when(c.commit.date)}`],
           ['Действует', `до ${day(c.to)} года${c.soon ? `, осталось ${left(c.daysLeft)}` : ''}`],
-          c.limited && ['Ограничение', 'Только адреса, записанные в самом сертификате'],
+          c.limited && ['Ограничение', 'Только адреса, записанные в сертификате. Java это не соблюдает'],
           [
             'Куда встанет',
             <span className="yk-into" key="i">

@@ -122,7 +122,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
           rows={[
             ['Откуда', c.origin],
             c.installedAt && mine && ['Установлен', day(c.installedAt)],
-            c.limited && ['Ограничение', 'Действует только для адресов, записанных в самом сертификате'],
+            c.limited && ['Ограничение', 'Только адреса, записанные в сертификате. Java это не соблюдает'],
           ]}
         />
       </section>

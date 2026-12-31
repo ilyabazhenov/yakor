@@ -73,7 +73,6 @@ test('поломку замечает сам, пока окно открыто',
   const { page, order } = await open('ok');
   await expect(page.getByRole('heading', { name: 'Всё на месте' })).toBeVisible({ timeout: 15_000 });
   await order('break');
-  await page.getByRole('button', { name: 'Проверить' }).click();
   await expect(page.getByRole('heading', { name: 'Homebrew не доверяет сертификатам компании' })).toBeVisible();
 });
 
@@ -161,4 +160,24 @@ test('в узком окне ничего не вылезает, с клавиа
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.yk-cert').nth(1)).toBeFocused();
   await expect(page.locator('.yk-detail h1')).toHaveText('Meridian Root CA 2024');
+});
+
+test('окошко у значка: что случилось и одно действие', async ({ open }) => {
+  const { page, app } = await open('bad');
+  await expect(page.getByRole('heading', { name: 'Java 21 не доверяет' })).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0]!;
+    w.setSize(760, 560);
+    return w.loadURL('yakor://app/index.html#tray');
+  });
+  await page.reload();
+  await expect(page.getByText('Java 21 не доверяет сертификатам')).toBeVisible();
+  await expect(page.getByText('Meridian Root CA 2027 ждёт решения')).toBeVisible();
+  if (process.env.YAKOR_SHOTS)
+    await page.screenshot({
+      path: `${process.env.YAKOR_SHOTS}/tray.png`,
+      clip: { x: 0, y: 0, width: 340, height: 260 },
+    });
+  await page.getByRole('button', { name: 'Исправить' }).click();
+  await expect(page.getByText('Java 21 не доверяет сертификатам')).toBeHidden();
 });
