@@ -119,6 +119,7 @@ export function buildSite(out) {
       .flatMap((p) => LANGS.map((l) => `<url><loc>${SITE}${l.dir}${p.path}</loc>${alt(p.path)}</url>`))
       .join('\n')}\n</urlset>\n`,
   );
+  put('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
   return pages.length * LANGS.length;
 }
 

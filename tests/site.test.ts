@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const HOST = 'https://ilyabazhenov.github.io/yakor/';
+const HOST = 'https://yakor.dev/';
 const generator = '../site/build.mjs';
 const languages = '../site/lang.mjs';
 type Lang = { id: string; dir: string; tag: string; words?: Record<string, string> };
@@ -79,6 +79,11 @@ describe('сайт', () => {
     }
     expect(seen.size).toBe(pages.size * 2);
   });
+  it('страница 404 работает на любой глубине', () => {
+    const html = readFileSync(join(out, '404.html'), 'utf8');
+    for (const url of all(html, /(?:href|src)="([^"]+)"/g)) expect(url).toMatch(/^(?:#|\/(?!\/)|https:)/);
+    expect(missing('', html)).toEqual([]);
+  });
   it('ничего не грузит со стороны', () => {
     for (const [at, html] of [...pages, ['404', readFileSync(join(out, '404.html'), 'utf8')] as const]) {
       expect(all(html, /(?:src|srcset)="(https?:[^"]*)"/g), at).toEqual([]);
@@ -91,6 +96,7 @@ describe('сайт', () => {
   it('карта сайта совпадает со страницами', () => {
     const map = all(readFileSync(join(out, 'sitemap.xml'), 'utf8'), /<loc>([^<]+)</g);
     expect(map.sort()).toEqual([...pages.keys()].map((p) => HOST + p).sort());
+    expect(readFileSync(join(out, 'robots.txt'), 'utf8')).toContain(`Sitemap: ${HOST}sitemap.xml\n`);
   });
   it('документы, на которые ведёт сайт, лежат в репозитории', () => {
     for (const html of pages.values())
