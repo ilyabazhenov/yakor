@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { Bridge } from '../shared/bridge.ts';
+import { isLang } from '../shared/langs.ts';
 
 const on =
   <T>(channel: string) =>
@@ -8,7 +9,9 @@ const on =
     ipcRenderer.on(channel, g);
     return () => void ipcRenderer.off(channel, g);
   };
+const lang = process.argv.find((a) => a.startsWith('--yakor-lang='))?.slice(13);
 const bridge: Bridge = {
+  lang: isLang(lang) ? lang : 'en',
   ask: (type, body) => ipcRenderer.invoke('ask', type, body),
   pickFile: () => ipcRenderer.invoke('pick'),
   update: (a) => ipcRenderer.invoke('update', a),

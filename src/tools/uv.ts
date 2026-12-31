@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { say } from '../i18n/say.ts';
 import { real } from '../platform/files.ts';
 import type { Root } from '../core/cert.ts';
 import type { ShellEnv } from '../platform/mac/shell-env.ts';
@@ -59,7 +60,7 @@ export class UvTool implements Target {
     if (on && !known)
       return {
         has: [],
-        trouble: { kind: 'unsure', title: 'Не проверен', text: 'Не удалось посмотреть в связку ключей.' },
+        trouble: { kind: 'unsure', title: say('trouble.unsure'), text: say('trouble.uvText') },
       };
     return { has: on ? want.filter((c) => known!.has(c.fp)).map((c) => c.fp) : [], trouble: on ? undefined : trouble };
   }
@@ -75,9 +76,9 @@ export class UvTool implements Target {
   }
   words() {
     return {
-      now: 'Смотрит в связку ключей',
-      then: 'Yakor включит для uv связку ключей',
-      file: this.env.kind === 'bash' ? 'Файл настроек bash, та же строка' : '~/.zshenv, та же строка',
+      now: say('tool.uvNow'),
+      then: say('tool.uvThen'),
+      file: say(this.env.kind === 'bash' ? 'tool.uvFileBash' : 'tool.uvFile'),
     };
   }
 }

@@ -5,6 +5,7 @@ import { isFp, visible } from './text.ts';
 /** Корневой сертификат, который прошёл все правила. `der` — ровно эти байты попадут в инструменты. */
 export interface Root {
   fp: string;
+  /** Пусто, если имени в сертификате нет. */
   name: string;
   from: string;
   to: string;
@@ -43,7 +44,7 @@ export function nameOf(x: X509Certificate): string {
     const v = s?.[k];
     return Array.isArray(v) ? v.at(-1) : v;
   };
-  return visible(pick('CN') ?? pick('O') ?? pick('OU') ?? '') || 'Сертификат без имени';
+  return visible(pick('CN') ?? pick('O') ?? pick('OU') ?? '');
 }
 
 function strongKey(x: X509Certificate): boolean {

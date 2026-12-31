@@ -1,4 +1,7 @@
 /** Договор между движком и окном: простые данные, без функций. Проверка входящих — в `requests.ts`. */
+import type { Label } from '../i18n/say.ts';
+import type { Lang, LangChoice } from './langs.ts';
+
 export type ToolKind = 'keychain' | 'node' | 'java' | 'python' | 'uv' | 'brew';
 
 /** Одна пара «сертификат + инструмент». */
@@ -16,23 +19,23 @@ export type Pair =
 export interface ToolView {
   id: string;
   kind: ToolKind;
-  name: string;
+  name: Label;
   /** «Homebrew», «3 версии». */
-  detail: string;
+  detail: Label;
   /** Кто пользуется: «Maven, Gradle». */
-  who: string;
+  who: Label;
   where?: string | undefined;
   versions?: string | undefined;
   /** Как настроено сейчас, что изменится и что изменено. */
-  now: string;
-  then: string;
-  file?: string | undefined;
+  now: Label;
+  then: Label;
+  file?: Label | undefined;
   /** Почему Yakor не справится сам. `left` — человек сертификат убрал, а здесь он остался. `site` — дело в сайте. */
   trouble?:
     | {
         kind: 'own' | 'admin' | 'sealed' | 'unsure' | 'left' | 'site';
-        title: string;
-        text: string;
+        title: Label;
+        text: Label;
         command?: string | undefined;
         /** Что убрать кнопкой: так бывает со связкой ключей. */
         fp?: string | undefined;
@@ -42,9 +45,15 @@ export interface ToolView {
 }
 
 export type Decision = 'wait' | 'yes' | 'no';
+/** Откуда сертификат взялся впервые: для подписи, когда источника уже нет. */
+export type Via =
+  | { how: 'repo'; name: string; repo: string; host: string }
+  | { how: 'file'; name: string }
+  /** Yakor поставил его раньше, а запись об этом потерялась. */
+  | { how: 'found' };
 export interface CertView {
   fp: string;
-  name: string;
+  name: Label;
   from: string;
   to: string;
   daysLeft: number;
@@ -53,9 +62,9 @@ export interface CertView {
   soon: boolean;
   limited: boolean;
   decision: Decision;
+  via: Via;
+  /** Ключ группы в списке, не для показа. */
   group: string;
-  /** «meridian/ca-certificates в Bitbucket» или «Файл lab-ca.pem на этом Mac». */
-  origin: string;
   commit?: { author: string; date: string } | undefined;
   installedAt?: string | undefined;
   /** Исчез из всех репозиториев, когда. */
@@ -77,7 +86,7 @@ export interface SourceView {
   /** `told` — это уже не случайный сбой: о нём сказано уведомлением. */
   problem?: { code: SourceProblem; since: string; told: boolean } | undefined;
   /** Первые из файлов, которые Yakor не берёт, и сколько их всего. */
-  skipped: { name: string; why: string }[];
+  skipped: Unfit[];
   skippedAll: number;
 }
 export type SourceProblem =
@@ -98,8 +107,8 @@ export interface EventView {
   id: string;
   at: string;
   icon: string;
-  title: string;
-  text: string;
+  title: Label;
+  text: Label;
   /** Что можно сделать с событием сейчас. */
   back?: 'undo' | 'return' | undefined;
   undone?: boolean | undefined;
@@ -109,13 +118,14 @@ export interface SiteView {
   url: string;
   /** Отпечаток корня сайта или `wait`, `public` (публичный), `none` (не ответил), `unknown`. */
   root: string;
-  name?: string | undefined;
+  name?: Label | undefined;
 }
 
 export interface Busy {
   what: 'fix' | 'install' | 'check' | 'remove' | 'connect';
   /** Инструмент, сколько сделано и всего. */
-  tool?: string | undefined;
+  id?: string | undefined;
+  tool?: Label | undefined;
   step?: number | undefined;
   of?: number | undefined;
   /** Ждём человека в окне macOS. */
@@ -127,6 +137,7 @@ export interface Settings {
   hourly: boolean;
   notify: boolean;
   autoUpdate: boolean;
+  lang: LangChoice;
 }
 
 export interface Snapshot {
@@ -143,23 +154,31 @@ export interface Snapshot {
   events: EventView[];
   sites: SiteView[];
   settings: Settings;
+  /** На каком языке говорить сейчас и какой выбрал бы `auto`. */
+  lang: Lang;
+  macLang: Lang;
   /** Есть что убирать: на этом Mac лежит то, что поставил Yakor. */
   mine: boolean;
   busy: Busy | null;
   /** Когда и из-за чего сломалось: для заголовка обзора. */
-  broken?: { tool: string; at: string } | undefined;
-  failed?: { tool: string; text: string } | undefined;
+  broken?: { tool: Label; at: string } | undefined;
+  failed?: { id: string; text: Label } | undefined;
 }
 
+/** Файл или сертификат, который не подошёл, и почему. */
+export interface Unfit {
+  name: Label;
+  why: Label;
+}
 export interface Preview {
   ok: boolean;
   problem?: SourceProblem | undefined;
   branch?: string | undefined;
   folder?: string | undefined;
-  certs: { fp: string; name: string; to: string }[];
+  certs: { fp: string; name: Label; to: string }[];
   /** Пропущенные файлы, где может быть закрытый ключ. */
   secrets: string[];
-  refused: { name: string; why: string }[];
+  refused: Unfit[];
 }
 export type Outcome =
-  { ok: true; text?: string | undefined; event?: string | undefined } | { ok: false; code: string; text: string };
+  { ok: true; text?: Label | undefined; event?: string | undefined } | { ok: false; code: string; text: Label };

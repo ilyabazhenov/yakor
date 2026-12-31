@@ -13,23 +13,22 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { fpsIn } from '../src/core/cert.ts';
-import type { Engine } from '../src/engine/engine.ts';
 import type { Pair } from '../src/shared/model.ts';
 import { make, tmp, type Made } from './support/certs.ts';
-import { JAVA, Mac } from './support/mac.ts';
+import { JAVA, Mac, type Talking } from './support/mac.ts';
 
 const sum = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
-const row = (e: Engine, fp: string): Record<string, Pair> =>
+const row = (e: Talking, fp: string): Record<string, Pair> =>
   Object.fromEntries(e.snapshot().tools.map((t) => [t.kind, t.pairs[fp]!]));
 const ALL = { keychain: 'ok', node: 'ok', python: 'ok', uv: 'ok', brew: 'ok' };
 const cert = (name: string) => make({ name });
-async function add(e: Engine, c: Made, ok = true): Promise<void> {
+async function add(e: Talking, c: Made, ok = true): Promise<void> {
   const f = join(tmp(), 'ca.pem');
   writeFileSync(f, c.pem);
   expect(await e.addFile(f)).toMatchObject({ ok: true, fp: c.fp });
   if (ok) expect(await e.approve(c.fp, c.fp)).toMatchObject({ ok: true });
 }
-const last = (e: Engine) => e.snapshot().events[0]!;
+const last = (e: Talking) => e.snapshot().events[0]!;
 
 describe.concurrent('согласие', () => {
   it('ставит всюду только после верного отпечатка', async () => {

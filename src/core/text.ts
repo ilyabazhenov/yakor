@@ -7,19 +7,15 @@ export function visible(s: string, max = 120): string {
   return out.length > max ? `${out.slice(0, max - 1)}…` : out;
 }
 
-/** Отпечаток в том виде, в каком его пишут на порталах: с двоеточиями, пробелами, словом SHA256. */
+/**
+ * Отпечаток в том виде, в каком его пишут на порталах: с двоеточиями, пробелами и подписью вроде «SHA-256 Fingerprint:».
+ * Целый отпечаток — это последние 32 байта строки. Недописанный чистим от подписи до последнего обычного слова:
+ * буквы a–f из неё иначе попали бы в отпечаток.
+ */
 export function cleanFp(s: string): string {
-  return s
-    .replace(/^.*(=|SHA-?256:?)/is, '')
+  const whole = /(?:^|[^0-9a-f]|sha-?256)((?:[0-9a-f]{2}[\s:-]*){32})$/i.exec(s)?.[1];
+  return (whole ?? s.replace(/^.*[\p{L}\p{N}-]*(?![a-f])\p{L}[\p{L}\p{N}-]*/isu, ''))
     .replace(/[^0-9a-f]/gi, '')
     .toUpperCase();
 }
 export const isFp = (s: string): boolean => /^[0-9A-F]{64}$/.test(s);
-
-export function plural(n: number, one: string, few: string, many: string): string {
-  const d = n % 10;
-  const h = n % 100;
-  if (d === 1 && h !== 11) return one;
-  return d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
-}
-export const certsN = (n: number): string => `${n} ${plural(n, 'сертификат', 'сертификата', 'сертификатов')}`;

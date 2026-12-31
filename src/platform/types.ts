@@ -1,4 +1,5 @@
 import type { Root } from '../core/cert.ts';
+import type { Label, Say } from '../i18n/say.ts';
 import type { ToolKind } from '../shared/model.ts';
 
 /** Связка ключей среди инструментов особая: она первая, и её меняют с паролем. */
@@ -33,19 +34,23 @@ export interface Installation {
   /** Без номера версии: после обновления это та же установка. */
   id: string;
   kind: ToolKind;
-  name: string;
-  detail: string;
-  who: string;
+  /** Для показа. Сравниваем установки только по `id`: имя бывает фразой. */
+  name: Label;
+  detail: Label;
+  who: Label;
   /** Папка или файл, который меняем. */
   path: string;
   where?: string | undefined;
   versions?: string | undefined;
+  /** Только у Java: старшая версия и программа, внутри которой она лежит. Такую Java не меняем. */
+  major?: number | undefined;
+  inside?: string | undefined;
 }
 export interface Trouble {
   /** `unsure` — посмотреть не удалось. Это не значит, что сертификат пропал. */
   kind: 'own' | 'admin' | 'sealed' | 'unsure';
-  title: string;
-  text: string;
+  title: Label;
+  text: Label;
   command?: string | undefined;
 }
 export interface Look {
@@ -61,9 +66,9 @@ export interface EnvNeed {
   file?: string | undefined;
 }
 export interface Words {
-  now: string;
-  then: string;
-  file?: string | undefined;
+  now: Label;
+  then: Label;
+  file?: Label | undefined;
 }
 export interface Change {
   add: Cert[];
@@ -108,9 +113,17 @@ export interface Env {
   proxy(): Promise<Record<string, string>>;
   sync(needs: EnvNeed[]): Promise<void>;
   /** Что сделать человеку, когда переменных Yakor больше нет. */
-  goodbye(): string;
+  goodbye(): Label;
 }
 
+/** Сбой, о котором есть что сказать человеку. Слова любой другой ошибки не показываем: в них бывают пути и имена. */
+export class Failure extends Error {
+  readonly say: Say;
+  constructor(say: Say) {
+    super(say.k);
+    this.say = say;
+  }
+}
 /** Человек закрыл окно macOS. Это отмена, а не ошибка. */
 export class Cancelled extends Error {}
 /** Файл поменялся, пока мы работали. */

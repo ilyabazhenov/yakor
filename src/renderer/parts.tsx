@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Button, type ButtonProps } from './kit/Button';
 import { Icon, type IconName } from './kit/Icon';
 import { Spinner } from './kit/Spinner';
+import { t } from '../i18n/index.ts';
 import type { ToolKind } from '../shared/model.ts';
 import type { Go } from '../shared/bridge.ts';
 import type { Send, Toast } from './store.ts';
@@ -43,7 +44,7 @@ export function State({ kind, children }: { kind: 'busy' | 'attn' | 'bad'; child
     </span>
   );
 }
-export function Ok({ text = 'Доверяет' }: { text?: string }) {
+export function Ok({ text = t('ui.trusts') }: { text?: string }) {
   return (
     <span className="yk-state is-ok" title={text}>
       <Icon name="check" />

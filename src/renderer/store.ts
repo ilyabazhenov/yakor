@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setLang, tag, type Label } from '../i18n/index.ts';
+import { say as phrase } from '../i18n/say.ts';
 import type { Outcome, Snapshot } from '../shared/model.ts';
 import type { Request, Requests } from '../shared/requests.ts';
 
@@ -6,8 +8,15 @@ const y = window.yakor;
 const LATER: Outcome = {
   ok: false,
   code: 'engine',
-  text: 'Yakor перезапускает проверку. Повторите через несколько секунд',
+  text: phrase('no.later'),
 };
+
+/** Язык ставим до снимка: экран рисуется сразу на нём. */
+function speak(s: Snapshot): Snapshot {
+  setLang(s.lang);
+  document.documentElement.lang = tag();
+  return s;
+}
 
 /** Снимок движка. Пока движок поднимается, спрашиваем ещё раз. */
 export function useSnapshot(): Snapshot | null {
@@ -15,10 +24,10 @@ export function useSnapshot(): Snapshot | null {
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
-    const off = y.onChange((x) => live && set(x));
+    const off = y.onChange((x) => live && set(speak(x)));
     const first = () =>
       void y.ask('snapshot', null).then(
-        (x) => live && set((old) => old ?? x),
+        (x) => live && set((old) => old ?? speak(x)),
         () => {
           if (live) timer = setTimeout(first, 700);
         },
@@ -35,10 +44,10 @@ export function useSnapshot(): Snapshot | null {
 
 export interface Toast {
   id: number;
-  text: string;
+  text: Label;
   ok: boolean;
   event?: string | undefined;
-  word?: string | undefined;
+  word?: 'undo' | 'return' | undefined;
 }
 export type Send = <K extends Request>(type: K, body: Requests[K]['in'], quiet?: boolean) => Promise<Outcome>;
 
@@ -66,7 +75,7 @@ export function useActions(): {
           text: r.text,
           ok: r.ok,
           event: r.ok ? r.event : undefined,
-          word: type === 'remove' || type === 'wipe' ? 'Вернуть' : 'Отменить',
+          word: type === 'remove' || type === 'wipe' ? 'return' : 'undo',
         });
       return r;
     },

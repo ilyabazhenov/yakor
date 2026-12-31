@@ -26,6 +26,9 @@ import { JavaTool } from '../../src/tools/java.ts';
 import { NodeTool } from '../../src/tools/node.ts';
 import { PythonTool } from '../../src/tools/python.ts';
 import { UvTool } from '../../src/tools/uv.ts';
+import { tellIn } from '../../src/i18n/index.ts';
+import type { Say } from '../../src/i18n/say.ts';
+import { isLang } from '../../src/shared/langs.ts';
 import { make, tmp } from './certs.ts';
 
 /** Настоящая Java, чей `keytool` берём в тест. Её саму не трогаем: работаем с копией списка. */
@@ -34,6 +37,42 @@ export const JAVA = [
   '/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home',
   process.env.JAVA_HOME ?? '',
 ].find((p) => p && existsSync(join(p, 'bin/keytool')));
+
+/** Ответы движка словами: фразы внутри него — ключи, а проверять удобнее то, что прочтёт человек. */
+type Plain<T> = T extends Say
+  ? string
+  : T extends Set<unknown> | ((...a: never) => unknown)
+    ? T
+    : T extends object
+      ? { [K in keyof T]: Plain<T[K]> }
+      : T;
+type Spoken<T> = {
+  [K in keyof T]: T[K] extends (...a: infer A) => infer R
+    ? (...a: A) => R extends Promise<infer P> ? Promise<Plain<P>> : Plain<R>
+    : T[K];
+};
+/** Движок, который отвечает по-русски. */
+export type Talking = Spoken<Engine & { store_: Store }>;
+function inRussian<T>(x: T): Plain<T> {
+  const go = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(go);
+    if (typeof v !== 'object' || v === null || Object.getPrototypeOf(v) !== Object.prototype) return v;
+    if ('k' in v) return tellIn('ru', v as Say);
+    return Object.fromEntries(Object.entries(v).map(([k, y]) => [k, go(y)]));
+  };
+  return go(x) as Plain<T>;
+}
+const spoken = <T extends object>(e: T): Spoken<T> =>
+  new Proxy(e, {
+    get: (at, key) => {
+      const f: unknown = Reflect.get(at, key);
+      if (typeof f !== 'function') return f;
+      return (...a: unknown[]) => {
+        const r: unknown = f.apply(at, a);
+        return r instanceof Promise ? r.then(inRussian) : inRussian(r);
+      };
+    },
+  }) as Spoken<T>;
 
 const answer = (code = 0, out = '', err = '') => Promise.resolve({ code, out, err });
 
@@ -46,7 +85,7 @@ export class Mac {
   /** Из них те, что лежат в системной связке: их поставил MDM. */
   readonly system = new Set<string>();
   readonly dock = new Map<string, string>();
-  readonly notes: Note[] = [];
+  readonly notes: Plain<Note>[] = [];
   readonly calls: string[][] = [];
   deny = false;
   /** Сколько окон с паролем человек ещё подтвердит. */
@@ -178,7 +217,11 @@ export class Mac {
   }
 
   private n = 0;
-  engine(o: { git?: string; data?: string; open?: boolean } = {}): Engine & { store_: Store } {
+  engine(o: { git?: string; data?: string; open?: boolean } = {}): Talking {
+    return spoken(this.raw(o));
+  }
+  /** Сам движок: его ответы — ключи фраз. */
+  raw(o: { git?: string; data?: string; open?: boolean; lang?: string } = {}): Engine & { store_: Store } {
     const data = o.data ?? join(this.home, 'data');
     const store = new Store(data);
     const env = new ShellEnv(this.run, this.at, '/bin/zsh');
@@ -197,8 +240,9 @@ export class Mac {
       run: this.run,
       places: this.at,
       system: 'macOS',
+      lang: isLang(o.lang) ? o.lang : 'ru',
       open: o.open ?? false,
-      notify: (x) => this.notes.push(x),
+      notify: (x) => this.notes.push(inRussian(x)),
       tools: [
         new NodeTool(this.at, env),
         new JavaTool(this.at, this.run),

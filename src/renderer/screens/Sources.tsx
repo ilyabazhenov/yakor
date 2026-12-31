@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Snapshot, SourceView } from '../../shared/model.ts';
+import { t } from '../../i18n/index.ts';
 import { Icon } from '../kit/Icon';
 import { Act, Empty, Kv, Ok, Page, Quiet, Rich, State, Tile, type Ctx } from '../parts';
-import { ago, certsN, PROBLEM, when } from '../words.ts';
+import { ago, problem, unfit, when } from '../words.ts';
 
 function Source({
   r,
@@ -19,7 +20,7 @@ function Source({
 }) {
   const [asking, setAsking] = useState(false);
   const bad = r.problem;
-  const [short, help] = bad ? PROBLEM[bad.code] : ['', ''];
+  const [short, help] = bad ? problem(bad.code) : ['', ''];
   const retry = async () => {
     setAsking(true);
     await x.send('retrySource', { id: r.id });
@@ -31,16 +32,14 @@ function Source({
         <Tile icon="branch" />
         <span className="yk-cell">
           <span className="yk-name">{r.name}</span>
-          <span className="yk-meta">
-            {r.host}, {certsN(r.certs)}
-          </span>
+          <span className="yk-meta">{t('src.count', { host: r.host, n: r.certs })}</span>
         </span>
         {bad ? (
-          <State kind="bad">{bad.code === 'denied' ? 'Нет доступа' : 'Не читается'}</State>
+          <State kind="bad">{bad.code === 'denied' ? t('src.denied') : t('src.unread')}</State>
         ) : (
           <>
             <Quiet>{ago(r.checkedAt)}</Quiet>
-            <Ok text="Работает" />
+            <Ok text={t('src.works')} />
           </>
         )}
         <span className="yk-chev">
@@ -51,10 +50,7 @@ function Source({
         <div className="yk-more">
           {bad && (
             <>
-              <p>
-                {short}. Замечено {when(bad.since)}. Установленные сертификаты продолжают работать, но новые Yakor не
-                увидит.
-              </p>
+              <p>{t('src.since', { what: short, when: when(bad.since) })}</p>
               <p>
                 <Rich>{help}</Rich>
               </p>
@@ -62,27 +58,23 @@ function Source({
           )}
           <Kv
             rows={[
-              ['Репозиторий', <code key="r">{r.repo}</code>],
-              ['Ветка и папка', `${r.branch}, ${r.folder ? `${r.folder}/` : 'корень'}`],
+              [t('src.repo'), <code key="r">{r.repo}</code>],
+              [t('src.place'), t('ui.pair', { a: r.branch, b: r.folder ? `${r.folder}/` : t('ui.root') })],
               r.commit?.date && [
-                'Последний коммит',
-                `${when(r.commit.date)}${r.commit.author ? `, ${r.commit.author}` : ''}`,
+                t('src.commit'),
+                r.commit.author ? t('ui.pair', { a: when(r.commit.date), b: r.commit.author }) : when(r.commit.date),
               ],
-              r.skippedAll > 0 && [
-                'Не подошли',
-                r.skipped.map((f) => `${f.name} (${f.why})`).join(', ') +
-                  (r.skippedAll > r.skipped.length ? ` и ещё ${r.skippedAll - r.skipped.length}` : ''),
-              ],
+              r.skippedAll > 0 && [t('src.unfit'), unfit(r.skipped, r.skippedAll - r.skipped.length)],
             ]}
           />
           <div className="yk-acts">
             {bad && (
               <Act icon="refresh" busy={asking} dis={busy} onClick={() => void retry()}>
-                {asking ? 'Проверяю' : 'Проверить доступ'}
+                {asking ? t('ui.checking') : t('src.checkAccess')}
               </Act>
             )}
             <Act variant="ghost" dis={busy} onClick={() => void x.send('disconnect', { id: r.id })}>
-              Отключить
+              {t('src.disconnect')}
             </Act>
           </div>
         </div>
@@ -95,17 +87,14 @@ export function Sources({ s, x, at }: { s: Snapshot; x: Ctx; at: string }) {
   const [open, setOpen] = useState(at || (s.sources.length === 1 ? s.sources[0]!.id : ''));
   return (
     <Page
-      title="Источники"
+      title={t('nav.sources')}
       tools={
         <Act icon="plus" onClick={x.addRepo}>
-          Подключить
+          {t('ui.connectShort')}
         </Act>
       }
     >
-      <p className="yk-intro">
-        {s.settings.hourly ? 'Yakor проверяет репозитории раз в час.' : 'Проверка раз в час выключена в настройках.'}{' '}
-        Новые сертификаты ставит только с вашего согласия.
-      </p>
+      <p className="yk-intro">{t(s.settings.hourly ? 'src.hourly' : 'src.notHourly')}</p>
       {s.sources.length ? (
         <div className="yk-list">
           {s.sources.map((r) => (
@@ -120,7 +109,7 @@ export function Sources({ s, x, at }: { s: Snapshot; x: Ctx; at: string }) {
           ))}
         </div>
       ) : (
-        <Empty title="Источников нет" text="Подключите репозиторий компании, чтобы получать её сертификаты." />
+        <Empty title={t('src.none')} text={t('src.noneText')} />
       )}
     </Page>
   );

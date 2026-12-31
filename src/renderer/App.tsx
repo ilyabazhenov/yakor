@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Go, UpdateView } from '../shared/bridge.ts';
 import type { Snapshot } from '../shared/model.ts';
+import { t, tell } from '../i18n/index.ts';
+import { say as phrase } from '../i18n/say.ts';
 import { AddDialog, CertDialog } from './dialogs';
 import { Icon, type IconName } from './kit/Icon';
 import { State, type Ctx } from './parts';
@@ -13,22 +15,22 @@ import { useActions, useFocusKeeper, useSnapshot, useTick } from './store.ts';
 import { waits } from './words.ts';
 
 type Screen = 'home' | 'certs' | 'sources' | 'log' | 'set';
-const NAV: [Screen, IconName, string][] = [
-  ['home', 'gauge', 'Обзор'],
-  ['certs', 'shield', 'Сертификаты'],
-  ['sources', 'branch', 'Источники'],
-  ['log', 'clock', 'История'],
+const NAV: [Screen, IconName, `nav.${Screen}`][] = [
+  ['home', 'gauge', 'nav.home'],
+  ['certs', 'shield', 'nav.certs'],
+  ['sources', 'branch', 'nav.sources'],
+  ['log', 'clock', 'nav.log'],
 ];
 
 function Side({ s, at, go, u }: { s: Snapshot | null; at: Screen; go: (x: Screen) => void; u: UpdateView | null }) {
   const wait = s ? waits(s).length : 0;
-  const warn = (t: string) => (
-    <span className="yk-navbad" title={t}>
+  const warn = (text: string) => (
+    <span className="yk-navbad" title={text}>
       <Icon name="alert" />
-      <span className="sr-only">{t}</span>
+      <span className="sr-only">{text}</span>
     </span>
   );
-  const row = ([id, icon, title]: [Screen, IconName, string]) => (
+  const row = ([id, icon, title]: [Screen, IconName, `nav.${Screen}`]) => (
     <button
       key={id}
       className={`hx-nav-row${at === id ? ' is-active' : ''}`}
@@ -36,28 +38,28 @@ function Side({ s, at, go, u }: { s: Snapshot | null; at: Screen; go: (x: Screen
       onClick={() => go(id)}
     >
       <Icon name={icon} />
-      <span className="grow">{title}</span>
+      <span className="grow">{t(title)}</span>
       {id === 'certs' && wait > 0 && (
-        <span className="yk-count" aria-label={`ждёт решения: ${wait}`}>
+        <span className="yk-count" aria-label={t('nav.wait', { n: wait })}>
           {wait}
         </span>
       )}
-      {id === 'sources' && s?.sources.some((r) => r.problem) && warn('Источник не обновляется')}
-      {id === 'set' && u?.phase === 'forged' && warn('Обновление не установлено')}
+      {id === 'sources' && s?.sources.some((r) => r.problem) && warn(t('nav.sourceBad'))}
+      {id === 'set' && u?.phase === 'forged' && warn(t('nav.updateBad'))}
     </button>
   );
   return (
     <aside className="yk-side">
       <div className="yk-drag" />
-      <nav aria-label="Разделы">{NAV.map(row)}</nav>
+      <nav aria-label={t('nav.sections')}>{NAV.map(row)}</nav>
       <div className="yk-foot">
         {u?.phase === 'ready' && (
           <button className="hx-nav-row yk-updrow" onClick={() => go('set')}>
             <Icon name="download" />
-            <span className="grow">Yakor {u.next} готов</span>
+            <span className="grow">{t('nav.updateReady', { version: u.next ?? '' })}</span>
           </button>
         )}
-        {row(['set', 'gear', 'Настройки'])}
+        {row(['set', 'gear', 'nav.set'])}
       </div>
     </aside>
   );
@@ -107,7 +109,7 @@ export function App() {
             if (r.fp) setAsk(r.fp);
             else say({ text: r.text ?? '', ok: r.ok });
           },
-          () => say({ text: 'Файл не прочитался. Повторите через несколько секунд', ok: false }),
+          () => say({ text: phrase('no.picked'), ok: false }),
         ),
     }),
     [send, go, say],
@@ -129,7 +131,7 @@ export function App() {
           <main className="yk-main">
             <div className="yk-drag" />
             <div className="yk-wait">
-              <State kind="busy">Осматриваю этот Mac</State>
+              <State kind="busy">{t('ui.looking')}</State>
             </div>
           </main>
         ) : at === 'home' ? (
@@ -150,7 +152,7 @@ export function App() {
             <span className="hx-toast-icon">
               <Icon name={toast.ok ? 'check' : 'alert'} />
             </span>
-            <span className="hx-toast-text">{toast.text}</span>
+            <span className="hx-toast-text">{tell(toast.text)}</span>
             {toast.event && (
               <button
                 className="hx-toast-action"
@@ -159,10 +161,10 @@ export function App() {
                   void send('undo', { event: toast.event! });
                 }}
               >
-                {toast.word}
+                {t(toast.word === 'return' ? 'ui.return' : 'ui.undo')}
               </button>
             )}
-            <button className="hx-toast-close" aria-label="Закрыть" onClick={close}>
+            <button className="hx-toast-close" aria-label={t('ui.close')} onClick={close}>
               <Icon name="x" />
             </button>
           </div>

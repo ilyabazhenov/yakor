@@ -4,7 +4,6 @@ import https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import type { Engine } from '../src/engine/engine.ts';
 import type { SourceProblem } from '../src/shared/model.ts';
 import { siteUrl, verdict } from '../src/engine/sites.ts';
 import { run } from '../src/platform/run.ts';
@@ -12,11 +11,11 @@ import type { Fetched } from '../src/sources/git.ts';
 import { SourceError } from '../src/sources/git.ts';
 import { readCerts } from '../src/core/cert.ts';
 import { make, tmp, type Made } from './support/certs.ts';
-import { JAVA, Mac } from './support/mac.ts';
+import { JAVA, Mac, type Talking } from './support/mac.ts';
 
 const URL_ = 'git@bitbucket.org:meridian/ca-certificates.git';
 /** Источник, который отвечает тем, что положит тест. */
-function hosted(e: Engine, first: Made[]) {
+function hosted(e: Talking, first: Made[]) {
   const box = { certs: first, fail: null as null | SourceProblem, author: 'Анна', extra: '', secrets: [] as string[] };
   const git = (e as unknown as { d: { git: { fetch: unknown } } }).d.git;
   git.fetch = (): Promise<Fetched> =>
@@ -33,7 +32,7 @@ function hosted(e: Engine, first: Made[]) {
   return box;
 }
 const cert = (name: string) => make({ name });
-const names = (e: Engine) => e.snapshot().certs.map((c) => `${c.name}:${c.decision}${c.goneAt ? ':gone' : ''}`);
+const names = (e: Talking) => e.snapshot().certs.map((c) => `${c.name}:${c.decision}${c.goneAt ? ':gone' : ''}`);
 
 describe('источник', () => {
   it('подключает один раз, ставит в очередь и сам ничего не устанавливает', async () => {
@@ -114,8 +113,8 @@ describe('источник', () => {
 });
 
 describe('что изменилось в репозитории', () => {
-  const titles = (e: Engine) => e.snapshot().events.map((x) => x.title);
-  const problem = (e: Engine) => e.snapshot().sources[0]!.problem;
+  const titles = (e: Talking) => e.snapshot().events.map((x) => x.title);
+  const problem = (e: Talking) => e.snapshot().sources[0]!.problem;
   async function on(...all: Made[]) {
     const mac = new Mac();
     const e = mac.engine();

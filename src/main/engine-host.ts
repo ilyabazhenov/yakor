@@ -1,5 +1,7 @@
 import { utilityProcess, type UtilityProcess } from 'electron';
+import type { Note } from '../engine/engine.ts';
 import type { FromEngine, Inner, ToEngine } from '../engine/serve.ts';
+import type { Lang } from '../shared/langs.ts';
 import type { Snapshot } from '../shared/model.ts';
 import type { Requests } from '../shared/requests.ts';
 
@@ -21,10 +23,11 @@ export class EngineHost {
   private falls = 0;
   private stopping = false;
   private readonly file: string;
-  private readonly args: string[];
-  private readonly tell: { changed: (s: Snapshot) => void; notify: (n: { title: string; text: string }) => void };
+  /** Каждый запуск заново: за это время человек мог поменять язык macOS. */
+  private readonly args: () => string[];
+  private readonly tell: { changed: (s: Snapshot) => void; notify: (n: Note, lang: Lang) => void };
 
-  constructor(file: string, args: string[], tell: EngineHost['tell']) {
+  constructor(file: string, args: () => string[], tell: EngineHost['tell']) {
     this.file = file;
     this.args = args;
     this.tell = tell;
@@ -35,7 +38,7 @@ export class EngineHost {
     if (this.child) return void this.child.once('exit', () => this.start());
     const at = Date.now();
     this.stopping = false;
-    const child = utilityProcess.fork(this.file, this.args, { serviceName: 'Yakor Engine', stdio: 'ignore' });
+    const child = utilityProcess.fork(this.file, this.args(), { serviceName: 'Yakor Engine', stdio: 'ignore' });
     this.child = child;
     child.on('message', (m: FromEngine) => {
       if ('id' in m) {
@@ -45,7 +48,7 @@ export class EngineHost {
         else w?.fail(new Error('Движок не справился'));
       } else if (m.tell === 'changed') {
         this.tell.changed(m.value as Snapshot);
-      } else if (m.tell === 'notify') this.tell.notify(m.value);
+      } else if (m.tell === 'notify') this.tell.notify(m.value, m.lang);
     });
     child.on('exit', () => {
       this.child = null;

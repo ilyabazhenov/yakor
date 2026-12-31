@@ -1,6 +1,6 @@
 import type { AppUpdater, UpdateInfo } from 'electron-updater';
 import { check, newer, type Release } from '../core/release.ts';
-import type { UpdateView } from '../shared/bridge.ts';
+import type { News, UpdateView } from '../shared/bridge.ts';
 import { UPDATE_KEYS } from '../shared/update-keys.ts';
 
 const HOUR = 3_600_000;
@@ -10,13 +10,18 @@ const NOBODY = '00000000-0000-0000-0000-000000000000';
 
 class Forged extends Error {}
 
-/** Что нового: пункты списка из описания выпуска, без разметки. */
-export function notes(raw: unknown): string[] {
+/** Что нового: пункты под заголовками `en` и `ru` из описания выпуска. Без заголовков список один на всех. */
+export function notes(raw: unknown): News {
   const html = Array.isArray(raw)
     ? raw.map((x: { note?: string | null }) => x.note ?? '').join('\n')
     : typeof raw === 'string'
       ? raw
       : '';
+  const part = (lang: string) =>
+    items(new RegExp(`<h2[^>]*>(?:<[^>]*>|\\s)*${lang}\\s*<([\\s\\S]*?)(?=<h2|$)`, 'i').exec(html)?.[1] ?? html);
+  return { en: part('en'), ru: part('ru') };
+}
+function items(html: string): string[] {
   return [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)]
     .map((m) =>
       m[1]!

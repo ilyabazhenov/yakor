@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pem, split } from '../../core/cert.ts';
-import type { Run } from '../types.ts';
+import { say } from '../../i18n/say.ts';
+import { Failure, type Run } from '../types.ts';
 import { SECURITY } from './keychain.ts';
 
 const SYSTEM = '/System/Library/Keychains/SystemRootCertificates.keychain';
@@ -41,7 +42,7 @@ export async function systemRoots(run: Run): Promise<string[]> {
         ? [pem(x.raw)]
         : [],
     );
-    if (all.length < FEWEST) throw new Error('Не удалось прочитать корневые сертификаты macOS');
+    if (all.length < FEWEST) throw new Failure(say('err.roots'));
     return all;
   } finally {
     rmSync(dir, { recursive: true, force: true });

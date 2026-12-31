@@ -1,10 +1,12 @@
 import { chmodSync, copyFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
+import { say } from '../i18n/say.ts';
 import { canReplace, hashOf, list, modeOf, real, text } from '../platform/files.ts';
 import type { Places } from '../platform/places.ts';
 import {
   Changed,
+  Failure,
   type Cert,
   type Change,
   type Installation,
@@ -59,11 +61,13 @@ export class JavaTool implements Target {
       out.set(r, {
         id: `java:${id}`,
         kind: 'java',
-        name: app ? `Java в ${app}` : `Java ${major}`.trim(),
+        name: app ? say('tool.javaIn', { app }) : `Java ${major}`.trim(),
         detail: app ? '' : maker,
         who: 'Maven, Gradle',
         path: file,
         where: id,
+        major: Number(major) || undefined,
+        inside: app,
       });
     };
     // Homebrew первым: системная папка часто ведёт на него же. Имя без версии раньше имени с версией.
@@ -87,15 +91,19 @@ export class JavaTool implements Target {
         add(join(this.at.apps, n), join(this.at.apps, n, 'Contents/jbr/Contents/Home'), basename(n, '.app'));
     const all = [...out.values()];
     // Две Java 17 от разных поставщиков должны отличаться и в заголовке, и в истории.
-    const twins = new Set(all.map((i) => i.name).filter((n, k, l) => l.indexOf(n) !== k));
+    const twin = (i: Installation) => all.some((x) => x !== i && !x.inside && x.name === i.name);
+    // Сначала те, что внутри программ: их Yakor не меняет, и об этом лучше узнать сразу. Потом от новых к старым.
+    const key = (i: Installation) => i.inside ?? `${i.major ?? ''} ${i.detail as string}`;
     return Promise.resolve(
       all
-        .map((i) =>
-          twins.has(i.name) && i.detail
-            ? { ...i, name: `${i.name} ${i.detail}`, detail: i.where!.split('/').at(-1)! }
-            : i,
+        .sort(
+          (a, b) => Number(!!b.inside) - Number(!!a.inside) || key(b).localeCompare(key(a), 'en', { numeric: true }),
         )
-        .sort((a, b) => b.name.localeCompare(a.name, 'ru', { numeric: true })),
+        .map((i) =>
+          !i.inside && i.detail && twin(i)
+            ? { ...i, name: `${i.name as string} ${i.detail as string}`, detail: i.where!.split('/').at(-1)! }
+            : i,
+        ),
     );
   }
 
@@ -106,18 +114,18 @@ export class JavaTool implements Target {
         has: [],
         trouble: {
           kind: 'own',
-          title: 'Не читается',
-          text: 'У списка сертификатов этой Java свой пароль, поэтому Yakor его не меняет.',
+          title: say('trouble.javaPass'),
+          text: say('trouble.javaPassText'),
         },
       };
     const has = want.filter((c) => inside.fps.has(c.fp)).map((c) => c.fp);
-    if (i.name.startsWith('Java в '))
+    if (i.inside)
       return {
         has,
         trouble: {
           kind: 'sealed',
-          title: 'Не меняем',
-          text: 'Эта Java лежит внутри подписанной программы. Если изменить её, macOS может перестать запускать программу. Для Maven и Gradle выберите в проекте отдельную Java.',
+          title: say('trouble.javaSealed'),
+          text: say('trouble.javaSealedText'),
         },
       };
     if (!canReplace(real(i.path) ?? i.path))
@@ -125,8 +133,8 @@ export class JavaTool implements Target {
         has,
         trouble: {
           kind: 'admin',
-          title: 'Нужен администратор',
-          text: 'Эту Java поставил администратор, поэтому Yakor не может изменить её сам. Выполните эту команду в терминале, она спросит пароль администратора.',
+          title: say('trouble.javaAdmin'),
+          text: say('trouble.javaAdminText'),
           command: this.command(
             i,
             want.map((c) => c.fp).filter((fp) => !has.includes(fp)),
@@ -138,11 +146,11 @@ export class JavaTool implements Target {
 
   async apply(i: Installation, { add, remove }: Change, step?: (n: number) => void): Promise<void> {
     // Последний рубеж: подпись чужой программы не ломаем, кто бы ни попросил.
-    if (i.name.startsWith('Java в ')) throw new Error('Эту Java менять нельзя');
+    if (i.inside) throw new Error('Эту Java менять нельзя');
     const file = real(i.path) ?? i.path;
     const before = hashOf(file);
     const old = (await this.inside(file))?.fps;
-    if (!old) throw new Error('Не удалось прочитать сертификаты этой Java');
+    if (!old) throw new Failure(say('err.javaRead'));
     // Готовим копию рядом, проверяем и только потом заменяем: прежний файл цел до последнего мгновения.
     const tmp = `${file}.yakor.tmp`;
     const one = join(dirname(file), 'yakor-cert.tmp');
@@ -164,7 +172,7 @@ export class JavaTool implements Target {
       const now = (await this.inside(tmp, i.path))?.fps;
       const gone = new Set(remove.map((c) => c.fp));
       if (!now || add.some((c) => !now.has(c.fp)) || [...old].some((fp) => !now.has(fp) && !gone.has(fp)))
-        throw new Error('Проверка нового файла Java не прошла');
+        throw new Failure(say('err.javaCheck'));
       if (hashOf(file) !== before) throw new Changed();
       const mode = modeOf(file);
       chmodSync(tmp, mode);
@@ -194,7 +202,7 @@ export class JavaTool implements Target {
     const r = await this.keytool(from, ['-list', '-rfc', '-keystore', file], false);
     if (r.code !== 0) {
       if (/password/i.test(r.out + r.err)) return null;
-      throw new Error('Не удалось прочитать сертификаты этой Java');
+      throw new Failure(say('err.javaRead'));
     }
     const ours = [...r.out.matchAll(/^Alias name: yakor-([0-9a-f]{64})$([\s\S]*?-----END [A-Z ]+-----)/gm)].flatMap(
       (m) => rootsIn(m[2]!).filter((c) => c.fp === m[1]!.toUpperCase()),
@@ -212,7 +220,7 @@ export class JavaTool implements Target {
       ['-J-Duser.language=en', '-J-Xshare:auto', ...args, '-storepass', PASS],
       { timeout: 60_000 },
     );
-    if (must && r.code !== 0) throw new Error('Программа keytool не смогла изменить список сертификатов');
+    if (must && r.code !== 0) throw new Failure(say('err.keytool'));
     return r;
   }
 
@@ -239,11 +247,8 @@ export class JavaTool implements Target {
   words(i: Installation) {
     const brew = i.path.includes('/opt/openjdk');
     return {
-      now: `Сертификаты добавлены в её файл cacerts.${brew ? ' При обновлении Java файл сбрасывается' : ''}`.replace(
-        /\.$/,
-        '',
-      ),
-      then: 'Yakor добавит сертификаты в её файл cacerts',
+      now: say(brew ? 'tool.javaNowBrew' : 'tool.javaNow'),
+      then: say('tool.javaThen'),
       file: 'cacerts',
     };
   }

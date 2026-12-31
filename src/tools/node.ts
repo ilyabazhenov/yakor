@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
-import { plural } from '../core/text.ts';
+import { say } from '../i18n/say.ts';
 import { byVersion, list, real, text, writeAtomic } from '../platform/files.ts';
 import type { ShellEnv } from '../platform/mac/shell-env.ts';
 import type { Places } from '../platform/places.ts';
@@ -61,14 +61,14 @@ export class NodeTool implements Target {
     const all = findNodes(this.at);
     if (!all.length) return Promise.resolve([]);
     const n = all.length;
-    const detail = n === 1 ? all[0]!.version : `${n} ${plural(n, 'версия', 'версии', 'версий')}`;
+    const detail = n === 1 ? all[0]!.version : say('tool.versions', { n });
     return Promise.resolve([
       {
         id: 'node',
         kind: 'node',
         name: 'Node.js',
         detail,
-        who: 'npm, npx, сборщики',
+        who: say('tool.nodeWho'),
         path: this.file,
         versions: n > 1 ? all.map((x) => x.version).join(', ') : undefined,
       },
@@ -101,10 +101,11 @@ export class NodeTool implements Target {
     return [this.file];
   }
   words() {
+    const bash = this.env.kind === 'bash';
     return {
-      now: 'Все версии получают сертификаты файлом ~/.yakor/node.pem',
-      then: `Yakor соберёт файл с сертификатами компании и добавит одну строку в ${this.env.kind === 'bash' ? 'файл настроек bash' : '~/.zshenv'}`,
-      file: `${this.env.kind === 'bash' ? 'Файл настроек bash' : '~/.zshenv'}, одна строка на все инструменты`,
+      now: say('tool.nodeNow'),
+      then: say(bash ? 'tool.nodeThenBash' : 'tool.nodeThen'),
+      file: say(bash ? 'tool.nodeFileBash' : 'tool.nodeFile'),
     };
   }
 }

@@ -12,18 +12,20 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { fpsIn, readCerts } from '../src/core/cert.ts';
-import type { Deps, Engine } from '../src/engine/engine.ts';
+import type { Deps } from '../src/engine/engine.ts';
+import { say } from '../src/i18n/say.ts';
+import { Failure } from '../src/platform/types.ts';
 import type { Pair } from '../src/shared/model.ts';
 import type { Fetched } from '../src/sources/git.ts';
 import { from, make, tmp, type Made } from './support/certs.ts';
-import { JAVA, Mac } from './support/mac.ts';
+import { JAVA, Mac, type Talking } from './support/mac.ts';
 
 /** Отзыв доверия: «убрано» говорим, только когда правда убрано, и ничего своего не теряем. */
 const sum = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const cert = (name: string) => make({ name });
-const tool = (e: Engine, kind: string) => e.snapshot().tools.find((t) => t.kind === kind)!;
-const pair = (e: Engine, kind: string, fp: string): Pair => tool(e, kind).pairs[fp]!;
-async function add(e: Engine, ...all: Made[]): Promise<void> {
+const tool = (e: Talking, kind: string) => e.snapshot().tools.find((t) => t.kind === kind)!;
+const pair = (e: Talking, kind: string, fp: string): Pair => tool(e, kind).pairs[fp]!;
+async function add(e: Talking, ...all: Made[]): Promise<void> {
   for (const c of all) {
     const f = join(tmp(), 'ca.pem');
     writeFileSync(f, c.pem);
@@ -31,7 +33,7 @@ async function add(e: Engine, ...all: Made[]): Promise<void> {
     expect(await e.approve(c.fp, c.fp)).toMatchObject({ ok: true });
   }
 }
-const last = (e: Engine) => e.snapshot().events[0]!;
+const last = (e: Talking) => e.snapshot().events[0]!;
 
 describe.runIf(JAVA)('Java, которую менять нельзя', { timeout: 60_000 }, () => {
   it('внутри чужой программы не меняет даже для первого сертификата', async () => {
@@ -279,7 +281,7 @@ describe.concurrent('когда не всё в порядке', () => {
 
 describe.concurrent('источник', () => {
   const URL_ = 'https://github.com/meridian/certs';
-  function hosted(e: Engine, box: { list: Made[] }): void {
+  function hosted(e: Talking, box: { list: Made[] }): void {
     const { d } = e as unknown as { d: Deps };
     d.git.fetch = (): Promise<Fetched> => {
       const r = readCerts('a.pem', Buffer.from(box.list.map((c) => c.pem).join('')));
@@ -323,7 +325,7 @@ describe.concurrent('источник', () => {
 });
 
 describe('второе ревью: «доверяет» и «лежит здесь» — разное', { timeout: 60_000 }, () => {
-  const titles = (e: Engine) => e.snapshot().events.map((x) => x.title);
+  const titles = (e: Talking) => e.snapshot().events.map((x) => x.title);
 
   it('отказ и частичное согласие при «Исправить» в историю успехом не попадают', async () => {
     const mac = new Mac();
@@ -343,7 +345,7 @@ describe('второе ревью: «доверяет» и «лежит здес
     mac.deny = false;
     mac.yes = 1;
     expect(await e.fix()).toMatchObject({ code: 'cancelled', text: expect.stringContaining('На остальное') as string });
-    expect(last(e).text).toBe('Добавлено 1 сертификат');
+    expect(last(e).text).toBe('Добавлен 1 сертификат');
     expect(mac.chain.size).toBe(1);
   });
   it('отказ убрать истёкший оставляет запись о нём', async () => {
@@ -521,9 +523,14 @@ describe.runIf(JAVA)('второе ревью: Java', { timeout: 60_000 }, () =>
     await e.check();
     const n = e.snapshot().events.length;
     (e as unknown as { d: Deps }).d.tools.find((t) => 'known' in t)!.apply = () =>
-      Promise.reject(new Error('Программа keytool не смогла'));
+      Promise.reject(new Failure(say('err.keytool')));
     expect(await e.fix()).toMatchObject({ code: 'failed' });
     expect(e.snapshot().failed?.text).toContain('Программа keytool не смогла');
+    // Слова чужой ошибки в окно не попадают: в них бывают пути и имена.
+    (e as unknown as { d: Deps }).d.tools.find((t) => 'known' in t)!.apply = () =>
+      Promise.reject(new Error('ENOENT /nowhere/secret'));
+    await e.fix();
+    expect(e.snapshot().failed?.text).toBe('Файл не удалось изменить. Прежний файл на месте.');
     expect(e.snapshot().events).toHaveLength(n);
   });
   it('отозванный источником вернуть без нового согласия нельзя, даже если остаток лежит в Java', async () => {
@@ -549,13 +556,13 @@ describe.runIf(JAVA)('второе ревью: Java', { timeout: 60_000 }, () =>
 });
 
 describe('третье ревью: доверие без согласия и честные отмены', { timeout: 60_000 }, () => {
-  const file = async (e: Engine, c: Made) => {
+  const file = async (e: Talking, c: Made) => {
     const f = join(tmp(), 'ca.pem');
     writeFileSync(f, c.pem);
     await e.addFile(f);
   };
   /** Движок упал между паролем и записью согласия. */
-  async function torn(mac: Mac, c: Made): Promise<Engine> {
+  async function torn(mac: Mac, c: Made): Promise<Talking> {
     const first = mac.engine();
     await file(first, c);
     first.store_.begin({ tool: 'keychain', add: [c.fp], remove: [] });

@@ -1,3 +1,4 @@
+import type { Lang } from '../shared/langs.ts';
 import type { Requests, Request } from '../shared/requests.ts';
 import type { Outcome } from '../shared/model.ts';
 import type { Deps, Engine, Note } from './engine.ts';
@@ -10,7 +11,9 @@ export interface Inner {
 }
 export type ToEngine = { id: number; type: string; body: unknown };
 export type FromEngine =
-  { id: number; ok: boolean; value: unknown } | { tell: 'changed'; value: unknown } | { tell: 'notify'; value: Note };
+  | { id: number; ok: boolean; value: unknown }
+  | { tell: 'changed'; value: unknown }
+  | { tell: 'notify'; value: Note; lang: Lang };
 export interface Port {
   on(event: 'message', f: (e: { data: ToEngine }) => void): void;
   postMessage(m: FromEngine): void;
@@ -25,7 +28,8 @@ export function serve(e: Engine, deps: Deps, port: Port, after: () => void = () 
       port.postMessage({ tell: 'changed', value: e.snapshot() });
     }, 30);
   };
-  deps.notify = (n) => deps.store.state.settings.notify && port.postMessage({ tell: 'notify', value: n });
+  // Уведомление обгоняет первый снимок, поэтому несёт язык само.
+  deps.notify = (n) => deps.store.state.settings.notify && port.postMessage({ tell: 'notify', value: n, lang: e.lang });
 
   type On = { [K in Request]: (b: Requests[K]['in']) => Requests[K]['out'] | Promise<Requests[K]['out']> } & {
     [K in keyof Inner]: (b: Inner[K]['in']) => Inner[K]['out'] | Promise<Inner[K]['out']>;

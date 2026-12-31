@@ -17,6 +17,8 @@ const common = {
   bundle: true,
   platform: 'node',
   target: 'node22',
+  // Иначе иероглифы превратятся в `\uXXXX`, и проверка на утечки примет их за ключи.
+  charset: 'utf8',
   external: ['electron'],
   legalComments: 'none',
   logLevel: 'warning',

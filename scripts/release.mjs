@@ -23,7 +23,10 @@ if (draft && out('git', 'rev-parse', 'HEAD') !== out('git', 'rev-parse', '@{u}')
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 // Приложение показывает из описания выпуска только пункты списка.
 const news = `docs/releases/${version}.md`;
-if (!existsSync(news) || !/^- /m.test(readFileSync(news, 'utf8'))) stop(`нет списка «Что нового» в ${news}`);
+const text = existsSync(news) ? readFileSync(news, 'utf8') : '';
+for (const lang of ['en', 'ru'])
+  if (!new RegExp(`^## ${lang}\\n(?:(?!## ).*\\n)*?- `, 'm').test(text))
+    stop(`нет списка «Что нового» под заголовком «## ${lang}» в ${news}`);
 // Ровно то, что записано в package-lock.json: изменённый на диске пакет Git не покажет.
 run('npm', 'ci');
 run('npm', 'run', 'check');

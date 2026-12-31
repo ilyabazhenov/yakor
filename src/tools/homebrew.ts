@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fpsIn, pem, rootsIn, sure, type Root } from '../core/cert.ts';
+import { say } from '../i18n/say.ts';
 import { canReplace, hashOf, modeOf, real, writeAtomic } from '../platform/files.ts';
 import type { Places } from '../platform/places.ts';
 import { Changed, type Cert, type Change, type Installation, type Look, type Target } from '../platform/types.ts';
@@ -39,8 +40,8 @@ export class BrewTool implements Target {
         has,
         trouble: {
           kind: 'admin',
-          title: 'Нет доступа',
-          text: 'Этот файл может менять только администратор, поэтому Yakor его не трогает.',
+          title: say('trouble.brewAdmin'),
+          text: say('trouble.brewAdminText'),
         },
       });
     return Promise.resolve({ has });
@@ -74,8 +75,8 @@ export class BrewTool implements Target {
   }
   words() {
     return {
-      now: 'Сертификаты добавлены в конец файла. Homebrew иногда собирает его заново',
-      then: 'Yakor добавит сертификаты в конец файла',
+      now: say('tool.brewNow'),
+      then: say('tool.brewThen'),
       file: 'cert.pem',
     };
   }

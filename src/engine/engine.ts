@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { MAX_FILE, pem, readCerts, refuse, rootsIn, split, type Refusal, type Root } from '../core/cert.ts';
-import { certsN, cleanFp, isFp, plural, visible } from '../core/text.ts';
+import { cleanFp, isFp, visible } from '../core/text.ts';
+import { lines, say, type Label, type Say } from '../i18n/say.ts';
 import { writeAtomic } from '../platform/files.ts';
 import type { Places } from '../platform/places.ts';
 import {
   Cancelled,
   Changed,
+  Failure,
   KEYCHAIN,
   type Cert,
   type Env,
@@ -29,22 +31,18 @@ import type {
   SiteView,
   Snapshot,
   ToolView,
+  Via,
 } from '../shared/model.ts';
+import type { Lang } from '../shared/langs.ts';
 import { openWith, siteRoot, siteUrl } from './sites.ts';
 import { Store, type CertRecord, type EventRecord, type Skipped, type SourceRecord, type Undo } from './store.ts';
 
 const DAY = 86_400_000;
 export const SOON = 30;
-export const WHY: Record<Refusal, string> = {
-  broken: 'файл повреждён',
-  'not-ca': 'это сертификат сайта, а не корневой',
-  'not-root': 'это промежуточный сертификат, его присылает сам сайт',
-  'bad-signature': 'подпись не сошлась',
-  'weak-key': 'слишком короткий ключ',
-  expired: 'срок закончился',
-  'not-yet': 'ещё не начал действовать',
-};
-const SKIP: Record<Skipped['why'], string> = { ...WHY, secret: 'в файле может быть закрытый ключ' };
+/** Почему сертификат или файл не подошёл. */
+const why = (x: Refusal | 'secret'): Say => say(`why.${x}`);
+/** Имени в сертификате может не быть. */
+const called = (c: { name: string }): Label => c.name || say('tool.noname');
 /** Сеть и VPN пропадают часто. Непонятный сбой тоже может пройти сам. */
 const PASSING = new Set(['offline', 'failed']);
 /** Больше в репозиторий такого размера почти не поместится. */
@@ -56,8 +54,8 @@ interface Seen {
   look: Look;
 }
 export interface Note {
-  title: string;
-  text: string;
+  title: Label;
+  text: Label;
 }
 export interface Deps {
   store: Store;
@@ -69,6 +67,8 @@ export interface Deps {
   run: Run;
   places: Places;
   system: string;
+  /** Язык macOS. Его берём, пока человек не выбрал свой. */
+  lang: Lang;
   changed?: () => void;
   notify?: (n: Note) => void;
   /** Проверять сайты самими инструментами. В тестах выключено там, где это не нужно. */
@@ -79,19 +79,13 @@ const UNSURE: Look = {
   has: [],
   trouble: {
     kind: 'unsure',
-    title: 'Не проверен',
-    text: 'Yakor не смог посмотреть, чему доверяет этот инструмент. Он попробует снова при следующей проверке.',
+    title: say('trouble.unsure'),
+    text: say('trouble.unsureText'),
   },
 };
-/** Сертификаты, которые Yakor поставил раньше, а запись о них потерялась. */
-const FOUND = 'На этом Mac';
-/** Свои ошибки уже написаны для человека, а в словах системы бывают пути и имена. */
-const reason = (e: unknown): string =>
-  e instanceof Changed
-    ? 'файл менялся в то же время'
-    : e instanceof Error && !('code' in e)
-      ? e.message
-      : 'файл не удалось изменить';
+/** Слова системы человеку не показываем: в них бывают пути и имена. */
+const reason = (e: unknown): Say =>
+  e instanceof Changed ? say('err.changed') : e instanceof Failure ? e.say : say('err.other');
 /** Как назвать инструмент, которого сейчас на Mac нет. */
 const KIND: Record<string, string> = { node: 'Node.js', java: 'Java', python: 'Python', uv: 'uv', brew: 'Homebrew' };
 /** Что вышло из просьбы убрать. */
@@ -99,16 +93,17 @@ interface Taken {
   fps: string[];
   tools: string[];
   /** Своё, которое убрать не удалось. */
-  left: string[];
+  left: Installation[];
   /** Доверяют и дальше: сертификат там поставил не Yakor. */
-  foreign: string[];
+  foreign: Installation[];
   /** Инструменты, которых сейчас на Mac нет. */
   away: string[];
   /** Согласие дали не на всё. */
   part: boolean;
 }
-const no = (code: string, text: string): Outcome => ({ ok: false, code, text });
+const no = (code: string, text: Label): Outcome => ({ ok: false, code, text });
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const names = (l: Installation[]): Label[] => l.map((i) => i.name);
 
 export class Engine {
   private readonly d: Deps;
@@ -125,7 +120,7 @@ export class Engine {
   private closing = false;
   private failed: Snapshot['failed'];
   /** Что изменилось в источниках за эту проверку. Уведомление одно на всё, а не на каждый сертификат. */
-  private news = { fresh: new Set<string>(), gone: new Map<string, string>() };
+  private news = { fresh: new Set<string>(), gone: new Map<string, Label>() };
   private roots = new Map<string, string>();
   private siteTrouble = new Map<string, { url: string; bad: 'trust' | 'cert' }>();
   private readonly fetched = new Map<string, { at: number; got: Fetched }>();
@@ -152,7 +147,7 @@ export class Engine {
   get working(): boolean {
     return this.busy !== null && this.busy.what !== 'check';
   }
-  private say(busy: Busy | null): void {
+  private show(busy: Busy | null): void {
     this.busy = busy;
     this.d.changed?.();
   }
@@ -196,7 +191,7 @@ export class Engine {
       c.goneAt ??= new Date().toISOString();
     }
   }
-  private event(icon: string, title: string, text: string, undo?: Undo): EventRecord {
+  private event(icon: string, title: Label, text: Label, undo?: Undo): EventRecord {
     const e: EventRecord = { id: randomUUID(), at: new Date().toISOString(), icon, title, text, undo };
     this.s.events.unshift(e);
     return e;
@@ -263,28 +258,21 @@ export class Engine {
       if (!ids.has(id) || !this.lostIn(this.seen.find((x) => x.inst.id === id)!).length) delete this.s.broken[id];
     for (const x of this.seen) {
       const n = this.lostIn(x).length;
-      if (!n && this.failed?.tool === x.inst.name) this.failed = undefined;
+      if (!n && this.failed?.id === x.inst.id) this.failed = undefined;
       if (!n || this.s.broken[x.inst.id]) continue;
       this.s.broken[x.inst.id] = new Date().toISOString();
       const had = this.s.owned[x.inst.id]?.length;
-      const title = had
-        ? `${x.inst.name}: ${plural(n, 'пропал', 'пропали', 'пропало')} ${certsN(n)}`
-        : `${x.inst.name} ещё не доверяет сертификатам компании`;
-      this.event(
-        'alert',
-        title,
-        x.inst.kind === 'java'
-          ? 'Список сертификатов Java сбросился или Java новая'
-          : 'Настройка изменилась не в Yakor',
-      );
-      this.d.notify?.({ title, text: 'Откройте Yakor, чтобы исправить' });
+      const tool = x.inst.name;
+      const title = had ? say('log.lost', { tool, n }) : say('log.new', { tool });
+      this.event('alert', title, say(x.inst.kind === 'java' ? 'log.javaReset' : 'log.changed'));
+      this.d.notify?.({ title, text: say('note.fix') });
     }
   }
 
   /** Полная проверка: источники, инструменты, сайты. */
   check(o: { sources?: boolean; sites?: boolean } = {}): Promise<Outcome> {
     return this.one(async () => {
-      this.say({ what: 'check' });
+      this.show({ what: 'check' });
       try {
         if (o.sources !== false) await this.pullAll(true);
         await this.look();
@@ -301,13 +289,13 @@ export class Engine {
         return {
           ok: true,
           text: broken
-            ? `Проверено. ${broken.inst.name} не доверяет сертификатам`
+            ? say('done.checkedLost', { tool: broken.inst.name })
             : src
-              ? `Проверено. К «${src.name}» нет доступа`
-              : 'Проверено, новых поломок нет',
+              ? say('done.checkedSource', { name: src.name })
+              : say('done.checked'),
         };
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
@@ -332,19 +320,13 @@ export class Engine {
   private expiry(): void {
     const soon = this.views().filter((c) => c.decision === 'yes' && c.soon);
     for (const c of soon) {
-      const title = c.daysLeft >= 0 ? `${c.name} скоро истечёт` : `${c.name} истёк`;
       const now = c.daysLeft >= 0 ? 'soon' : 'over';
+      const title = say(`log.${now}`, { cert: c.name });
       const rec = this.s.certs[c.fp]!;
       if (rec.warned === now) continue;
       rec.warned = now;
-      this.event(
-        'clock',
-        title,
-        c.daysLeft >= 0
-          ? `Осталось ${c.daysLeft} ${plural(c.daysLeft, 'день', 'дня', 'дней')}`
-          : 'Инструменты больше ему не верят',
-      );
-      this.d.notify?.({ title, text: 'Спросите команду безопасности о замене' });
+      this.event('clock', title, now === 'soon' ? say('log.daysLeft', { n: c.daysLeft }) : say('log.noTrust'));
+      this.d.notify?.({ title, text: say('note.replace') });
     }
   }
 
@@ -429,7 +411,7 @@ export class Engine {
   }
 
   private guard(): Outcome | null {
-    return this.store.damaged ? no('damaged', 'Данные Yakor не прочитались. Сначала решите, что с ними делать') : null;
+    return this.store.damaged ? no('damaged', say('no.damaged')) : null;
   }
 
   /** Согласие человека. Окно лишь передаёт введённое, сравнивает движок. */
@@ -439,46 +421,43 @@ export class Engine {
       const stop = this.guard();
       if (stop) return stop;
       const rec = this.s.certs[fp];
-      if (!rec || rec.decision === 'yes') return no('gone', 'Этого сертификата уже нет в очереди');
+      if (!rec || rec.decision === 'yes') return no('gone', say('no.queue'));
       const got = cleanFp(typed);
-      if (!isFp(got) || got !== fp) return no('mismatch', 'Отпечатки разные');
+      if (!isFp(got) || got !== fp) return no('mismatch', say('no.mismatch'));
       const bad = this.unfit(fp);
       if (bad) return bad;
-      this.say({ what: 'install', human: true });
+      this.show({ what: 'install', human: true });
       try {
         return await this.install(fp, rec, ask);
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
   private unfit(fp: string): Outcome | null {
     const x = split(this.cert(fp).der)[0];
-    const why = x ? refuse(x, new Date()) : 'broken';
-    return why ? no('refused', `Сертификат не подходит: ${WHY[why]}`) : null;
+    const bad = x ? refuse(x, new Date()) : 'broken';
+    return bad ? no('refused', say('no.unfit', { why: why(bad) })) : null;
   }
   private async install(fp: string, rec: CertRecord, ask: { off: boolean }): Promise<Outcome> {
     await this.look();
     const want = [this.cert(fp)];
+    const cert = called(rec);
     const key = this.seen[0]!;
     const has = async (x: Seen) => (await x.target.inspect(x.inst, want).catch(() => UNSURE)).has.includes(fp);
     const done: string[] = [];
     const ready = await has(key);
     // Окна с паролем может и не быть: корень уже поставил MDM. Отмена действует и тогда.
-    if (ask.off) return no('cancelled', 'Вы отменили установку. Ничего не изменилось');
+    if (ask.off) return no('cancelled', say('no.cancelled'));
     if (!ready) {
       try {
         await this.change(key, [fp], []);
         done.push(key.inst.id);
       } catch (e) {
         // Отмена разошлась с паролем на мгновение: доверие уже записано, и молчать об этом нельзя.
-        if (this.s.owned[KEYCHAIN]?.includes(fp))
-          return no(
-            'late',
-            `Mac уже доверяет ${rec.name}: отмена опоздала. Уберите его в обзоре, в строке «Связка ключей»`,
-          );
-        if (e instanceof Cancelled) return no('cancelled', 'Вы не подтвердили установку в macOS. Ничего не изменилось');
-        return no('failed', capital(reason(e)));
+        if (this.s.owned[KEYCHAIN]?.includes(fp)) return no('late', say('no.late', { cert }));
+        if (e instanceof Cancelled) return no('cancelled', say('no.install'));
+        return no('failed', reason(e));
       }
     }
     rec.decision = 'yes';
@@ -490,8 +469,8 @@ export class Engine {
     const whole = (id: string) => this.seen.some((x) => x.inst.id === id && x.target.whole);
     for (const k of Object.keys(this.s.off)) if (!whole(k)) this.s.off[k] = this.s.off[k]!.filter((f) => f !== fp);
     this.store.save();
-    this.say({ what: 'install' });
-    const bad: string[] = [];
+    this.show({ what: 'install' });
+    const bad: Label[] = [];
     for (const x of this.seen.slice(1)) {
       // uv включается целиком: раз человек его выключил, новый сертификат этого не меняет.
       if (x.target.whole && this.s.off[x.inst.id]?.length) {
@@ -507,15 +486,14 @@ export class Engine {
       }
     }
     const n = done.filter((id) => id !== KEYCHAIN).length;
-    const e = this.event(
-      'shield',
-      `${rec.name} установлен`,
-      `В связку ключей${n ? ` и ${n} ${plural(n, 'инструмент', 'инструмента', 'инструментов')}` : ''}`,
-      { do: 'install', fp, tools: done },
-    );
+    const e = this.event('shield', say('log.installed', { cert }), n ? say('log.intoTools', { n }) : say('log.into'), {
+      do: 'install',
+      fp,
+      tools: done,
+    });
     await this.syncEnv();
     await this.after();
-    return { ok: true, text: bad.length ? `${e.title}, но не везде: ${bad.join(', ')}` : e.title, event: e.id };
+    return { ok: true, text: bad.length ? say('done.installedPart', { cert, tools: bad }) : e.title, event: e.id };
   }
   cancelInstall(): Outcome {
     this.asking.off = true;
@@ -542,21 +520,28 @@ export class Engine {
           'fix',
         );
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
   private async mend(work: (readonly [Seen, string[]])[], kind: 'fix' | 'redo'): Promise<Outcome> {
     this.failed = undefined;
-    if (!work.length) return { ok: true, text: 'Исправлять нечего' };
+    if (!work.length) return { ok: true, text: say('done.nothing') };
     const tried: [Seen, string][] = [];
     /** Записано без ошибок. Подтвердил ли это сам инструмент, покажет осмотр. */
     const put = new Set<Seen>();
     let refused = false;
-    let bad: { x: Seen; text: string } | undefined;
+    let bad: { x: Seen; text: Label } | undefined;
     for (const [x, lost] of work) {
       const show = (n: number) =>
-        this.say({ what: 'fix', tool: x.inst.name, step: n, of: lost.length, human: x.inst.id === KEYCHAIN });
+        this.show({
+          what: 'fix',
+          id: x.inst.id,
+          tool: x.inst.name,
+          step: n,
+          of: lost.length,
+          human: x.inst.id === KEYCHAIN,
+        });
       show(1);
       try {
         tried.push(...lost.map((fp) => [x, fp] as [Seen, string]));
@@ -571,11 +556,7 @@ export class Engine {
           refused = true;
           break;
         }
-        const text =
-          e instanceof Changed
-            ? 'Файл менялся в то же время, поэтому Yakor остановился и ничего не изменил. Дождитесь конца обновления и повторите.'
-            : `${capital(reason(e))}. Прежний файл на месте.`;
-        bad = { x, text };
+        bad = { x, text: e instanceof Changed ? say('err.changedText') : say('err.kept', { why: reason(e) }) };
       }
     }
     await this.syncEnv();
@@ -588,38 +569,28 @@ export class Engine {
     const sure = tried.filter(([x, fp]) => now(x.inst.id, fp) === 'ok');
     const done = tried.filter((t) => put.has(t[0]) || sure.includes(t));
     const all = sure.length === done.length;
-    const names = [...new Set(done.map(([x]) => x.inst.name))];
+    const tools = names([...new Set(done.map(([x]) => x.inst))]);
     const title = !all
-      ? `Настроено, но не подтверждено: ${names.join(', ')}`
-      : names.length === 1
-        ? `${names[0]} снова доверяет сертификатам`
-        : `Исправлено: ${names.join(', ')}`;
+      ? say('log.unsure', { tools })
+      : tools.length === 1
+        ? say('log.fixed', { tool: tools[0]! })
+        : say('log.fixedMany', { tools });
     let id: string | undefined;
     if (done.length)
       id = this.event(
         'check',
         title,
-        !all
-          ? 'Yakor посмотрит снова при следующей проверке'
-          : names.length === 1
-            ? `Добавлено ${certsN(done.length)}`
-            : 'Сертификаты компании добавлены',
+        !all ? say('log.lookAgain') : tools.length === 1 ? say('log.added', { n: done.length }) : say('log.addedMany'),
         { do: kind, pairs: done.map(([x, fp]) => [x.inst.id, fp]) },
       ).id;
     const still = tried.find(([x, fp]) => now(x.inst.id, fp) === 'lost');
-    if (still && !refused)
-      bad ??= {
-        x: still[0],
-        text: 'Yakor всё настроил, но инструмент настройку не видит. Проверьте, не меняет ли её ваш ~/.zshrc или другая программа.',
-      };
+    if (still && !refused) bad ??= { x: still[0], text: say('err.unseen') };
     // В обзоре причина нужна, только пока инструмент и правда сломан.
-    if (bad && this.s.broken[bad.x.inst.id]) this.failed = { tool: bad.x.inst.name, text: bad.text };
+    if (bad && this.s.broken[bad.x.inst.id]) this.failed = { id: bad.x.inst.id, text: bad.text };
     this.store.save();
     if (refused)
-      return done.length
-        ? no('cancelled', `${title}. На остальное вы не дали согласия в macOS`)
-        : no('cancelled', 'Вы не подтвердили изменение в macOS. Ничего не изменилось');
-    if (bad) return no('failed', `${bad.x.inst.name}: не удалось исправить`);
+      return done.length ? no('cancelled', say('no.rest', { done: title })) : no('cancelled', say('no.change'));
+    if (bad) return no('failed', say('no.fix', { tool: bad.x.inst.name }));
     return { ok: true, text: title, event: id };
   }
   /** «Настроить снова» после отмены. */
@@ -638,18 +609,18 @@ export class Engine {
         }
         return await this.mend(work, 'redo');
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
 
   decline(fp: string): Outcome | Promise<Outcome> {
     const rec = this.s.certs[fp];
-    if (!rec || rec.decision !== 'wait') return no('gone', 'Этого сертификата уже нет в очереди');
+    if (!rec || rec.decision !== 'wait') return no('gone', say('no.queue'));
     // После обрыва сертификат мог остаться в связке без согласия. Тогда отказ значит «убрать».
     if (this.lies(fp)) return this.remove(fp);
     rec.decision = 'no';
-    const e = this.event('x', `${rec.name} отклонён`, 'Решение можно изменить в разделе «Сертификаты»', {
+    const e = this.event('x', say('log.declined', { cert: called(rec) }), say('log.declinedText'), {
       do: 'decline',
       fp,
     });
@@ -659,9 +630,9 @@ export class Engine {
   }
   keep(fp: string): Outcome {
     const rec = this.s.certs[fp];
-    if (!rec?.goneAt) return no('gone', 'Этот сертификат есть в источнике');
+    if (!rec?.goneAt) return no('gone', say('no.inSource'));
     rec.kept = true;
-    const e = this.event('check', `${rec.name} оставлен`, 'Yakor больше не напомнит', { do: 'keep', fp });
+    const e = this.event('check', say('log.kept', { cert: called(rec) }), say('log.keptText'), { do: 'keep', fp });
     this.store.save();
     this.d.changed?.();
     return { ok: true, text: e.title, event: e.id };
@@ -680,76 +651,72 @@ export class Engine {
   ): Promise<Taken | Outcome> {
     await this.look();
     const tools: string[] = [];
-    const left: string[] = [];
+    const left: Installation[] = [];
     let part = false;
     const ours = (x: Seen) => (this.s.owned[x.inst.id] ?? []).filter((fp) => fps.includes(fp));
     let said = false;
-    const say = () => {
+    const settle = () => {
       if (said) return;
       said = true;
       agreed(fps);
       this.store.save();
     };
     for (const x of this.seen) {
-      if (x.inst.id !== KEYCHAIN) say();
+      if (x.inst.id !== KEYCHAIN) settle();
       const mine = ours(x);
       if (!mine.length || (only && !only.includes(x.inst.id))) continue;
       const key = x.inst.id === KEYCHAIN;
       if (this.shut(x)) {
-        left.push(x.inst.name);
+        left.push(x.inst);
         continue;
       }
-      this.say({ what: 'remove', tool: x.inst.name, human: key });
+      this.show({ what: 'remove', id: x.inst.id, tool: x.inst.name, human: key });
       try {
         await this.twice(x, [], mine);
         tools.push(x.inst.id);
       } catch (e) {
         if (!key) {
-          left.push(x.inst.name);
+          left.push(x.inst);
           continue;
         }
         const still = ours(x);
         if (still.length === mine.length)
-          return e instanceof Cancelled
-            ? no('cancelled', 'Вы не подтвердили изменение в macOS. Ничего не изменилось')
-            : no('failed', capital(reason(e)));
+          return e instanceof Cancelled ? no('cancelled', say('no.change')) : no('failed', reason(e));
         // Часть сертификатов человек убрать разрешил: с ними доводим до конца, остальные не трогаем.
         part = still.length > 0;
         fps = fps.filter((fp) => !still.includes(fp));
         tools.push(x.inst.id);
       }
     }
-    say();
+    settle();
     // Проверяем делом: кто всё ещё доверяет.
     const want = fps.map((fp) => this.cert(fp));
-    const foreign: string[] = [];
+    const foreign: Installation[] = [];
     if (!only)
       for (const x of this.seen) {
-        if (x.target.whole || left.includes(x.inst.name)) continue;
+        if (x.target.whole || left.includes(x.inst)) continue;
         const look = await x.target.inspect(x.inst, want).catch(() => UNSURE);
-        if (look.has.length && !ours(x).length) foreign.push(x.inst.name);
+        if (look.has.length && !ours(x).length) foreign.push(x.inst);
       }
     const away = Object.keys(this.s.owned).filter(
       (id) => !this.seen.some((x) => x.inst.id === id) && this.s.owned[id]!.some((fp) => fps.includes(fp)),
     );
     return { fps, tools, left, foreign, part, away: [...new Set(away.map((id) => KIND[id.split(':')[0]!] ?? id))] };
   }
-  private rest(r: Taken): string {
-    const out = [
-      r.left.length ? `Ещё остался: ${r.left.join(', ')}. Что делать, написано в обзоре` : '',
-      r.foreign.length ? `Остался там, где его поставил не Yakor: ${r.foreign.join(', ')}` : '',
-    ].filter(Boolean);
-    if (!out.length) out.push(`Из ${this.many(r.tools)}`);
-    if (r.away.length)
-      out.push(`Сейчас нет на Mac: ${r.away.join(', ')}. Если вернётся, откройте Yakor: он уберёт сертификат и оттуда`);
-    return out.join('. ') + this.bye(r.tools);
+  private rest(r: Taken, first?: Label): Label {
+    const out: Label[] = first ? [first] : [];
+    if (r.left.length) out.push(say('log.left', { tools: names(r.left) }));
+    if (r.foreign.length) out.push(say('log.foreign', { tools: names(r.foreign) }));
+    if (!r.left.length && !r.foreign.length) out.push(this.many(r.tools));
+    if (r.away.length) out.push(say('log.away', { tools: r.away }));
+    return lines([...out, ...this.bye(r.tools)]);
   }
   /** Программы, запущенные раньше, помнят переменные с файлами, которых уже нет. */
-  private bye(tools: string[]): string {
+  private bye(tools: string[]): Label[] {
     const env = this.seen.some(
       ({ inst, target }) => tools.includes(inst.id) && target.needs?.(inst).length && !this.s.owned[inst.id]?.length,
     );
-    return env ? `. ${this.d.env.goodbye()}` : '';
+    return env ? [this.d.env.goodbye()] : [];
   }
 
   remove(fp: string): Promise<Outcome> {
@@ -757,9 +724,10 @@ export class Engine {
       const stop = this.guard();
       if (stop) return stop;
       const rec = this.s.certs[fp];
-      if (!rec || (rec.decision !== 'yes' && !this.lies(fp))) return no('gone', 'Этот сертификат не установлен');
+      if (!rec || (rec.decision !== 'yes' && !this.lies(fp))) return no('gone', say('no.notInstalled'));
       try {
         // Без согласия его никто не ставил, поэтому и вернуть можно только через согласие.
+        const cert = called(rec);
         const gone = !!rec.goneAt || rec.decision !== 'yes';
         const r = await this.takeOut([fp], () => {
           rec.decision = 'no';
@@ -770,10 +738,10 @@ export class Engine {
         const e = this.event(
           'trash',
           r.left.length || r.foreign.length
-            ? `${rec.name} убран, но не везде`
+            ? say('log.removedPart', { cert })
             : r.away.length
-              ? `${rec.name} убран, но ${r.away.join(', ')} сейчас нет на Mac`
-              : `${rec.name} убран отовсюду`,
+              ? say('log.removedAway', { cert, tools: r.away })
+              : say('log.removed', { cert }),
           this.rest(r),
           { do: 'remove', fp, gone },
         );
@@ -781,15 +749,14 @@ export class Engine {
         await this.after();
         return { ok: true, text: e.title, event: e.id };
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
-  private many(tools: string[]): string {
+  private many(tools: string[]): Say {
     const n = tools.filter((t) => t !== KEYCHAIN).length;
-    const a = tools.includes(KEYCHAIN) ? 'связки ключей' : '';
-    const b = n ? `${n} ${plural(n, 'инструмента', 'инструментов', 'инструментов')}` : '';
-    return [a, b].filter(Boolean).join(' и ') || 'списка';
+    if (!tools.includes(KEYCHAIN)) return n ? say('log.fromTools', { n }) : say('log.fromList');
+    return n ? say('log.fromBoth', { n }) : say('log.fromKeychain');
   }
 
   wipe(): Promise<Outcome> {
@@ -830,10 +797,8 @@ export class Engine {
         const e = this.event(
           'trash',
           r.part
-            ? `Убраны не все сертификаты: ${have - n} из ${have}`
-            : r.left.length
-              ? 'Yakor убрал своё, но не везде'
-              : 'Yakor убрал всё, что добавлял',
+            ? say('log.wipedSome', { n: have - n, all: have })
+            : say(r.left.length ? 'log.wipedPart' : 'log.wiped'),
           this.rest(r),
           undo,
         );
@@ -841,10 +806,10 @@ export class Engine {
         if (!r.part) rmSync(this.d.places.yakor, { recursive: true, force: true });
         await this.after();
         return r.part
-          ? no('cancelled', `${e.title}. На остальные вы не дали согласия в macOS`)
+          ? no('cancelled', say('no.restCerts', { done: e.title }))
           : { ok: true, text: e.title, event: e.id };
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
@@ -855,7 +820,7 @@ export class Engine {
       const stop = this.guard();
       if (stop) return stop;
       const e = this.s.events.find((x) => x.id === id);
-      if (!e?.undo || e.undone) return no('gone', 'Это действие уже отменено');
+      if (!e?.undo || e.undone) return no('gone', say('no.undone'));
       try {
         const r = await this.back(e, e.undo);
         await this.syncEnv();
@@ -864,7 +829,7 @@ export class Engine {
         await this.after();
         return r;
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
@@ -879,9 +844,9 @@ export class Engine {
   private async back(e: EventRecord, u: Undo): Promise<Outcome> {
     if (u.do === 'fix' || u.do === 'redo') {
       const at = (id: string) => this.seen.find((x) => x.inst.id === id);
-      if (!u.pairs.some(([t]) => at(t))) return no('gone', 'Этого инструмента больше нет');
+      if (!u.pairs.some(([t]) => at(t))) return no('gone', say('no.toolGone'));
       const pairs = u.pairs.filter(([t, fp]) => at(t) && this.s.owned[t]?.includes(fp) && !this.later(e, t, fp));
-      if (!pairs.length) return no('gone', 'Отменять уже нечего: эту настройку потом меняли ещё раз');
+      if (!pairs.length) return no('gone', say('no.setAgain'));
       const tools = [...new Set(pairs.map(([t]) => t))];
       for (const tool of tools) {
         // Переключатель один на все сертификаты: выключаем целиком.
@@ -889,12 +854,12 @@ export class Engine {
         const fps = whole ? this.s.owned[tool]! : pairs.filter(([t]) => t === tool).map(([, fp]) => fp);
         const r = await this.takeOut(fps, () => {}, [tool]);
         if ('ok' in r) return r;
-        if (r.left.length) return no('failed', `${r.left[0]}: файл не удалось изменить`);
+        if (r.left.length) return no('failed', say('no.file', { tool: r.left[0]!.name }));
         const off = whole ? this.wanted().map((c) => c.fp) : r.fps;
         this.s.off[tool] = [...new Set([...(this.s.off[tool] ?? []), ...off])];
         this.store.save();
       }
-      return { ok: true, text: `Настройка отменена${this.bye(tools)}` };
+      return { ok: true, text: lines([say('done.switchedOff'), ...this.bye(tools)]) };
     }
     if (u.do === 'wipe') {
       this.s.sources = [...this.s.sources, ...u.sources.filter((x) => !this.s.sources.some((y) => y.id === x.id))];
@@ -908,43 +873,44 @@ export class Engine {
       // Выключенный переключатель uv остаётся выключенным. Остальное включит новое согласие.
       this.s.off = { ...u.off, ...this.s.off };
       await this.pullAll(false);
-      return { ok: true, text: 'Источники вернулись. Подтвердите сертификаты снова' };
+      return { ok: true, text: say('done.sourcesBack') };
     }
     const rec = this.s.certs[u.fp];
-    if (!rec) return no('gone', 'Этого сертификата больше нет');
+    if (!rec) return no('gone', say('no.certGone'));
+    const cert = called(rec);
     if (u.do === 'keep') {
       delete rec.kept;
-      return { ok: true, text: `${rec.name}: решение отменено` };
+      return { ok: true, text: say('done.keepUndone', { cert }) };
     }
     if (u.do === 'decline') {
       if (rec.decision === 'no') rec.decision = 'wait';
-      return { ok: true, text: `${rec.name} снова ждёт решения` };
+      return { ok: true, text: say('done.waitsAgain', { cert }) };
     }
     if (u.do === 'install') {
-      if (rec.decision !== 'yes') return no('gone', 'Этот сертификат уже не установлен');
-      if (this.later(e, '*', u.fp))
-        return no('gone', 'Этот сертификат потом установили ещё раз. Отмените последнюю установку');
+      if (rec.decision !== 'yes') return no('gone', say('no.already'));
+      if (this.later(e, '*', u.fp)) return no('gone', say('no.installedAgain'));
       const r = await this.takeOut([u.fp], () => {
         rec.decision = 'wait';
         delete rec.installedAt;
       });
       if ('ok' in r) return r;
-      e.text = `Установка отменена. ${this.rest(r)}`;
+      e.text = this.rest(r, say('log.cancelled'));
       const all = !r.left.length && !r.foreign.length;
-      return { ok: true, text: `${rec.name}: установка отменена${all ? this.bye(r.tools) : `. ${this.rest(r)}`}` };
+      const done = say('done.cancelled', { cert });
+      return { ok: true, text: all ? lines([done, ...this.bye(r.tools)]) : this.rest(r, done) };
     }
-    if (rec.decision === 'yes') return no('gone', 'Этот сертификат уже установлен');
+    if (rec.decision === 'yes') return no('gone', say('no.installed'));
     delete rec.hidden;
     // Компания убрала его из репозитория: вернуть можно только через новое согласие.
     if (u.gone || rec.goneAt) {
       rec.decision = 'wait';
-      return { ok: true, text: `${rec.name} ждёт вашего решения` };
+      return { ok: true, text: say('note.waits', { cert }) };
     }
     const bad = this.unfit(u.fp);
     if (bad) return bad;
-    this.say({ what: 'install', human: true });
+    this.show({ what: 'install', human: true });
     const r = await this.install(u.fp, rec, (this.asking = { off: false }));
-    return r.ok ? { ok: true, text: `${rec.name} возвращён` } : r;
+    return r.ok ? { ok: true, text: say('done.returned', { cert }) } : r;
   }
 
   // ---------- Источники ----------
@@ -973,9 +939,9 @@ export class Engine {
       problem: got.roots.length ? undefined : 'empty',
       branch: got.branch,
       folder: got.folder,
-      certs: got.roots.map((c) => ({ fp: c.fp, name: c.name, to: c.to })),
+      certs: got.roots.map((c) => ({ fp: c.fp, name: called(c), to: c.to })),
       secrets: got.secrets,
-      refused: got.refused.map((x) => ({ name: x.name, why: WHY[x.why] })),
+      refused: got.refused.map((x) => ({ name: called(x), why: why(x.why) })),
     };
   }
   connect(url: string): Promise<Outcome> {
@@ -983,12 +949,12 @@ export class Engine {
       const stop = this.guard();
       if (stop) return stop;
       const a = parseAddress(url);
-      if (!a) return no('wrong', 'Это не похоже на адрес репозитория');
-      this.say({ what: 'connect' });
+      if (!a) return no('wrong', say('no.address'));
+      this.show({ what: 'connect' });
       try {
         const r = await this.get(url);
-        if ('code' in r) return no(r.code, 'Не удалось прочитать репозиторий');
-        if (!r.got.roots.length) return no('empty', 'В репозитории нет подходящих сертификатов');
+        if ('code' in r) return no(r.code, say('no.read'));
+        if (!r.got.roots.length) return no('empty', say('no.empty'));
         const same = this.s.sources.find(
           (x) =>
             x.host === a.host &&
@@ -996,7 +962,7 @@ export class Engine {
             x.branch === r.got.branch &&
             x.folder === r.got.folder,
         );
-        if (same) return no('same', 'Этот репозиторий уже подключён');
+        if (same) return no('same', say('no.same'));
         const src: SourceRecord = {
           id: randomUUID(),
           url: a.url,
@@ -1010,43 +976,47 @@ export class Engine {
         };
         this.s.sources.push(src);
         const n = this.merge(src, r.got, false);
-        const e = this.event('branch', `Подключён репозиторий «${src.name}»`, `Найдено ${certsN(r.got.roots.length)}`);
+        const e = this.event(
+          'branch',
+          say('log.connected', { name: src.name }),
+          say('log.connectedText', { n: r.got.roots.length }),
+        );
         await this.after();
-        return { ok: true, text: n ? 'Репозиторий подключён. Подтвердите сертификаты' : e.title };
+        return { ok: true, text: n ? say('done.connected') : e.title };
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
   disconnect(id: string): Promise<Outcome> {
     return this.one(() => {
       const src = this.s.sources.find((x) => x.id === id);
-      if (!src) return Promise.resolve(no('gone', 'Этот источник уже отключён'));
+      if (!src) return Promise.resolve(no('gone', say('no.sourceGone')));
       this.s.sources = this.s.sources.filter((x) => x !== src);
       for (const [fp, c] of Object.entries(this.s.certs)) {
         c.sources = c.sources.filter((x) => x !== id);
         // Установленные остаются: отключить источник не значит перестать доверять.
-        if (!c.sources.length && !c.file && c.decision !== 'yes') this.drop(fp);
+        if (!c.sources.length && c.via.how === 'repo' && c.decision !== 'yes') this.drop(fp);
       }
-      this.event('branch', `Отключён репозиторий «${src.name}»`, 'Установленные сертификаты остались на месте');
+      this.event('branch', say('log.disconnected', { name: src.name }), say('log.disconnectedText'));
       this.store.save();
       this.d.changed?.();
-      return Promise.resolve<Outcome>({ ok: true, text: `«${src.name}» отключён. Установленные сертификаты остались` });
+      return Promise.resolve<Outcome>({ ok: true, text: say('done.disconnected', { name: src.name }) });
     });
   }
   retrySource(id: string): Promise<Outcome> {
     return this.one(async () => {
       const src = this.s.sources.find((x) => x.id === id);
-      if (!src) return no('gone', 'Этот источник уже отключён');
-      this.say({ what: 'check' });
+      if (!src) return no('gone', say('no.sourceGone'));
+      this.show({ what: 'check' });
       try {
         await this.pull(src);
         // Человек сам увидел отказ: записываем сразу, а уведомлять уже не о чем.
         if (src.problem && !PASSING.has(src.problem.code)) this.lostSource(src, true);
         this.announce(false);
-        return src.problem ? no(src.problem.code, 'Доступа всё ещё нет') : { ok: true, text: 'Доступ есть' };
+        return src.problem ? no(src.problem.code, say('no.access')) : { ok: true, text: say('done.access') };
       } finally {
-        this.say(null);
+        this.show(null);
       }
     });
   }
@@ -1060,45 +1030,38 @@ export class Engine {
     const fresh = [...this.news.fresh].filter((fp) => this.s.certs[fp]?.decision === 'wait');
     const gone = [...this.news.gone].filter(([fp]) => this.s.certs[fp]?.goneAt);
     this.news = { fresh: new Set(), gone: new Map() };
-    for (const [fp, text] of gone) this.event('shield', `${this.s.certs[fp]!.name} убран из источника`, text);
+    for (const [fp, text] of gone) this.event('shield', say('log.gone', { cert: called(this.s.certs[fp]!) }), text);
     const deaf = this.s.sources.filter((src) => this.lostSource(src));
     // Сначала запоминаем, что сказали: выход посреди проверки не должен повторить уведомление.
     this.store.save();
     if (!tell) return;
     const n = fresh.length;
     if (n === 1)
-      this.d.notify?.({ title: 'Новый сертификат', text: `${this.s.certs[fresh[0]!]!.name} ждёт вашего решения` });
-    if (n > 1)
       this.d.notify?.({
-        title: 'Новые сертификаты',
-        text: `${certsN(n)} ${plural(n, 'ждёт', 'ждут', 'ждут')} вашего решения`,
+        title: say('note.fresh'),
+        text: say('note.waits', { cert: called(this.s.certs[fresh[0]!]!) }),
       });
+    if (n > 1) this.d.notify?.({ title: say('note.freshMany'), text: say('note.waitsMany', { n }) });
     const m = gone.length;
     if (m === 1)
       this.d.notify?.({
-        title: 'Сертификат убран из источника',
-        text: `${this.s.certs[gone[0]![0]]!.name} больше не нужен компании`,
+        title: say('note.gone'),
+        text: say('note.goneText', { cert: called(this.s.certs[gone[0]![0]]!) }),
       });
-    if (m > 1)
-      this.d.notify?.({
-        title: 'Сертификаты убраны из источника',
-        text: `Компании больше не ${plural(m, 'нужен', 'нужны', 'нужны')} ${certsN(m)}`,
-      });
-    if (deaf.length === 1)
-      this.d.notify?.({ title: this.unread(deaf[0]!), text: 'Новых сертификатов из него Yakor не увидит' });
+    if (m > 1) this.d.notify?.({ title: say('note.goneMany'), text: say('note.goneManyText', { n: m }) });
+    if (deaf.length === 1) this.d.notify?.({ title: this.unread(deaf[0]!), text: say('note.unread') });
     if (deaf.length > 1)
       this.d.notify?.({
-        title: `Не читаются репозитории: ${deaf.length}`,
-        text: deaf.map((x) => this.label(x)).join(', '),
+        title: say('note.unreadMany', { n: deaf.length }),
+        text: say('note.list', { names: deaf.map((x) => this.label(x)) }),
       });
   }
   /** Имя источника — это владелец. У двух репозиториев одной компании оно общее, тогда показываем полный путь. */
   private label(src: SourceRecord): string {
     return this.s.sources.some((x) => x !== src && x.name === src.name) ? src.repo : src.name;
   }
-  private unread(src: SourceRecord): string {
-    const name = this.label(src);
-    return src.problem?.code === 'denied' ? `Нет доступа к репозиторию «${name}»` : `Репозиторий «${name}» не читается`;
+  private unread(src: SourceRecord): Say {
+    return say(src.problem?.code === 'denied' ? 'log.denied' : 'log.unread', { name: this.label(src) });
   }
   /**
    * Пора ли сказать, что источник не читается: без этого человек думал бы, что новых сертификатов просто нет.
@@ -1112,11 +1075,7 @@ export class Engine {
     if (!now && (p.fails ?? 0) < (kind === 'hard' ? 2 : 3)) return false;
     const first = !p.told;
     p.told = kind;
-    this.event(
-      'alert',
-      this.unread(src),
-      'Yakor не увидит в нём новых сертификатов. Что делать, написано в «Источниках»',
-    );
+    this.event('alert', this.unread(src), say('log.unreadText'));
     return first;
   }
   /** Запоминает, что не подошло, и пишет в историю о новом. */
@@ -1132,17 +1091,19 @@ export class Engine {
     const fresh = tell && had ? all.filter((x) => !had.has(key(x))) : [];
     const [one] = fresh;
     if (!one) return;
-    const more = fresh.length - 3;
     const name = this.label(src);
+    if (fresh.length === 1)
+      return void this.event(
+        'branch',
+        say('log.skipped', { file: called(one) }),
+        say('log.skippedWhy', { name, why: why(one.why) }),
+      );
+    const list = fresh.slice(0, 3).map((x) => say('log.file', { file: called(x), why: why(x.why) }));
+    const more = fresh.length - list.length;
     this.event(
       'branch',
-      fresh.length === 1 ? `${one.name} не подошёл` : `В «${name}» не подошли новые файлы: ${fresh.length}`,
-      fresh.length === 1
-        ? `«${name}»: ${SKIP[one.why]}`
-        : fresh
-            .slice(0, 3)
-            .map((x) => `${x.name} (${SKIP[x.why]})`)
-            .join(', ') + (more > 0 ? ` и ещё ${more}` : ''),
+      say('log.skippedMany', { name, n: fresh.length }),
+      more ? say('log.more', { list, n: more }) : say('log.list', { list }),
     );
   }
   private async pull(src: SourceRecord): Promise<void> {
@@ -1153,11 +1114,7 @@ export class Engine {
       src.branch = got.branch;
       src.checkedAt = new Date().toISOString();
       if (src.problem?.told)
-        this.event(
-          'branch',
-          `Репозиторий «${this.label(src)}» снова читается`,
-          'Yakor опять следит за его сертификатами',
-        );
+        this.event('branch', say('log.readAgain', { name: this.label(src) }), say('log.readAgainText'));
       delete src.problem;
       this.merge(src, got, true);
     } catch (e) {
@@ -1181,12 +1138,13 @@ export class Engine {
     src.commit = got.commit;
     src.checkedAt = new Date().toISOString();
     this.skip(src, got, tell);
+    const via: Via = { how: 'repo', name: src.name, repo: src.repo, host: hostName(src.host) };
+    const author = got.commit.author && say('log.author', { name: got.commit.author });
     let fresh = 0;
     for (const r of got.roots) {
       const c = this.s.certs[r.fp];
       if (c) {
-        if (c.group === FOUND)
-          Object.assign(c, { group: src.name, origin: `${src.repo} в ${hostName(src.host)}`, file: undefined });
+        if (c.via.how === 'found') c.via = via;
         if (!c.sources.includes(src.id)) c.sources.push(src.id);
         delete c.goneAt;
         delete c.kept;
@@ -1201,16 +1159,12 @@ export class Engine {
       }
       fresh++;
       this.s.certs[r.fp] = {
-        ...this.record(r, src.name, `${src.repo} в ${hostName(src.host)}`),
+        ...this.record(r, via),
         sources: [src.id],
         commit: got.commit,
       };
       if (!tell) continue;
-      this.event(
-        'shield',
-        `Появился ${r.name}`,
-        got.commit.author ? `Автор в коммите: ${got.commit.author}` : 'Ждёт вашего решения',
-      );
+      this.event('shield', say('log.found', { cert: called(r) }), author || say('log.waits'));
       this.news.fresh.add(r.fp);
     }
     for (const [fp, c] of Object.entries(this.s.certs)) {
@@ -1218,17 +1172,17 @@ export class Engine {
       // Файл на месте, просто срок вышел: компания его не убирала.
       if (got.refused.some((r) => r.fp === fp && r.why === 'expired')) continue;
       c.sources = c.sources.filter((x) => x !== src.id);
-      if (c.sources.length || c.file) continue;
+      if (c.sources.length || c.via.how !== 'repo') continue;
       if (c.decision !== 'yes') {
         this.drop(fp);
         continue;
       }
       c.goneAt = new Date().toISOString();
-      this.news.gone.set(fp, got.commit.author ? `Автор в коммите: ${got.commit.author}` : src.name);
+      this.news.gone.set(fp, author || src.name);
     }
     return fresh;
   }
-  private record(r: Root, group: string, origin: string): CertRecord {
+  private record(r: Root, via: Via): CertRecord {
     return {
       der: r.der.toString('base64'),
       name: r.name,
@@ -1237,8 +1191,7 @@ export class Engine {
       limited: r.limited,
       decision: 'wait',
       sources: [],
-      group,
-      origin,
+      via,
       addedAt: new Date().toISOString(),
     };
   }
@@ -1250,19 +1203,16 @@ export class Engine {
       if (stop) return stop;
       let body: Buffer;
       try {
-        if (statSync(path).size > MAX_FILE) return no('big', 'Файл слишком большой для сертификата');
+        if (statSync(path).size > MAX_FILE) return no('big', say('no.big'));
         body = readFileSync(path);
       } catch {
-        return no('read', 'Файл не читается');
+        return no('read', say('no.unreadable'));
       }
       const file = visible(basename(path));
       const r = readCerts(path, body);
-      if (r.secret) return no('secret', 'В этом файле может быть закрытый ключ. Нужен только сертификат');
+      if (r.secret) return no('secret', say('no.secret'));
       if (!r.roots.length)
-        return no(
-          'refused',
-          r.refused[0] ? `Файл не подходит: ${WHY[r.refused[0].why]}` : 'В этом файле нет сертификатов',
-        );
+        return no('refused', r.refused[0] ? say('no.unfitFile', { why: why(r.refused[0].why) }) : say('no.noCerts'));
       let first = '';
       for (const root of r.roots) {
         const c = this.s.certs[root.fp];
@@ -1270,12 +1220,12 @@ export class Engine {
           if (c.decision !== 'yes') first ||= root.fp;
           continue;
         }
-        this.s.certs[root.fp] = { ...this.record(root, 'Из файла', `Файл ${file} на этом Mac`), file };
+        this.s.certs[root.fp] = this.record(root, { how: 'file', name: file });
         first ||= root.fp;
       }
       this.store.save();
       this.d.changed?.();
-      return Promise.resolve(first ? { ok: true, fp: first } : no('same', 'Этот сертификат уже установлен'));
+      return Promise.resolve(first ? { ok: true, fp: first } : no('same', say('no.installed')));
     });
   }
 
@@ -1303,8 +1253,8 @@ export class Engine {
   }
   addSite(input: string): Promise<Outcome> {
     const url = siteUrl(input);
-    if (!url) return Promise.resolve(no('wrong', 'Нужен адрес сайта, который начинается с https://'));
-    if (this.s.sites.includes(url)) return Promise.resolve(no('same', 'Этот адрес уже в списке'));
+    if (!url) return Promise.resolve(no('wrong', say('no.site')));
+    if (this.s.sites.includes(url)) return Promise.resolve(no('same', say('no.siteSame')));
     this.s.sites.push(url);
     this.store.save();
     this.d.changed?.();
@@ -1368,8 +1318,7 @@ export class Engine {
     for (const x of rest) if (x.target.whole) await take(x, known.filter((c) => has.includes(c.fp))); // prettier-ignore
     for (const c of known)
       this.s.certs[c.fp] = {
-        ...this.record(c, FOUND, 'Найден на этом Mac, поставил Yakor'),
-        file: FOUND,
+        ...this.record(c, { how: 'found' }),
         ...(has.includes(c.fp)
           ? { decision: 'yes', installedAt: new Date().toISOString() }
           : { decision: 'no', hidden: true }),
@@ -1410,6 +1359,8 @@ export class Engine {
 
   private views(): CertView[] {
     const now = Date.now();
+    // Порядок групп одинаковый на всех языках: репозитории, файлы, найденное.
+    const rank = (c: CertView) => ['repo', 'file', 'found'].indexOf(c.via.how);
     return Object.entries(this.s.certs)
       .filter(([, c]) => !c.hidden)
       .map(([fp, c]) => {
@@ -1417,10 +1368,10 @@ export class Engine {
         const to = Date.parse(c.to);
         const daysLeft = Math.floor((to - now) / DAY);
         const past = Math.min(100, Math.max(0, Math.round(((now - from) / (to - from)) * 100)));
-        const { name, limited, decision, group, origin, commit, installedAt, goneAt, kept } = c;
+        const { limited, decision, via, commit, installedAt, goneAt, kept } = c;
         return {
           fp,
-          name,
+          name: called(c),
           from: c.from,
           to: c.to,
           daysLeft,
@@ -1428,35 +1379,33 @@ export class Engine {
           soon: daysLeft <= SOON,
           limited,
           decision,
-          group,
-          origin,
+          via,
+          group: via.how === 'repo' ? `repo ${via.name}` : via.how,
           commit,
           installedAt,
           goneAt,
           kept,
         };
       })
-      .sort((a, b) => a.group.localeCompare(b.group, 'ru') || b.from.localeCompare(a.from));
+      .sort((a, b) => rank(a) - rank(b) || a.group.localeCompare(b.group, 'en') || b.from.localeCompare(a.from));
   }
   /** Что сказать про инструмент, с которым Yakor не справится сам. */
   private trouble(x: Seen, yes: string[]): ToolView['trouble'] {
     const owed = this.owed(x);
     const t = x.look.trouble;
     if (owed.length) {
-      const names = owed.map((fp) => this.s.certs[fp]!.name).join(', ');
+      const certs = owed.map((fp) => called(this.s.certs[fp]!));
       if (x.inst.id === KEYCHAIN)
         return {
           kind: 'left',
-          title: 'Доверяет без согласия',
-          text: `macOS доверяет ${names}, хотя вашего согласия на это нет: установка или удаление оборвались. Уберите его, macOS спросит пароль.`,
+          title: say('trouble.torn'),
+          text: say('trouble.tornText', { certs }),
           fp: owed[0],
         };
       return {
         kind: 'left',
-        title: 'Сертификат остался',
-        text: this.shut(x)
-          ? `Вы убрали ${names}, но менять этот инструмент может только администратор. Выполните эту команду в терминале, она спросит пароль администратора.`
-          : `Вы убрали ${names}, но изменить файл не удалось. Yakor попробует снова при следующей проверке.`,
+        title: say('trouble.left'),
+        text: say(this.shut(x) ? 'trouble.leftAdmin' : 'trouble.leftText', { certs }),
         command: this.shut(x) ? x.target.removal?.(x.inst, owed) : undefined,
       };
     }
@@ -1466,12 +1415,13 @@ export class Engine {
     const host = new URL(site.url).host;
     return {
       kind: 'site',
-      title: 'Сайт с ошибкой',
-      text:
-        site.bad === 'cert'
-          ? `С инструментом всё в порядке: он доверяет сертификатам компании, но у самого ${host} сертификат с ошибкой. Yakor это не исправит, напишите владельцу сайта.`
-          : `Сертификаты на месте, но ${host} не открылся: сайт не прислал всю цепочку сертификатов. Напишите владельцу сайта.`,
+      title: say('trouble.site'),
+      text: say(site.bad === 'cert' ? 'trouble.siteCert' : 'trouble.siteTrust', { host }),
     };
+  }
+  /** Язык, на котором Yakor говорит сейчас: выбор человека или язык macOS. */
+  get lang(): Lang {
+    return this.s.settings.lang === 'auto' ? this.d.lang : this.s.settings.lang;
   }
   snapshot(): Snapshot {
     const certs = this.views();
@@ -1486,7 +1436,8 @@ export class Engine {
     const last = this.seen.find((x) => x.inst.id === at?.[0]);
     const sites = this.s.sites.map((url): SiteView => {
       const root = this.roots.get(url) ?? 'wait';
-      return { url, root, name: this.s.certs[root]?.name };
+      const c = this.s.certs[root];
+      return { url, root, name: c && called(c) };
     });
     return {
       ready: this.ready,
@@ -1507,7 +1458,7 @@ export class Engine {
         commit: x.commit,
         checkedAt: x.checkedAt,
         problem: x.problem && { code: x.problem.code, since: x.problem.since, told: !!x.problem.told },
-        skipped: (x.skipped ?? []).slice(0, 5).map((f) => ({ name: f.name, why: SKIP[f.why] ?? '' })),
+        skipped: (x.skipped ?? []).slice(0, 5).map((f) => ({ name: called(f), why: why(f.why) })),
         skippedAll: x.skipped?.length ?? 0,
       })),
       events: this.s.events.slice(0, 200).map((e) => ({
@@ -1521,6 +1472,8 @@ export class Engine {
       })),
       sites,
       settings: this.s.settings,
+      lang: this.lang,
+      macLang: this.d.lang,
       // Удалённые инструменты не в счёт: убирать в них нечего.
       mine: this.seen.some((x) => this.s.owned[x.inst.id]?.length),
       busy: this.busy,
