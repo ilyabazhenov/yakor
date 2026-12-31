@@ -1,12 +1,33 @@
+<div align="center">
+
+<img src="build/icon.svg" width="112" alt="">
+
 # Yakor
 
-English · [Русский](README.ru.md)
+**A macOS app that makes your browser, npm, Java and Python trust your company root certificates**
 
-A macOS app that installs your company root certificates and gets your browser and developer tools to trust them.
+[Website](https://yakor.dev/) · [Set up a certificate repository](docs/repository.md) · [Русский](README.ru.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-en-dark.webp">
+  <img src="docs/images/window-en-light.webp" width="880" alt="Yakor window: Java 21 doesn’t trust company certificates, and one button fixes it">
+</picture>
+
+</div>
 
 An internal site won’t open in the browser, and `npm install`, Maven or `requests` fail with a certificate error. Adding the certificate to the keychain fixes only the browser: Node.js, Java and Python keep their own trust lists. Yakor takes the certificates from your company repository, installs them everywhere once you agree, and repairs them when an update resets something.
 
-> This is an early version. It runs on Macs with Apple silicon or Intel, macOS 13 or later.
+```diff
+- npm error code SELF_SIGNED_CERT_IN_CHAIN
++ added 214 packages
+```
+
+- **Nothing without your check.** A certificate is installed only after its fingerprint matches the one on your company security portal.
+- **One button repairs it.** Every hour and after sleep Yakor checks that the trust is still in place, and shows what broke.
+- **Everything can be undone.** Yakor removes only what it added: certificates from MDM and your own settings stay.
+
+> [!NOTE]
+> The first release is on its way. To hear about it, choose Watch → Custom → Releases at the top of this page. Yakor runs on Macs with Apple silicon or Intel, macOS 13 or later.
 
 ## What it does
 
@@ -19,9 +40,7 @@ An internal site won’t open in the browser, and `npm install`, Maven or `reque
 | uv                               | Turns on the keychain                                                                 |
 | Homebrew (`wget`, Ruby, PHP)     | Appends the certificates to `cert.pem`                                                |
 
-- Certificates come from a repository on GitHub, Bitbucket or your own server. Yakor reads it with your Git and never asks for passwords. You can also add a certificate from a file.
-- Every hour and after sleep it checks that the trust is still in place. It shows what broke and fixes it with one button.
-- Every action on certificates and tools can be undone. Yakor removes only what it added: certificates from MDM and your own settings stay.
+Certificates come from a repository on GitHub, Bitbucket or your own server. Yakor reads it with your Git and never asks for passwords. You can also add a certificate from a file.
 
 ## Consent
 
@@ -31,10 +50,16 @@ A root certificate is the right to vouch for any site. So Yakor installs nothing
 
 - Keychain trust is limited to websites. Java `cacerts` has no such limit: the certificate there is also trusted for code signing.
 - If the certificate lists permitted domains, Java ignores that limit.
+
+<details>
+<summary>Shells, administrator’s Java, JDK signature and Docker</summary>
+
 - If your terminal runs fish, Yakor shows a command to run once. In nushell and other shells you add the variables yourself.
 - Yakor does not change a Java installed by an administrator. It gives you the command instead. It never touches the Java inside other apps, since that would break their signature.
 - After `cacerts` changes, the signature check of the JDK itself may fail. Java still works as before.
 - Docker Desktop sees the certificates after you restart it.
+
+</details>
 
 ## What goes online
 
@@ -45,12 +70,19 @@ Yakor contacts only the repositories you connect, the sites you add for checking
 1. Go to Settings → Removal → “Remove everything”. macOS asks for your password because the certificates leave the keychain.
 2. Drag the app to the Trash.
 
-If you trash the app right away, the terminal keeps working, but your Mac keeps trusting the certificates. The easiest way out is to install Yakor again: it finds its own changes by the marks in your tools and removes them. A Mac without Node.js, Java, Python and Homebrew has no such marks, so delete the certificate in Keychain Access yourself. To clean up everything by hand, remove:
+If you trash the app right away, the terminal keeps working, but your Mac keeps trusting the certificates. The easiest way out is to install Yakor again: it finds its own changes by the marks in your tools and removes them. A Mac without Node.js, Java, Python and Homebrew has no such marks, so delete the certificate in Keychain Access yourself.
+
+<details>
+<summary>Clean up everything by hand</summary>
+
+Remove:
 
 - the certificate in Keychain Access, in the login keychain;
 - the `~/.yakor` folder and the line marked `# Yakor` in `~/.zshenv`, or for bash in `~/.bash_profile` and `~/.bashrc`;
 - the `yakor-…` entries in every Java: `keytool -list -cacerts -storepass changeit` lists them, `keytool -delete` removes them;
 - the blocks after the `# Yakor` lines in the Homebrew `cert.pem`.
+
+</details>
 
 ## For repository owners
 
@@ -60,13 +92,7 @@ If you trash the app right away, the terminal keeps working, but your Mac keeps 
 
 ```bash
 npm ci
-```
-
-```bash
 npm run setup
-```
-
-```bash
 npm run dev
 ```
 
