@@ -62,12 +62,23 @@ describe('источник', () => {
     box.certs = [b];
     await e.check();
     expect(names(e).sort()).toEqual(['A:yes:gone', 'B:wait']);
+    // Убранный остаётся на странице того репозитория, откуда его убрали.
+    const { sources, certs } = e.snapshot();
+    expect(certs.map((c) => c.source)).toEqual([sources[0]!.id, sources[0]!.id]);
+    expect(sources[0]!.certs).toBe(2);
     expect(mac.chain.has(a.fp)).toBe(true);
     await e.remove(a.fp);
     expect(names(e)).toEqual(['B:wait']);
     expect(await e.undo(e.snapshot().events[0]!.id)).toMatchObject({ ok: true });
     expect(mac.chain.size).toBe(0);
     expect(names(e).sort()).toEqual(['A:wait:gone', 'B:wait']);
+  });
+  it('пустой ответ не запоминает: «Повторить» спрашивает снова', async () => {
+    const e = new Mac().engine();
+    const box = hosted(e, []);
+    expect(await e.preview(URL_)).toMatchObject({ ok: false, problem: 'empty' });
+    box.certs = [cert('A')];
+    expect(await e.preview(URL_)).toMatchObject({ ok: true });
   });
   it('недоступный источник ничего не удаляет', async () => {
     const mac = new Mac();
@@ -109,6 +120,7 @@ describe('источник', () => {
     await e.disconnect(e.snapshot().sources[0]!.id);
     await e.check();
     expect(names(e)).toEqual(['A:yes']);
+    expect(e.snapshot().certs[0]).toMatchObject({ source: undefined, group: 'repo Meridian' });
   });
 });
 
@@ -195,12 +207,20 @@ describe('что изменилось в репозитории', () => {
     await e.connect('https://bitbucket.org/meridian/new');
     // Имя у источников общее, поэтому различаем их по пути.
     expect(e.snapshot().sources.map((x) => x.name)).toEqual(['meridian/ca-certificates', 'meridian/new']);
+    const where = (c: Made) => {
+      const { certs, sources } = e.snapshot();
+      return sources.find((x) => x.id === certs.find((y) => y.fp === c.fp)!.source)?.name;
+    };
+    expect([where(a), where(b)]).toEqual(['meridian/ca-certificates', 'meridian/ca-certificates']);
+    // Показан один раз, но пустым второй репозиторий не назван.
+    expect(e.snapshot().sources.map((x) => x.certs)).toEqual([2, 1]);
     mac.notes.length = 0;
     all['meridian/ca-certificates'] = [b];
     all['meridian/new'] = [a, b];
     await e.check();
     expect(mac.notes).toEqual([]);
     expect(titles(e).join()).not.toContain('убран');
+    expect([where(a), where(b)]).toEqual(['meridian/new', 'meridian/ca-certificates']);
     git.fetch = () => Promise.reject(new SourceError('denied'));
     await e.check();
     await e.check();
@@ -286,10 +306,10 @@ describe('что изменилось в репозитории', () => {
     box.certs = [c, d];
     await e.check();
     expect(mac.notes).toEqual([
-      { title: 'Новые сертификаты', text: '2 сертификата ждут вашего решения' },
-      { title: 'Сертификаты убраны из источника', text: 'Компании больше не нужны 2 сертификата' },
+      { title: 'Новые сертификаты', text: '2 сертификата ждут сверки', go: `ask:${c.fp}` },
+      { title: 'Сертификаты убраны из репозитория', text: 'Компании больше не нужны 2 сертификата' },
     ]);
-    expect(titles(e).slice(0, 4).sort()).toEqual(['A убран из источника', 'B убран из источника', 'Появился C', 'Появился D']); // prettier-ignore
+    expect(titles(e).slice(0, 4).sort()).toEqual(['A убран из репозитория', 'B убран из репозитория', 'Появился C', 'Появился D']); // prettier-ignore
     mac.notes.length = 0;
     await e.check();
     expect(mac.notes).toEqual([]);

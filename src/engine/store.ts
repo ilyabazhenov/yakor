@@ -68,6 +68,7 @@ export type Undo =
   | { do: 'remove'; fp: string; gone: boolean }
   | { do: 'decline'; fp: string }
   | { do: 'keep'; fp: string }
+  | { do: 'accept'; tools: string[] }
   | {
       do: 'wipe';
       certs: string[];
@@ -95,6 +96,8 @@ export interface State {
   off: Record<string, string[]>;
   /** Что поставил сам Yakor: `инструмент → отпечатки`. Чужое не убираем. */
   owned: Record<string, string[]>;
+  /** Что человек оставил как есть: `инструмент → в чём было дело`. Дело сменилось — напоминаем снова. */
+  accepted: Record<string, string>;
   /** Когда инструмент потерял доверие. */
   broken: Record<string, string>;
   events: EventRecord[];
@@ -117,6 +120,7 @@ export const empty = (): State => ({
   certs: {},
   off: {},
   owned: {},
+  accepted: {},
   broken: {},
   events: [],
   sites: [],
@@ -191,7 +195,11 @@ export class Store {
         }
         const settings = { ...empty().settings, ...v.settings };
         if (!isChoice(settings.lang)) settings.lang = 'auto';
-        return { ...v, settings };
+        // До 1.1 этого поля не было. Кривое значение стоит лишнего напоминания, а не всех данных.
+        const accepted = Object.fromEntries(
+          Object.entries(rec(v.accepted) ? v.accepted : {}).filter(([, k]) => typeof k === 'string'),
+        );
+        return { ...v, accepted, settings };
       }
     } catch {
       /* ниже */

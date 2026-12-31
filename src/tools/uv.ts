@@ -54,7 +54,7 @@ export class UvTool implements Target {
   }
 
   async inspect(i: Installation, want: Cert[]): Promise<Look> {
-    const trouble = await this.env.trouble(i.path, 'true');
+    const trouble = await this.env.trouble(i.path, 'true', want.length ? 'trouble.ownUv' : undefined);
     const on = /^(1|true|yes|on|y|t)$/i.test(await this.env.value(i.path));
     const known = this.inKeychain();
     if (on && !known)

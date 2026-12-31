@@ -22,12 +22,14 @@ const vos = make({
 });
 
 const mac = new Mac({ java: !!JAVA, zshenv: scene === 'special' ? 'export NODE_EXTRA_CA_CERTS=~/corp.pem\n' : '' });
+if (scene === 'fish') mac.shell = '/opt/homebrew/bin/fish';
 const e = mac.raw({ data: process.argv[2]!, lang: process.argv[4] ?? 'ru' });
 const { d } = e as unknown as { d: Deps };
-const box = { mer: [c27, c24, c12], vos: [vos], fail: '' };
+const box = { mer: [c27, c24, c12], vos: [vos], fail: '', down: false };
 d.git.fetch = (a): Promise<Fetched> => {
   const no = (code: SourceProblem) => Promise.reject(new SourceError(code));
   const list = a.repo.startsWith('meridian/') ? box.mer : a.repo.startsWith('vostok') ? box.vos : null;
+  if (box.down) return no('offline');
   if (!list) return no('denied');
   if (box.fail && a.repo.startsWith(box.fail)) return no('denied');
   const at = new Date();
@@ -76,17 +78,34 @@ async function prepare(): Promise<void> {
     await e.check();
   }
 }
-/** Команды теста: сломать, отказать в пароле, подвесить окно macOS. */
+/** Команды теста: сломать, отказать в пароле, подвесить окно macOS, оборвать установку. */
 const orders: Record<string, () => void> = {
+  /** Человек выполнил все команды для fish. */
+  typed: () => {
+    for (const { trouble } of e.snapshot().tools) {
+      const m = /^set -Ux (\S+) (.+)$/.exec(trouble?.command ?? '');
+      if (m) mac.fish[m[1]!] = m[2]!;
+    }
+  },
   deny: () => (mac.deny = true),
   allow: () => {
     mac.deny = false;
     mac.hang = false;
   },
   hang: () => (mac.hang = true),
+  /** VPN выключен и включён. */
+  down: () => (box.down = true),
+  up: () => (box.down = false),
+  /** Движок упал между паролем и записью согласия: сертификаты в связке есть, а согласия на них нет. */
+  slip: () => {
+    for (const c of [c24, c12]) e.store_.state.certs[c.fp]!.decision = 'wait';
+    d.changed?.();
+  },
   break: () => copyFileSync(join(mac.home, 'clean.pem'), mac.brewFile),
 };
 void prepare().then(() => {
+  // О новом терминале говорит своя сцена, остальным он закрыл бы обзор.
+  if (scene !== 'fresh') e.gotIt();
   writeFileSync(join(mac.home, 'clean.pem'), mac.roots.map((r) => r.pem).join('\n'));
   writeFileSync(
     join(process.argv[2]!, 'test.json'),

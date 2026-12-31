@@ -19,7 +19,7 @@ export interface UpdateView {
 }
 export type UpdateAction = 'check' | 'load' | 'restart' | 'page';
 /** Куда окно должно перейти по просьбе main: из уведомления, меню или окошка у значка. */
-export type Go = 'home' | 'certs' | 'sources' | 'log' | 'set' | `ask:${string}`;
+export type Go = 'home' | 'certs' | `source:${string}` | 'log' | 'set' | 'set:sites' | 'set:updates' | `ask:${string}`;
 
 /** Всё, что видит страница. Других дверей наружу у неё нет. */
 export interface Bridge {

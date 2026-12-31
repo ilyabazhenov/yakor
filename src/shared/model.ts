@@ -37,10 +37,17 @@ export interface ToolView {
         title: Label;
         text: Label;
         command?: string | undefined;
+        /** Это не команда, а строка для файла настроек. */
+        line?: boolean | undefined;
+        /** Сделанное человеком Yakor не увидит: звать «Проверить» незачем. */
+        unseen?: boolean | undefined;
         /** Что убрать кнопкой: так бывает со связкой ключей. */
         fp?: string | undefined;
+        certs?: Label[] | undefined;
       }
     | undefined;
+  /** Человек решил оставить как есть: не напоминаем. */
+  accepted?: boolean | undefined;
   pairs: Record<string, Pair>;
 }
 
@@ -65,6 +72,8 @@ export interface CertView {
   via: Via;
   /** Ключ группы в списке, не для показа. */
   group: string;
+  /** Подключённый репозиторий, к которому он относится: там он сейчас или оттуда его убрали. */
+  source?: string | undefined;
   commit?: { author: string; date: string } | undefined;
   installedAt?: string | undefined;
   /** Исчез из всех репозиториев, когда. */
@@ -159,6 +168,10 @@ export interface Snapshot {
   macLang: Lang;
   /** Есть что убирать: на этом Mac лежит то, что поставил Yakor. */
   mine: boolean;
+  /** Инструменты, которые увидят сертификаты только в новом терминале. */
+  fresh: string[];
+  /** Только что убрали всё, и нигде ничего не осталось. Здесь же — что сделать с открытыми терминалами. */
+  wiped?: Label | undefined;
   busy: Busy | null;
   /** Когда и из-за чего сломалось: для заголовка обзора. */
   broken?: { tool: Label; at: string } | undefined;

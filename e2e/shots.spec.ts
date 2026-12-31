@@ -11,7 +11,20 @@ const asked = process.env.YAKOR_TEST_LANG;
 const lang = isLang(asked) ? asked : 'ru';
 const word = (k: Key) => tellIn(lang, say(k as 'nav.home'));
 
-for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 'special', 'left', 'torn'])
+for (const scene of [
+  'first',
+  'ok',
+  'bad',
+  'wait',
+  'queue',
+  'gone',
+  'source',
+  'special',
+  'left',
+  'torn',
+  'fresh',
+  'fish',
+])
   test(`снимки: ${scene}`, async ({ open }) => {
     mkdirSync(dir!, { recursive: true });
     const { page, known } = await open(scene);
@@ -38,7 +51,15 @@ for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 's
       await page.getByRole('button', { name: word('home.lookFirst') }).click();
       await shot('ask');
       await page.locator('[data-in=fp]').fill(known.c24.fp);
-      await shot('ask-diff');
+      await shot('ask-other');
+      await page.locator('[data-in=fp]').fill('AB'.repeat(32));
+      await shot('ask-alarm');
+      await page.getByRole('button', { name: word('alarm.again') }).click();
+      await page.locator('[data-in=fp]').fill(known.c27.fp);
+      await shot('ask-same');
+      await page.keyboard.press('Enter');
+      await page.locator('.yk-dlg .yk-eyebrow.is-ok').waitFor();
+      await shot('ask-next');
     }
     if (scene === 'special' || scene === 'bad') {
       await page.locator('.yk-tool-head').nth(1).click();
@@ -55,14 +76,28 @@ for (const scene of ['first', 'ok', 'bad', 'wait', 'queue', 'gone', 'source', 's
     if (scene === 'ok' || scene === 'bad' || scene === 'gone' || scene === 'source')
       for (const [name, title] of [
         ['certs', word('nav.certs')],
-        ['sources', word('nav.sources')],
         ['log', word('nav.log')],
-        ['set', word('nav.set')],
       ] as const) {
         await page.locator('.yk-side').getByRole('button', { name: title }).click();
-        if (name === 'sources') await page.locator('.yk-tool-head').last().click();
         await shot(name);
+        if (name === 'certs') {
+          await page.locator('.yk-group').last().click();
+          await shot('repo');
+        }
       }
+    if (scene === 'ok') {
+      await page
+        .locator('.yk-side')
+        .getByRole('button', { name: word('nav.set') })
+        .click();
+      for (const name of ['general', 'sites', 'updates', 'wipe'] as const) {
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: word(`set.${name}`) })
+          .click();
+        await shot(`set-${name}`);
+      }
+    }
   });
 
 /** Снимки для сайта: npm run site:shots. Телефону нужна только суть экрана, целое окно там не прочесть. */
@@ -82,7 +117,7 @@ test('снимки: сайт', async ({ open }) => {
   const TOP = 60;
   for (const [name, size, clip] of [
     ['window', { width: 1000, height: 720, deviceScaleFactor: 2 }, { x: 0, y: 0, width: 1000, height: 720 }],
-    ['phone', narrow, { x: 208, y: TOP, width: 346, height: Math.round(fix!.y + fix!.height) + 16 - TOP }],
+    ['phone', narrow, { x: 216, y: TOP, width: 346, height: Math.round(fix!.y + fix!.height) + 16 - TOP }],
   ] as const) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { ...size, mobile: false });
     for (const colorScheme of ['light', 'dark'] as const) {

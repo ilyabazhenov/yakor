@@ -52,6 +52,10 @@ export interface Trouble {
   title: Label;
   text: Label;
   command?: string | undefined;
+  /** Это не команда, а строка для файла настроек. */
+  line?: boolean | undefined;
+  /** Сделанное человеком Yakor не увидит. */
+  unseen?: boolean | undefined;
 }
 export interface Look {
   /** Каким из искомых сертификатов доверяет. */
@@ -111,7 +115,8 @@ export interface Env {
   forget(): void;
   value(name: string): Promise<string>;
   proxy(): Promise<Record<string, string>>;
-  sync(needs: EnvNeed[]): Promise<void>;
+  /** Возвращает переменные, которых терминал до этого не видел: открытые терминалы о них не узнают. */
+  sync(needs: EnvNeed[]): Promise<string[]>;
   /** Что сделать человеку, когда переменных Yakor больше нет. */
   goodbye(): Label;
 }

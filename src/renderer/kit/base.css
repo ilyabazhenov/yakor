@@ -1,4 +1,4 @@
-/* Base: page reset, focus ring, tooltips, reduced motion. Fonts are the project's to load. */
+/* Base: page reset, focus ring, tooltips, reduced motion. Fonts are the project's to load. In a project this file is a copy: change it in the kit, not in place. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body {

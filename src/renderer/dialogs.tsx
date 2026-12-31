@@ -1,76 +1,180 @@
 import { useEffect, useRef, useState } from 'react';
-import { cleanFp } from '../core/text.ts';
 import type { CertView, Outcome, Preview, Snapshot, Wrong } from '../shared/model.ts';
 import { t, tell } from '../i18n/index.ts';
-import { say } from '../i18n/say.ts';
+import { say, type Label } from '../i18n/say.ts';
 import { StatusLine, TextInput } from './kit/Field';
 import { Icon } from './kit/Icon';
-import { Act, Hex, Kv, Quiet, Rich, Sheet, State, TOOL_ICON, type Ctx } from './parts';
+import { Act, Hex, Kv, Quiet, Rich, Sheet, State, type Ctx } from './parts';
+import { verdict } from './verdict.ts';
 import { day, left, origin, problem, unfit, when } from './words.ts';
 
-/** Согласие: установить можно, только когда введённый отпечаток совпал. Последнее слово у движка, он сверяет сам. */
+/** Чем кончилась сверка прошлого сертификата в очереди. */
+export interface Prev {
+  text: Label;
+  ok: boolean;
+}
+
+/**
+ * Сверка: установить можно, только когда введённый отпечаток совпал. Последнее слово у движка, он сверяет сам.
+ * Настоящий отпечаток окно не показывает ни целиком, ни частями: списанный отсюда ничего бы не доказал.
+ */
 export function CertDialog({
   s,
   c,
   x,
+  step,
+  prev,
   close,
+  next,
+  jump,
   hold,
 }: {
   s: Snapshot;
   c: CertView;
   x: Ctx;
+  /** Который по счёту из ждущих. */
+  step: { n: number; of: number };
+  /** Чем кончилось с прошлым сертификатом. */
+  prev: Prev | null;
   close: () => void;
-  /** Идёт установка: окно остаётся, что бы ни случилось вокруг. */
+  /** С этим решено: показываем следующий. `false` — следующего нет. */
+  next: (done: Prev) => boolean;
+  /** Перейти к другому сертификату. Его отпечаток надо ввести заново. */
+  jump: (fp: string) => void;
+  /** Идёт установка или удаление: окно остаётся, что бы ни случилось вокруг. */
   hold: (on: boolean) => void;
 }) {
   const [typed, setTyped] = useState('');
-  const [where, setWhere] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** Вернулись из тревоги с тем же введённым: пока человек его не изменит, второй раз не тревожим. */
+  const [again, setAgain] = useState(false);
+  const [busy, setBusy] = useState<'install' | 'decline' | null>(null);
   const [error, setError] = useState<Extract<Outcome, { ok: false }> | null>(null);
-  const got = cleanFp(typed);
-  const full = got.length === 64;
-  const same = got === c.fp;
-  const part = !!got && c.fp.startsWith(got) && !full;
-  const junk = !!typed.trim() && !got;
-  const bad = junk || (!!got && !same && !part);
-  const theirs = got.match(/.{1,4}/g) ?? [];
-  const into = s.tools.filter(
+  const v = verdict(typed, c, s.certs);
+  const same = v.is === 'same';
+  const n = s.tools.filter(
     ({ trouble: no }) => !no || !['own', 'admin', 'sealed'].includes(no.kind) || (no.kind === 'own' && no.command),
-  );
-  const n = into.length - 1;
+  ).length;
 
   /** Связка ключей уже поменялась: отменить можно только обычной отменой, после конца. */
-  const late = busy && c.decision === 'yes';
-  const leave = () => (late ? undefined : busy ? void x.send('cancelInstall', null, true) : close());
-  const install = async () => {
-    if (!same || busy) return;
-    setBusy(true);
+  const late = busy === 'install' && c.decision === 'yes';
+  const leave = () => {
+    if (late) return;
+    if (busy) void x.send('cancelInstall', null, true);
+    else close();
+  };
+  const act = async (what: 'install' | 'decline', ask: () => Promise<Outcome>) => {
+    if (busy) return;
+    setBusy(what);
     hold(true);
     setError(null);
-    const r = await x.send('approve', { fp: c.fp, typed }, true);
-    setBusy(false);
+    const r = await ask();
+    setBusy(null);
     hold(false);
     if (!r.ok) return setError(r);
-    x.say({ text: r.text ?? '', ok: true, event: r.event, word: 'undo' });
-    close();
+    const text = r.text ?? '';
+    if (!next({ text, ok: what === 'install' })) x.say({ text, ok: true, event: r.event, word: 'undo' });
   };
-  const decline = async () => {
-    close();
-    if (c.decision === 'wait') await x.send('decline', { fp: c.fp });
-  };
-  const note = error ? (
+  const install = () => (same ? act('install', () => x.send('approve', { fp: c.fp, typed }, true)) : undefined);
+  const decline = () =>
+    c.decision === 'no' ? close() : void act('decline', () => x.send('decline', { fp: c.fp }, true));
+
+  const failed = error && (
     <StatusLine tone={error.code === 'cancelled' ? 'attn' : 'error'}>{tell(error.text)}</StatusLine>
-  ) : same ? (
-    <StatusLine tone="ok">{t('ask.same')}</StatusLine>
-  ) : junk ? (
-    <StatusLine tone="error">{t('ask.junk')}</StatusLine>
-  ) : bad ? (
-    <StatusLine tone="error">{t('ask.diff')}</StatusLine>
-  ) : (
-    <p className="hx-field-note">{part ? t('ask.part', { n: got.length }) : t('ask.must')}</p>
   );
+  const facts = (
+    <Kv
+      rows={[
+        [t('ui.from'), c.goneAt ? <span className="yk-state is-attn">{t('ask.gone')}</span> : origin(c.via)],
+        c.commit?.author && [t('ask.author'), t('ui.pair', { a: c.commit.author, b: when(c.commit.date) })],
+        [
+          t('ask.valid'),
+          c.soon ? t('ask.tillSoon', { date: day(c.to), time: left(c.daysLeft) }) : t('ask.till', { date: day(c.to) }),
+        ],
+        c.limited && [t('ui.limit'), t('ui.limitText')],
+        v.is !== 'alarm' && [t('ask.into'), n > 1 ? t('ask.intoTools', { n: n - 1 }) : t('ask.intoKeychain')],
+      ]}
+    />
+  );
+  // Отказ спрашивает пароль, только если сертификат уже успел попасть в связку.
+  const human = busy === 'install' || !!s.busy?.human;
+  const waiting = <span className="yk-quiet grow">{late ? t('ask.setting') : human ? t('ui.confirm') : ''}</span>;
+
+  if (v.is === 'alarm' && !again)
+    return (
+      <Sheet
+        alarm
+        above={
+          <div className="yk-eyebrow is-bad">
+            <Icon name="alert" />
+            {t('alarm.eyebrow')}
+          </div>
+        }
+        title={t('ask.diff')}
+        lead={t(v.twin ? 'alarm.twin' : c.via.how === 'file' ? 'alarm.file' : 'alarm.repo', { cert: c.name })}
+        note={failed}
+        onClose={leave}
+        foot={
+          <>
+            {busy ? (
+              waiting
+            ) : (
+              <>
+                <span className="yk-pull">
+                  <Act variant="ghost" big onClick={close}>
+                    {t('ask.later')}
+                  </Act>
+                </span>
+                <span className="grow" />
+              </>
+            )}
+            <Act big onClick={busy ? leave : () => setAgain(true)}>
+              {busy ? t('ask.stop') : t('alarm.again')}
+            </Act>
+            <Act variant="primary" big busy={!!busy} onClick={decline}>
+              {t('ask.no')}
+            </Act>
+          </>
+        }
+      >
+        <div className="yk-typed">
+          <h3>{t('alarm.typed')}</h3>
+          <Hex fp={v.got} />
+        </div>
+        <p className="yk-do">{t('alarm.do', { cert: c.name })}</p>
+        {facts}
+      </Sheet>
+    );
+
+  const wrong =
+    v.is === 'junk' || v.is === 'ours' || v.is === 'sha1'
+      ? t(`ask.${v.is}`)
+      : v.is === 'long'
+        ? t('ask.long', { n: v.n })
+        : v.is === 'alarm'
+          ? t('ask.diff')
+          : '';
+  const note =
+    failed ??
+    (same ? (
+      <StatusLine tone="ok">{t('ask.same')}</StatusLine>
+    ) : wrong ? (
+      <StatusLine tone="error">{wrong}</StatusLine>
+    ) : (
+      <p className="hx-field-note">{v.is === 'part' ? t('ask.part', { n: v.n }) : t('ask.must')}</p>
+    ));
   return (
     <Sheet
+      above={
+        <>
+          {prev && (
+            <div className={`yk-eyebrow is-${prev.ok ? 'ok' : 'off'}`} role="status">
+              <Icon name={prev.ok ? 'check' : 'x'} />
+              {tell(prev.text)}
+            </div>
+          )}
+          {step.of > 1 && <div className="yk-step">{t('ask.step', step)}</div>}
+        </>
+      }
       title={t('ask.title', { cert: c.name })}
       lead={t('ask.lead')}
       note={note}
@@ -79,11 +183,11 @@ export function CertDialog({
       foot={
         <>
           {busy ? (
-            <span className="yk-quiet grow">{late ? t('ask.setting') : t('ui.confirm')}</span>
+            waiting
           ) : (
             <>
               <span className="yk-pull">
-                <Act variant="ghost" big onClick={() => void decline()}>
+                <Act variant="ghost" big onClick={decline}>
                   {t('ask.no')}
                 </Act>
               </span>
@@ -93,69 +197,56 @@ export function CertDialog({
           <Act big dis={late} onClick={leave}>
             {busy ? t('ask.stop') : t('ask.later')}
           </Act>
-          <Act variant="primary" big dis={!same} busy={busy} onClick={() => void install()}>
+          <Act variant="primary" big dis={!same} busy={busy === 'install'} onClick={() => void install()}>
             {t('ask.yes')}
           </Act>
         </>
       }
     >
-      <Kv
-        rows={[
-          [t('ui.from'), c.goneAt ? <span className="yk-state is-attn">{t('ask.gone')}</span> : origin(c.via)],
-          c.commit?.author && [t('ask.author'), t('ui.pair', { a: c.commit.author, b: when(c.commit.date) })],
-          [
-            t('ask.valid'),
-            c.soon
-              ? t('ask.tillSoon', { date: day(c.to), time: left(c.daysLeft) })
-              : t('ask.till', { date: day(c.to) }),
-          ],
-          c.limited && [t('ui.limit'), t('ui.limitText')],
-          [
-            t('ask.into'),
-            <span className="yk-into" key="i">
-              <span>{n > 0 ? t('ask.intoTools', { n }) : t('ask.intoKeychain')}</span>
-              <Act variant="ghost" aria-expanded={where} onClick={() => setWhere(!where)}>
-                {where ? t('ask.hide') : t('ask.show')}
-              </Act>
-            </span>,
-          ],
-        ]}
-      />
-      {where && (
-        <ul className="yk-files">
-          {into.map((x) => (
-            <li key={x.id}>
-              <Icon name={TOOL_ICON[x.kind]} />
-              <span>{tell(x.name)}</span>
-              <span className="yk-quiet">{x.file ? <Rich>{tell(x.file)}</Rich> : t('ask.newEntry')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="yk-fp">
-        <h3>{t('ui.fingerprint')}</h3>
-        {full ? (
-          <Hex fp={c.fp} mark={(g, i) => (theirs[i] === g ? (same ? 'is-same' : '') : 'is-diff')} />
-        ) : (
-          <p className="yk-veil">{t('ask.veil')}</p>
-        )}
+      <div>
+        <label className="hx-field">
+          <span className="hx-field-label">{t('ask.field')}</span>
+          <TextInput
+            className="yk-mono"
+            data-in="fp"
+            readOnly={!!busy}
+            maxLength={400}
+            value={typed}
+            invalid={!!wrong}
+            aria-describedby="fp-help"
+            placeholder={t('ask.paste')}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setAgain(false);
+              setError(null);
+            }}
+          />
+        </label>
+        <div id="fp-help" aria-live="polite">
+          {v.is === 'other' ? (
+            <div className="yk-other">
+              <span className="grow">
+                {t(
+                  v.cert.decision === 'wait'
+                    ? 'ask.otherWait'
+                    : v.cert.decision === 'yes'
+                      ? 'ask.otherYes'
+                      : 'ask.otherNo',
+                  { cert: v.cert.name },
+                )}
+              </span>
+              {v.cert.decision === 'wait' && (
+                <Act dis={!!busy} onClick={() => jump(v.cert.fp)}>
+                  {t('ask.otherGo')}
+                </Act>
+              )}
+            </div>
+          ) : (
+            <p className="yk-hint">{t(c.via.how === 'file' ? 'ask.helpFile' : 'ask.help')}</p>
+          )}
+        </div>
       </div>
-      <label className="hx-field">
-        <span className="hx-field-label">{t('ask.field')}</span>
-        <TextInput
-          className="yk-mono"
-          data-in="fp"
-          readOnly={busy}
-          maxLength={400}
-          value={typed}
-          invalid={bad}
-          placeholder={t('ask.paste')}
-          onChange={(e) => {
-            setTyped(e.target.value);
-            setError(null);
-          }}
-        />
-      </label>
+      <div className="yk-line">{facts}</div>
     </Sheet>
   );
 }
@@ -201,19 +292,24 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
   const [busy, setBusy] = useState(false);
   const [r, setR] = useState<Preview | 'empty' | 'checking'>('empty');
   const turn = useRef(0);
+  /** «Повторить»: адрес тот же, а VPN уже включён. */
+  const [again, setAgain] = useState(0);
+  const asked = useRef(0);
   const text = url.trim();
   useEffect(() => {
     const mine = ++turn.current;
     if (!text) return setR('empty');
     setR('checking');
+    const wait = again === asked.current ? 600 : 0;
+    asked.current = again;
     const timer = setTimeout(() => {
       window.yakor.ask('preview', { url: text }).then(
         (p) => mine === turn.current && setR(p),
         () => mine === turn.current && setR({ ok: false, problem: 'failed', certs: [], secrets: [], refused: [] }),
       );
-    }, 600);
+    }, wait);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, again]);
   const got = typeof r === 'string' ? null : r;
   const good = got?.ok ? got : null;
   const bad = got && !got.ok ? problem(got.problem ?? 'failed') : null;
@@ -224,6 +320,9 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
     setBusy(false);
     if (a.ok || a.code === 'same') close();
   };
+  // Неверный адрес второй раз не станет верным: его надо исправить.
+  const retry = got && !got.ok && got.problem !== 'wrong';
+  const main = () => (retry ? setAgain((n) => n + 1) : void connect());
   const names = (l: string[]) =>
     l.length > 3 ? say('log.more', { list: l.slice(0, 3), n: l.length - 3 }) : say('log.list', { list: l });
   return (
@@ -231,15 +330,20 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
       title={t('ui.connect')}
       lead={t('add.lead')}
       onClose={close}
-      onEnter={() => void connect()}
+      onEnter={main}
       foot={
         <>
-          <span className="yk-quiet grow">{good ? t('add.each') : ''}</span>
+          <span className="yk-pull">
+            <Act variant="ghost" big onClick={x.addFile}>
+              {t('home.pick')}
+            </Act>
+          </span>
+          <span className="grow" />
           <Act big onClick={close}>
             {t('add.cancel')}
           </Act>
-          <Act variant="primary" big dis={!good} busy={busy} onClick={() => void connect()}>
-            {t('ui.connectShort')}
+          <Act variant="primary" big dis={!good && !retry} busy={busy} onClick={main}>
+            {t(retry ? 'ui.retry' : 'ui.connectShort')}
           </Act>
         </>
       }
@@ -300,6 +404,7 @@ export function AddDialog({ x, close }: { x: Ctx; close: () => void }) {
           </ul>
         </div>
       )}
+      {good && <p className="hx-field-note">{t('add.each')}</p>}
       {got && got.refused.length > 0 && (
         <p className="hx-field-note">
           {t('add.unfit', { files: unfit(got.refused.slice(0, 3), got.refused.length - 3) })}

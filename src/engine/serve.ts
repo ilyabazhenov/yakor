@@ -48,6 +48,8 @@ export function serve(e: Engine, deps: Deps, port: Port, after: () => void = () 
     keep: (b) => e.keep(b.fp),
     fix: () => e.fix(),
     redo: (b) => e.redo(b.tool),
+    accept: (b) => e.accept(b.tools),
+    gotIt: () => e.gotIt(),
     undo: (b) => e.undo(b.event),
     wipe: () => e.wipe(),
     reset: () => e.reset(),

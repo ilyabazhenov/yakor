@@ -1,10 +1,10 @@
-import type { KeyboardEvent } from 'react';
-import type { CertView, Pair, Snapshot, ToolView } from '../../shared/model.ts';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { CertView, Pair, Snapshot, SourceView, ToolView } from '../../shared/model.ts';
 import { t, tell } from '../../i18n/index.ts';
 import { Icon } from '../kit/Icon';
-import { Act, Empty, Hex, Kv, Ok, Quiet, State, TOOL_ICON, type Ctx } from '../parts';
+import { Act, Bar, Empty, Hex, Kv, Ok, Quiet, Rich, State, TOOL_ICON, type Ctx } from '../parts';
 import { useCopy } from '../store.ts';
-import { day, groupName, left, origin, replacement } from '../words.ts';
+import { day, groupName, left, next, origin, problem, unfit, when } from '../words.ts';
 
 const isGone = (c: CertView) => c.decision === 'yes' && !!c.goneAt && !c.kept;
 function hint(c: CertView): string {
@@ -21,6 +21,8 @@ function Trust({ i, pair, busy }: { i: ToolView; pair: Pair; busy: boolean }) {
   if (pair === 'ok') return <Ok text={t('certs.installed')} />;
   if (pair === 'lost')
     return busy ? <State kind="busy">{t('certs.adding')}</State> : <State kind="bad">{t('certs.missing')}</State>;
+  // Закрытую Java внутри чужой программы человек не исправит, а оставленное как есть решил сам.
+  if (i.trouble && (pair === 'sealed' || i.accepted)) return <Quiet>{tell(i.trouble.title)}</Quiet>;
   if (pair === 'own' || pair === 'admin' || pair === 'sealed' || pair === 'unsure')
     return <State kind="attn">{i.trouble ? tell(i.trouble.title) : t('certs.off')}</State>;
   return <Quiet>{t('certs.no')}</Quiet>;
@@ -31,6 +33,8 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
   const lost = s.tools.filter((i) => i.pairs[c.fp] === 'lost');
   const mine = c.decision === 'yes';
   const old = isGone(c);
+  const src = s.sources.find((r) => r.id === c.source);
+  const via = src ? { how: 'repo' as const, name: src.name, repo: src.repo, host: src.host } : c.via;
   return (
     <div className="yk-detail">
       <header className="yk-dhead">
@@ -41,16 +45,16 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
           </Act>
         )}
         <p className="yk-sub">
-          {c.via.how === 'repo'
-            ? t('certs.fromRepo', { name: c.via.name })
-            : t(c.via.how === 'file' ? 'certs.fromFile' : 'certs.fromMac')}
+          {via.how === 'repo'
+            ? t('certs.fromRepo', { name: via.name })
+            : t(via.how === 'file' ? 'certs.fromFile' : 'certs.fromMac')}
         </p>
       </header>
       {c.decision === 'wait' && (
         <div className="yk-note is-attn">
           <span className="grow">{t('certs.waitNote')}</span>
           <Act variant="primary" onClick={() => x.go(`ask:${c.fp}`)}>
-            {t('ui.look')}
+            {t('ui.verify')}
           </Act>
         </div>
       )}
@@ -73,7 +77,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
       )}
       <section className="yk-life">
         <div className="yk-life-top">
-          <h3>{t('certs.life')}</h3>
+          <h2>{t('certs.life')}</h2>
           <span className={c.soon ? 'is-attn' : ''}>
             {c.daysLeft < 0 ? t('time.over') : t(c.soon ? 'certs.leftSoon' : 'certs.left', { time: left(c.daysLeft) })}
           </span>
@@ -85,11 +89,11 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
           <span>{day(c.from)}</span>
           <span>{day(c.to)}</span>
         </div>
-        {c.soon && mine && !old && <p className="yk-advice">{replacement(s, c)}</p>}
+        {c.soon && mine && !old && <p className="yk-advice">{next(s, c)}</p>}
       </section>
       {mine && (
         <section>
-          <h3>{t('certs.places')}</h3>
+          <h2>{t('certs.places')}</h2>
           <ul className="yk-where">
             {s.tools.map((i) => (
               <li key={i.id}>
@@ -112,7 +116,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
       {mine && (
         <section>
           <div className="yk-life-top">
-            <h3>{t('ui.fingerprint')}</h3>
+            <h2>{t('ui.fingerprint')}</h2>
             <Act variant="ghost" icon={done ? 'check' : 'copy'} onClick={() => copy(c.fp, c.fp)}>
               {done ? t('ui.copied') : t('ui.copy')}
             </Act>
@@ -123,7 +127,7 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
       <section>
         <Kv
           rows={[
-            [t('ui.from'), origin(c.via)],
+            [t('ui.from'), origin(via)],
             c.installedAt && mine && [t('certs.installed'), day(c.installedAt)],
             c.limited && [t('ui.limit'), t('ui.limitText')],
           ]}
@@ -133,51 +137,154 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
   );
 }
 
-export function Certs({ s, x, at, setAt }: { s: Snapshot; x: Ctx; at: string; setAt: (fp: string) => void }) {
-  const cur = s.certs.find((c) => c.fp === at) ?? s.certs[0];
-  const groups = [...new Map(s.certs.map((c) => [c.group, c.via]))];
+function Repo({ s, r, x }: { s: Snapshot; r: SourceView; x: Ctx }) {
+  const [asking, setAsking] = useState(false);
+  const bad = r.problem;
+  const [short, help] = bad ? problem(bad.code) : ['', ''];
+  const retry = async () => {
+    setAsking(true);
+    await x.send('retrySource', { id: r.id });
+    setAsking(false);
+  };
+  return (
+    <div className="yk-detail">
+      <header className="yk-dhead">
+        <h1 tabIndex={-1}>{r.name}</h1>
+        <Act dis={!!s.busy} onClick={() => void x.send('disconnect', { id: r.id })}>
+          {t('src.disconnect')}
+        </Act>
+        <p className="yk-sub">{t('src.count', { n: r.certs })}</p>
+      </header>
+      {bad && (
+        <section className="yk-bad">
+          <State kind="bad">{short}</State>
+          <p>{t('src.since', { when: when(bad.since) })}</p>
+          <p>
+            <Rich>{help}</Rich>
+          </p>
+          <Act variant="primary" icon="refresh" busy={asking} dis={!!s.busy} onClick={() => void retry()}>
+            {asking ? t('ui.checking') : t('src.checkAccess')}
+          </Act>
+        </section>
+      )}
+      <section>
+        <Kv
+          rows={[
+            [t('add.address'), t('ui.originRepo', { repo: r.repo, host: r.host })],
+            [t('src.place'), t('ui.pair', { a: r.branch, b: r.folder ? `${r.folder}/` : t('ui.root') })],
+            r.commit?.date && [
+              t('src.commit'),
+              r.commit.author ? t('ui.pair', { a: when(r.commit.date), b: r.commit.author }) : when(r.commit.date),
+            ],
+            r.skippedAll > 0 && [t('src.unfit'), unfit(r.skipped, r.skippedAll - r.skipped.length)],
+          ]}
+        />
+      </section>
+      <p className="yk-lead">{t(s.settings.hourly ? 'src.hourly' : 'src.notHourly')}</p>
+    </div>
+  );
+}
+
+interface Group {
+  key: string;
+  name: string;
+  repo?: SourceView | undefined;
+  certs: CertView[];
+}
+/** Сначала подключённые репозитории, даже пустые, потом всё остальное. */
+function grouped(s: Snapshot): Group[] {
+  const repos = s.sources
+    .map((repo): Group => ({ key: repo.id, name: repo.name, repo, certs: s.certs.filter((c) => c.source === repo.id) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  const rest = s.certs.filter((c) => !repos.some((g) => g.key === c.source));
+  const others = [...new Map(rest.map((c) => [c.group, c.via]))].map(([key, via]): Group => ({
+    key,
+    name: groupName(via),
+    certs: rest.filter((c) => c.group === key),
+  }));
+  return [...repos, ...others];
+}
+
+export function Certs({ s, x, at, setAt }: { s: Snapshot; x: Ctx; at: string; setAt: (id: string) => void }) {
+  const groups = grouped(s);
+  const picked = s.sources.find((r) => r.id === at);
+  const cur = picked ? undefined : (s.certs.find((c) => c.fp === at) ?? groups.flatMap((g) => g.certs)[0]);
+  const repo = picked ?? (cur ? undefined : groups[0]?.repo);
   const keys = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    const from = (e.target as HTMLElement).closest('.yk-cert');
+    const from = (e.target as HTMLElement).closest('button');
     if (!step || !from) return;
     e.preventDefault();
-    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.yk-cert')];
-    const next = all[all.indexOf(from as HTMLButtonElement) + step];
-    next?.focus();
-    next?.click();
+    const all = [...e.currentTarget.querySelectorAll('button')];
+    const to = all[all.indexOf(from) + step];
+    to?.focus();
+    to?.click();
   };
+  const row = (id: string, name: string, on: boolean, children: ReactNode) => (
+    <button
+      key={id}
+      className={`${name}${on ? ' is-on' : ''}`}
+      aria-current={on || undefined}
+      onClick={() => setAt(id)}
+    >
+      {children}
+    </button>
+  );
   return (
     <main className="yk-main is-split">
       <div className="yk-master">
-        <header className="yk-bar">
-          <h2>{t('nav.certs')}</h2>
-          <span className="grow" />
-          <Act variant="ghost" icon="plus" label={t('certs.addFile')} tipAlign="end" onClick={x.addFile} />
-        </header>
+        <Bar title={t('nav.certs')} own={!!cur || !!repo}>
+          <Act variant="ghost" icon="plus" onClick={x.addRepo}>
+            {t('certs.add')}
+          </Act>
+        </Bar>
         <div className="yk-master-list" onKeyDown={keys}>
-          {groups.map(([g, via]) => (
-            <div key={g} role="group" aria-label={groupName(via)}>
-              <div className="hx-nav-label">{groupName(via)}</div>
-              {s.certs
-                .filter((c) => c.group === g)
-                .map((c) => (
-                  <button
-                    key={c.fp}
-                    className={`yk-cert${c === cur ? ' is-on' : ''}`}
-                    aria-current={c === cur || undefined}
-                    onClick={() => setAt(c.fp)}
-                  >
+          {groups.map((g) => (
+            <div key={g.key} role="group" aria-label={g.name}>
+              {g.repo ? (
+                row(
+                  g.key,
+                  'yk-group',
+                  g.repo === repo,
+                  <>
+                    <span className="yk-name" title={g.name}>
+                      {g.name}
+                    </span>
+                    {g.repo.problem && (
+                      <span className="yk-navbad" title={t('tray.unread')}>
+                        <Icon name="alert" />
+                        <span className="sr-only">{t('tray.unread')}</span>
+                      </span>
+                    )}
+                    <Icon name="chevronRight" size={14} />
+                  </>,
+                )
+              ) : (
+                <div className="hx-nav-label">{g.name}</div>
+              )}
+              {g.certs.map((c) =>
+                row(
+                  c.fp,
+                  'yk-cert',
+                  c === cur,
+                  <>
                     <span className="yk-name">{tell(c.name)}</span>
                     <span className={`yk-meta${attn(c) ? ' is-attn' : ''}`}>{hint(c)}</span>
-                  </button>
-                ))}
+                  </>,
+                ),
+              )}
+              {!g.certs.length && (
+                <p className="yk-quiet yk-none">{t(g.repo?.certs ? 'certs.groupElse' : 'certs.groupNone')}</p>
+              )}
             </div>
           ))}
-          {!cur && <p className="yk-quiet yk-none">{t('certs.blank')}</p>}
+          {!groups.length && <p className="yk-quiet yk-none">{t('certs.blank')}</p>}
         </div>
       </div>
       {cur ? (
         <Detail key={cur.fp} s={s} c={cur} x={x} />
+      ) : repo ? (
+        <Repo key={repo.id} s={s} r={repo} x={x} />
       ) : (
         <div className="yk-detail">
           <Empty title={t('certs.none')} text={t('certs.noneText')}>

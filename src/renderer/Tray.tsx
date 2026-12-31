@@ -2,8 +2,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { t, tell } from '../i18n/index.ts';
 import { Icon, type IconName } from './kit/Icon';
 import { Act } from './parts';
-import { useActions, useSnapshot, useTick } from './store.ts';
-import { checked, count, gone, noticed, waits, yes } from './words.ts';
+import type { Snapshot } from '../shared/model.ts';
+import { useActions, useSnapshot, useTick, type Send } from './store.ts';
+import { except, matters, yes, type Matter } from '../shared/status.ts';
+import { checked, noticed } from './words.ts';
 
 const Item = ({
   kind,
@@ -30,7 +32,113 @@ const Item = ({
   </div>
 );
 
-/** Окошко у значка в строке меню: что случилось и одно действие. */
+const fine = (s: Snapshot, n: number) => {
+  const other = except(s);
+  return other.length ? t('home.fineExcept', { n, tools: other.map((i) => i.name) }) : t('tray.fine', { n });
+};
+function Row({ s, m, send }: { s: Snapshot; m: Matter; send: Send }) {
+  const { open } = window.yakor;
+  const look = (word: 'ui.look' | 'ui.what', to: Parameters<typeof open>[0] = 'home') => (
+    <Act onClick={() => open(to)}>{t(word)}</Act>
+  );
+  const names = 'tools' in m ? t('log.list', { list: m.tools.map((x) => x.name) }) : '';
+  switch (m.is) {
+    case 'damaged':
+      return <Item kind="bad" icon="alert" title={t('home.damaged')} text={t('tray.damagedText')} />;
+    case 'torn':
+      return (
+        <Item kind="attn" icon="alert" title={t('home.torn', { certs: m.certs })} text={t('tray.tornText')}>
+          <Act dis={!!s.busy} onClick={() => void send('remove', { fp: m.fp })}>
+            {t('home.remove')}
+          </Act>
+        </Item>
+      );
+    case 'gone':
+      return (
+        <Item kind="attn" icon="shield" title={t('note.gone')} text={t('tray.goneText', { cert: m.cert.name })}>
+          {look('ui.look')}
+        </Item>
+      );
+    case 'lost': {
+      const fixing = s.busy?.what === 'fix';
+      const n = m.tools.length;
+      return (
+        <Item
+          kind="bad"
+          icon="alert"
+          title={n === 1 ? t('tray.lost', { tool: m.tools[0]!.name }) : t('tray.lostMany', { n })}
+          text={s.failed ? tell(s.failed.text) : s.broken ? noticed(s.broken.at) : t('home.toFix')}
+        >
+          <Act variant="primary" busy={fixing} dis={!!s.busy} onClick={() => void send('fix', null)}>
+            {fixing ? t('ui.fixing') : t('ui.fix')}
+          </Act>
+        </Item>
+      );
+    }
+    case 'wait': {
+      const [cert] = m.certs;
+      const many = m.certs.length > 1;
+      return (
+        <Item
+          kind="attn"
+          icon="shield"
+          title={many ? t('tray.freshMany', { n: m.certs.length }) : t('note.fresh')}
+          text={many ? t('tray.waits') : t('tray.waitsOne', { cert: cert!.name })}
+        >
+          <Act onClick={() => open(`ask:${cert!.fp}`)}>{t('ui.verify')}</Act>
+        </Item>
+      );
+    }
+    case 'left':
+      return (
+        <Item kind="attn" icon="alert" title={t('home.left')} text={names}>
+          {look('ui.what')}
+        </Item>
+      );
+    case 'help':
+      return (
+        <Item kind="attn" icon="alert" title={t('home.help')} text={names}>
+          {look('ui.what')}
+        </Item>
+      );
+    case 'site':
+      return (
+        <Item kind="attn" icon="globe" title={t('home.site')} text={names}>
+          {look('ui.what')}
+        </Item>
+      );
+    case 'deaf':
+      return (
+        <Item
+          kind="attn"
+          icon="branch"
+          title={t('tray.unread')}
+          text={t('tray.unreadText', { name: m.sources[0]!.name })}
+        >
+          {look('ui.what', `source:${m.sources[0]!.id}`)}
+        </Item>
+      );
+    case 'off':
+      return (
+        <Item
+          kind="off"
+          icon="undo"
+          title={t('home.off')}
+          text={t('home.offMany', { tools: m.tools.map((x) => x.name) })}
+        >
+          {look('ui.look')}
+        </Item>
+      );
+    case 'fresh':
+      return (
+        <Item kind="ok" icon="check" title={t('tray.fresh')} text={t('tray.freshText')}>
+          <Act onClick={() => void send('gotIt', null)}>{t('home.gotIt')}</Act>
+        </Item>
+      );
+  }
+}
+
+/** Окошко у значка в строке меню: все дела по порядку, у каждого одно действие. */
 export function Tray() {
   useTick();
   const s = useSnapshot();
@@ -42,64 +150,19 @@ export function Tray() {
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  const lost = s?.tools.filter((x) => count(x, 'lost')) ?? [];
-  const wait = s ? waits(s) : [];
+  const all = s ? matters(s) : [];
   const n = s ? yes(s).length : 0;
-  const old = s ? gone(s) : undefined;
-  const left = s?.tools.find((x) => x.trouble?.kind === 'left');
-  const deaf = s?.sources.find((r) => r.problem?.told);
-  const fixing = s?.busy?.what === 'fix';
   return (
     <div className="yk-win yk-tray">
       <div className="yk-pop" ref={box}>
-        {!s?.ready && <Item kind="off" icon="clock" title={t('ui.looking')} text={t('home.seconds')} />}
-        {s?.damaged && <Item kind="bad" icon="alert" title={t('home.damaged')} text={t('tray.damagedText')} />}
-        {s?.ready && lost.length > 0 && (
-          <Item
-            kind="bad"
-            icon="alert"
-            title={lost.length === 1 ? t('tray.lost', { tool: lost[0]!.name }) : t('tray.lostMany', { n: lost.length })}
-            text={s.failed ? tell(s.failed.text) : s.broken ? noticed(s.broken.at) : t('home.toFix')}
-          >
-            <Act variant="primary" busy={fixing} dis={!!s.busy || s.damaged} onClick={() => void send('fix', null)}>
-              {fixing ? t('ui.fixing') : t('ui.fix')}
-            </Act>
-          </Item>
-        )}
-        {s?.ready && old && (
-          <Item kind="attn" icon="shield" title={t('note.gone')} text={t('tray.goneText', { cert: old.name })}>
-            <Act onClick={() => window.yakor.open('home')}>{t('ui.look')}</Act>
-          </Item>
-        )}
-        {s?.ready && wait.length > 0 && (
-          <Item
-            kind="attn"
-            icon="shield"
-            title={wait.length > 1 ? t('tray.freshMany', { n: wait.length }) : t('note.fresh')}
-            text={wait.length > 1 ? t('tray.waits') : t('tray.waitsOne', { cert: wait[0]!.name })}
-          >
-            <Act onClick={() => window.yakor.open(`ask:${wait[0]!.fp}`)}>{t('ui.look')}</Act>
-          </Item>
-        )}
-        {s?.ready && !s.damaged && left && (
-          <Item kind="attn" icon="alert" title={t('trouble.left')} text={t('tray.leftText', { tool: left.name })}>
-            <Act onClick={() => window.yakor.open('home')}>{t('ui.what')}</Act>
-          </Item>
-        )}
-        {s?.ready && deaf && (
-          <Item kind="attn" icon="branch" title={t('tray.unread')} text={t('tray.unreadText', { name: deaf.name })}>
-            <Act onClick={() => window.yakor.open('sources')}>{t('ui.what')}</Act>
-          </Item>
-        )}
+        {!s?.ready && !all.length && <Item kind="off" icon="clock" title={t('ui.looking')} text={t('home.seconds')} />}
+        {s && all.map((m) => <Row key={m.is === 'torn' ? m.fp : m.is} s={s} m={m} send={send} />)}
         {s?.ready &&
-          !s.damaged &&
-          !deaf &&
-          !left &&
-          !lost.length &&
-          !wait.length &&
-          !old &&
+          !all.length &&
           (n ? (
-            <Item kind="ok" icon="check" title={t('home.fine')} text={t('tray.fine', { n })} />
+            <Item kind="ok" icon="check" title={t('home.fine')} text={fine(s, n)} />
+          ) : s.wiped ? (
+            <Item kind="ok" icon="check" title={t('log.wiped')} text={tell(s.wiped)} />
           ) : (
             <Item kind="off" icon="anchor" title={t('home.none')} text={t('tray.connect')} />
           ))}

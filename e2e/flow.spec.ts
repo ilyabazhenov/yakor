@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { from, make } from '../tests/support/certs';
+import type { Page } from '@playwright/test';
 import { expect, test } from './app';
 
 const MER = 'git@bitbucket.org:meridian/ca-certificates.git';
@@ -15,27 +16,185 @@ test('от первого запуска до доверия, отмена и в
   await expect(page.getByText('Доступ есть, найдено 3 сертификата')).toBeVisible();
   await expect(page.getByText('Файл old-server.p12 пропущен')).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Подтвердите 3 сертификата' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Сверьте 3 сертификата' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Посмотреть первый' }).click();
+  await page.getByRole('button', { name: 'Сверить первый' }).click();
   const install = page.getByRole('button', { name: 'Установить', exact: true });
-  await expect(install).toHaveAttribute('aria-disabled', 'true');
-  // До сверки отпечатка на экране нет: списать его отсюда нельзя.
-  expect(await page.content()).not.toContain(known.c27.fp.slice(0, 4) + '</span>');
-  await page.locator('[data-in=fp]').fill(known.c24.fp);
-  await expect(page.getByText('Отпечатки разные')).toBeVisible();
-  await page.keyboard.press('Enter');
   await expect(install).toHaveAttribute('aria-disabled', 'true');
   await page.locator('[data-in=fp]').fill(`SHA256 Fingerprint=${known.c27.fp.match(/../g)!.join(':')}`);
   await expect(page.getByText('Отпечатки совпали')).toBeVisible();
   await install.click();
+  // Следующий идёт сразу, а «Позже» закрывает всё.
   await expect(page.getByText('Meridian Root CA 2027 установлен')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Ещё 2 сертификата ждут подтверждения' })).toBeVisible();
+  await expect(page.getByText('Сертификат 2 из 3')).toBeVisible();
+  await expect(page.locator('[data-in=fp]')).toHaveValue('');
+  await page.getByRole('button', { name: 'Позже' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Ещё 2 сертификата ждут сверки' })).toBeVisible();
   expect(readFileSync(join(known.home, '.zshenv'), 'utf8')).toContain('# Yakor');
 
-  await page.getByRole('status').getByRole('button', { name: 'Отменить' }).click();
-  await expect(page.getByRole('heading', { name: 'Подтвердите 3 сертификата' })).toBeVisible();
+  await page.locator('.yk-side').getByRole('button', { name: 'История' }).click();
+  await page.locator('.yk-ev', { hasText: 'установлен' }).getByRole('button', { name: 'Отменить' }).click();
+  await page.locator('.yk-side').getByRole('button', { name: 'Обзор' }).click();
+  await expect(page.getByRole('heading', { name: 'Сверьте 3 сертификата' })).toBeVisible();
   expect(existsSync(join(known.home, '.zshenv'))).toBe(false);
+});
+
+test('«Добавить»: повтор после VPN и файл из того же окна', async ({ open }) => {
+  const { page, order, willPick } = await open('ok');
+  await page.locator('.yk-side').getByRole('button', { name: 'Сертификаты' }).click();
+  await page.getByRole('button', { name: 'Добавить' }).click();
+  const field = page.locator('[data-in=addr]');
+  await field.fill('не адрес');
+  // Неверный адрес повторять незачем.
+  await expect(page.getByRole('button', { name: 'Подключить', exact: true })).toHaveAttribute('aria-disabled', 'true');
+  await order('down');
+  await field.fill(MER);
+  await expect(page.getByRole('button', { name: 'Повторить' })).toBeVisible();
+  await order('up');
+  await field.press('Enter');
+  await expect(page.getByText('Доступ есть, найдено 3 сертификата')).toBeVisible();
+  await willPick(null);
+  await page.getByRole('button', { name: 'Выбрать файл' }).click();
+  await expect(field).toBeVisible();
+  await willPick(make({ name: 'Lab Root CA' }).pem);
+  await page.getByRole('button', { name: 'Выбрать файл' }).click();
+  await expect(page.getByRole('heading', { name: 'Сверьте Lab Root CA' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+/** Всё, что человек может прочесть или списать с экрана. */
+const shown = (page: Page) =>
+  page.evaluate(() =>
+    [document.body.innerText, ...[...document.querySelectorAll('[title], [aria-label]')].map((e) => e.outerHTML)]
+      .join(' ')
+      .replace(/[^0-9a-f]/gi, '')
+      .toUpperCase(),
+  );
+const chunks = (fp: string) => Array.from({ length: 57 }, (_, i) => fp.slice(i, i + 8));
+
+test('сверку не обойти: настоящего отпечатка на экране нет, а начало не подсказывает', async ({ open }) => {
+  const { page, known } = await open('queue');
+  await page.getByRole('button', { name: 'Сверить первый' }).click();
+  const field = page.locator('[data-in=fp]');
+  const install = page.getByRole('button', { name: 'Установить', exact: true });
+  const { fp } = known.c27;
+  const flip = (s: string) => s.replace(/./g, (c) => (c === '0' ? '1' : '0'));
+  const secret = async (typed: string) => {
+    const on = await shown(page);
+    for (const x of chunks(fp)) if (!typed.includes(x)) expect(on, `после «${typed}»`).not.toContain(x);
+  };
+  await secret('');
+  const says: unknown[] = [];
+  for (const start of [fp.slice(0, 20), flip(fp.slice(0, 20))]) {
+    await field.fill(start);
+    await expect(page.getByText('Введено 20 из 64 знаков')).toBeVisible();
+    says.push([await page.locator('.yk-dlg').innerText(), await field.getAttribute('aria-invalid')]);
+    await secret(start);
+  }
+  expect(says[0]).toEqual(says[1]);
+  for (const [typed, answer] of [
+    ['это не отпечаток', 'Это не похоже на отпечаток'],
+    [fp.slice(0, 40), 'это SHA-1'],
+    [`${fp}AB`, 'Введено 66'],
+    [`keytool -delete -cacerts -alias yakor-${fp.toLowerCase()}`, 'Это из команды Yakor'],
+    [known.c24.fp, 'Это отпечаток другого сертификата: Meridian Root CA 2024. Он тоже ждёт сверки'],
+  ] as const) {
+    await field.fill(typed);
+    await expect(page.getByText(answer)).toBeVisible();
+    await expect(install).toHaveAttribute('aria-disabled', 'true');
+    await secret(typed.toUpperCase());
+  }
+  // К соседу переходим с пустым полем: его отпечаток надо ввести заново.
+  await page.getByRole('button', { name: 'Сверить его' }).click();
+  await expect(page.getByRole('dialog', { name: 'Сверьте Meridian Root CA 2024' })).toBeVisible();
+  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
+});
+
+test('чужой отпечаток — тревога: Enter ничего не решает, «Не доверять» отклоняет', async ({ open }) => {
+  const { page, known } = await open('queue');
+  const fake = '0'.repeat(64);
+  await page.getByRole('button', { name: 'Сверить первый' }).click();
+  const field = page.locator('[data-in=fp]');
+  await field.fill(fake);
+  const alarm = page.getByRole('alertdialog', { name: 'Отпечаток не совпал' });
+  await expect(alarm).toContainText('Возможна подмена');
+  await expect(alarm.getByRole('heading', { name: 'Отпечаток не совпал' })).toBeFocused();
+  await expect(alarm.getByRole('button', { name: 'Установить' })).toHaveCount(0);
+  for (const x of chunks(known.c27.fp)) expect(await shown(page)).not.toContain(x);
+  await page.keyboard.press('Enter');
+  await expect(alarm).toBeVisible();
+  // Введённое на месте и выделено: новая вставка его заменит.
+  await alarm.getByRole('button', { name: 'Ввести заново' }).click();
+  await expect(field).toHaveValue(fake);
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((e: HTMLInputElement) => e.selectionEnd! - e.selectionStart!)).toBe(64);
+  await field.fill('1'.repeat(64));
+  await alarm.getByRole('button', { name: 'Не доверять' }).click();
+  await expect(page.getByText('Meridian Root CA 2027 отклонён')).toBeVisible();
+  await expect(page.getByText('Сертификат 2 из 4')).toBeVisible();
+  // Уже решённый узнаём по имени, но сверять его больше не зовём.
+  await field.fill(known.c27.fp);
+  await expect(page.getByText('Вы его отклонили')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Сверить его' })).toHaveCount(0);
+});
+
+test('очередь от первого до последнего, начиная не с первого', async ({ open }) => {
+  const { page, known } = await open('queue');
+  await page.locator('.yk-side').getByRole('button', { name: 'Сертификаты' }).click();
+  await page.locator('.yk-cert', { hasText: 'Meridian Root CA 2012' }).click();
+  await page.locator('.yk-detail').getByRole('button', { name: 'Сверить' }).click();
+  const title = page.getByRole('dialog').getByRole('heading').first();
+  const field = page.locator('[data-in=fp]');
+  const all = [known.c12, known.c27, known.c24, known.vos];
+  const names = ['Meridian Root CA 2012', 'Meridian Root CA 2027', 'Meridian Root CA 2024', 'Vostok Retail'];
+  for (const [i, c] of all.entries()) {
+    await expect(title).toContainText(names[i]!);
+    await expect(page.getByText(`Сертификат ${i + 1} из 4`)).toBeVisible();
+    await expect(field).toHaveValue('');
+    if (i === 2) {
+      await page.getByRole('button', { name: 'Не доверять' }).click();
+      continue;
+    }
+    await field.fill(c.fp);
+    await expect(page.getByText('Отпечатки совпали')).toBeVisible();
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('status').getByText('Vostok Retail')).toBeVisible();
+  await expect(page.locator('.yk-count')).toHaveCount(0);
+  // Отклонённый пересматриваем отдельно, без счётчика.
+  await page.locator('.yk-cert', { hasText: 'Meridian Root CA 2024' }).click();
+  await page.getByRole('button', { name: 'Пересмотреть' }).click();
+  await expect(title).toContainText('Meridian Root CA 2024');
+  await expect(page.locator('.yk-step')).toHaveCount(0);
+});
+
+test('оборванная установка в очереди: пока macOS ждёт пароль, следующего не показываем', async ({ open }) => {
+  const { page, order } = await open('ok');
+  await order('slip');
+  await order('deny');
+  await page.locator('.yk-count').waitFor();
+  await page.locator('.yk-side').getByRole('button', { name: 'Сертификаты' }).click();
+  await page.locator('.yk-cert', { hasText: 'Meridian Root CA 2024' }).click();
+  await page.locator('.yk-detail').getByRole('button', { name: 'Сверить' }).click();
+  const title = page.getByRole('dialog').getByRole('heading').first();
+  await page.getByRole('button', { name: 'Не доверять' }).click();
+  await expect(page.locator('.yk-dlg-note')).toContainText('Ничего не изменилось');
+  await expect(title).toContainText('Meridian Root CA 2024');
+  await order('allow');
+  await order('hang');
+  await page.getByRole('button', { name: 'Не доверять' }).click();
+  await expect(page.locator('.yk-dlg-foot')).toContainText('Подтвердите в окне macOS');
+  await expect(title).toContainText('Meridian Root CA 2024');
+  await page.getByRole('button', { name: 'Отменить' }).click();
+  await expect(page.getByRole('button', { name: 'Не доверять' })).toBeVisible();
+  await order('allow');
+  await page.getByRole('button', { name: 'Не доверять' }).click();
+  await expect(title).toContainText('Meridian Root CA 2012');
+  await expect(page.getByText('Сертификат 2 из 2')).toBeVisible();
 });
 
 test('неподходящий файл: окно говорит, что в нём и что нужно, и даёт выбрать другой', async ({ open }) => {
@@ -64,14 +223,14 @@ test('неподходящий файл: окно говорит, что в нё
   await expect(box).toContainText('Old Root');
   await willPick(ca.pem);
   await other.click();
-  await expect(page.getByRole('dialog', { name: 'Установить Romashka Issuing CA?' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Сверьте Romashka Issuing CA' })).toBeVisible();
   await expect(page.locator('[data-in=fp]')).toBeFocused();
   await expect(box).toBeHidden();
 });
 
 test('отказ в окне macOS и отмена из Yakor ничего не меняют', async ({ open }) => {
   const { page, known, order } = await open('queue');
-  await page.getByRole('button', { name: 'Посмотреть первый' }).click();
+  await page.getByRole('button', { name: 'Сверить первый' }).click();
   await order('deny');
   await page.locator('[data-in=fp]').fill(known.c27.fp);
   await page.keyboard.press('Enter');
@@ -85,7 +244,7 @@ test('отказ в окне macOS и отмена из Yakor ничего не 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   // Фокус возвращается на кнопку, с которой открыли окно.
-  await expect(page.getByRole('button', { name: 'Посмотреть первый' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Сверить первый' })).toBeFocused();
 });
 
 test('поломка: исправить, отменить, настроить снова', async ({ open }) => {
@@ -111,20 +270,70 @@ test('поломку замечает сам, пока окно открыто',
 test('убрать всё и вернуть', async ({ open }) => {
   const { page, known } = await open('ok');
   await page.locator('.yk-side').getByRole('button', { name: 'Настройки' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Удаление' }).click();
   await page.getByRole('button', { name: 'Убрать всё' }).click();
-  await expect(page.getByText('Yakor убрал всё, что добавлял')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('status').getByText('Yakor убрал всё, что добавлял')).toBeVisible();
   expect(existsSync(join(known.home, '.zshenv'))).toBe(false);
+  await expect(page.getByRole('heading', { name: 'Yakor убрал всё, что добавлял' })).toBeVisible();
+  await expect(page.getByText('Теперь приложение можно удалить')).toBeVisible();
   await page.getByRole('status').getByRole('button', { name: 'Вернуть' }).click();
-  await page.locator('.yk-side').getByRole('button', { name: 'Обзор' }).click();
-  await expect(page.getByRole('heading', { name: 'Подтвердите 4 сертификата' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Сверьте 4 сертификата' })).toBeVisible();
 });
 
-test('источник отключается, установленное остаётся', async ({ open }) => {
+test('новый терминал: видно после установки, пока человек не нажал «Готово»', async ({ open }) => {
+  const { page, app } = await open('fresh');
+  await expect(page.getByRole('heading', { name: 'Осталось открыть новый терминал' })).toBeVisible();
+  await expect(page.locator('.yk-tool', { hasText: 'Node.js' })).toContainText('В новом терминале');
+  await expect(page.locator('.yk-tool', { hasText: 'wget' })).not.toContainText('В новом терминале');
+  await page.getByRole('button', { name: 'Указать адрес' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Проверка сайтом' })).toBeVisible();
+  await expect(page.locator('[data-in=site]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Указать адрес' })).toBeFocused();
+  await page.getByRole('button', { name: 'Готово' }).click();
+  await expect(page.getByRole('heading', { name: 'Всё на месте' })).toBeVisible();
+  await expect(page.getByText('Проверить на внутреннем сайте')).toBeHidden();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.loadURL('yakor://app/index.html#tray'));
+  await page.reload();
+  await expect(page.getByText('Всё на месте')).toBeVisible();
+});
+
+test('fish: команды на обзоре, проверка по кнопке', async ({ open }) => {
+  const { page, order } = await open('fish');
+  await expect(page.getByRole('heading', { name: 'Выполните 3 команды в терминале' })).toBeVisible();
+  await expect(page.locator('.yk-cmd')).toHaveCount(3);
+  await expect(page.locator('.yk-cmd').first()).toContainText('set -Ux NODE_EXTRA_CA_CERTS');
+  await order('typed');
+  await page.getByRole('button', { name: 'Проверить' }).click();
+  await expect(page.getByRole('heading', { name: 'Всё на месте' })).toBeVisible();
+});
+
+test('своя настройка: оставить как есть и передумать', async ({ open }) => {
+  const { page } = await open('special');
+  await expect(page.getByRole('heading', { name: 'Закончите настройку Node.js' })).toBeVisible();
+  await expect(page.getByText('но такого файла нет')).toBeVisible();
+  await page.getByRole('button', { name: 'Оставить как есть' }).click();
+  await expect(page.getByRole('heading', { name: 'Всё на месте' })).toBeVisible();
+  await expect(page.getByText('Кроме: Node.js')).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: 'Отменить' }).click();
+  await expect(page.getByRole('heading', { name: 'Закончите настройку Node.js' })).toBeVisible();
+});
+
+test('репозиторий: страница, стрелки, отключение оставляет установленное', async ({ open }) => {
   const { page } = await open('ok');
-  await page.locator('.yk-side').getByRole('button', { name: 'Источники' }).click();
-  await page.locator('.yk-tool-head').first().click();
+  await page.locator('.yk-side').getByRole('button', { name: 'Сертификаты' }).click();
+  // Стрелки ходят и по репозиториям, и по сертификатам.
+  await page.locator('.yk-cert').nth(2).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.yk-group').nth(1)).toBeFocused();
+  await expect(page.locator('.yk-detail h1')).toHaveText('Vostok-retail-infrastructure');
+  await page.locator('.yk-group').first().click();
+  await expect(page.locator('.yk-detail')).toContainText('Репозиторий, 3 сертификата');
+  await expect(page.locator('.yk-detail')).toContainText('meridian/ca-certificates в Bitbucket');
   await page.getByRole('button', { name: 'Отключить' }).click();
-  await expect(page.locator('.yk-tool-head')).toHaveCount(1);
+  await expect(page.locator('.yk-group')).toHaveCount(1);
+  await expect(page.locator('.yk-cert')).toHaveCount(4);
   await page.locator('.yk-side').getByRole('button', { name: 'Сертификаты' }).click();
   await expect(page.locator('.yk-cert')).toHaveCount(4);
 });
@@ -178,8 +387,10 @@ test('страница заперта', async ({ open }) => {
 test('в узком окне ничего не вылезает, с клавиатуры всё доступно', async ({ open }) => {
   const { page, app } = await open('ok');
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(760, 560));
-  for (const title of ['Обзор', 'Сертификаты', 'Источники', 'История', 'Настройки']) {
+  for (const title of ['Обзор', 'Сертификаты', 'История']) {
     await page.locator('.yk-side').getByRole('button', { name: title }).click();
+    // VoiceOver называет страницу по единственному заголовку первого уровня.
+    await expect(page.locator('h1')).toHaveCount(1);
     const wide = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.yk-body, .yk-detail, .yk-master-list')]
         .filter((e) => e.scrollWidth > e.clientWidth + 1)
@@ -194,6 +405,46 @@ test('в узком окне ничего не вылезает, с клавиа
   await expect(page.locator('.yk-detail h1')).toHaveText('Meridian Root CA 2024');
 });
 
+test('настройки: окно поверх раздела, фокус внутри, закрываются меню и Esc', async ({ open }) => {
+  const { page, app } = await open('ok');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(760, 560));
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(760);
+  const side = page.locator('.yk-side');
+  await side.getByRole('button', { name: 'Сертификаты' }).click();
+  const gear = side.getByRole('button', { name: 'Настройки' });
+  await gear.click();
+  const dlg = page.getByRole('dialog', { name: 'Настройки' });
+  // Кнопки окна macOS остаются свободными.
+  await page.waitForTimeout(300);
+  expect((await dlg.boundingBox())!.y).toBeGreaterThanOrEqual(38);
+  await expect(dlg.getByRole('button', { name: 'Общие' })).toBeFocused();
+  const seen = new Set<string>();
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    seen.add(
+      await page.evaluate(() => {
+        const e = document.activeElement as HTMLElement;
+        return e.closest('[aria-modal]') ? (e.dataset.in ?? e.tagName) : 'снаружи';
+      }),
+    );
+  }
+  expect([...seen]).toContain('lang');
+  expect([...seen]).not.toContain('снаружи');
+  // Неверный адрес окно не закрывает.
+  await dlg.getByRole('button', { name: 'Проверка сайтом' }).click();
+  await page.locator('[data-in=site]').fill('нет');
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+  await expect(gear).toBeFocused();
+  await expect(page.locator('.yk-detail h1')).toBeVisible();
+  await gear.click();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.send('go', 'log'));
+  await expect(dlg).toBeHidden();
+  await expect(page.locator('h1')).toHaveText('История');
+});
+
 test('окошко у значка: что случилось и одно действие', async ({ open }) => {
   const { page, app } = await open('bad');
   await expect(page.getByRole('heading', { name: 'Java 21 не доверяет' })).toBeVisible();
@@ -204,7 +455,7 @@ test('окошко у значка: что случилось и одно дей
   });
   await page.reload();
   await expect(page.getByText('Java 21 не доверяет сертификатам')).toBeVisible();
-  await expect(page.getByText('Meridian Root CA 2027 ждёт решения')).toBeVisible();
+  await expect(page.getByText('Meridian Root CA 2027 ждёт сверки')).toBeVisible();
   if (process.env.YAKOR_SHOTS)
     await page.screenshot({
       path: `${process.env.YAKOR_SHOTS}/tray.png`,
@@ -214,17 +465,29 @@ test('окошко у значка: что случилось и одно дей
   await expect(page.getByText('Java 21 не доверяет сертификатам')).toBeHidden();
 });
 
+test('уведомление: сертификата уже нет или окно только открылось — очередь та же', async ({ open }) => {
+  const { page, app, known } = await open('queue');
+  const step = page.getByText('Сертификат 1 из 4');
+  await app.evaluate(
+    ({ BrowserWindow }, to) => BrowserWindow.getAllWindows()[0]!.webContents.send('go', to),
+    `ask:${'AB'.repeat(32)}`,
+  );
+  await expect(step).toBeVisible();
+  await app.evaluate(({ BrowserWindow }, to) => {
+    const c = BrowserWindow.getAllWindows()[0]!.webContents;
+    c.once('did-finish-load', () => c.send('go', to));
+    c.reload();
+  }, `ask:${known.c24.fp}`);
+  await expect(page.getByRole('heading', { name: 'Сверьте Meridian Root CA 2024' })).toBeVisible();
+  await expect(step).toBeVisible();
+});
+
 test('пока идёт установка, окно согласия не закрыть из меню', async ({ open }) => {
   const { page, app, order, known } = await open('queue');
-  await page.getByRole('button', { name: 'Посмотреть первый' }).click();
+  await page.getByRole('button', { name: 'Сверить первый' }).click();
   const title = await page.getByRole('dialog').getByRole('heading').first().textContent();
-  const first = [known.c27, known.c24, known.c12, known.vos];
   await order('hang');
-  const field = page.locator('[data-in="fp"]');
-  for (const c of first) {
-    await field.fill(c.fp);
-    if (await page.getByText('Отпечатки совпали').isVisible()) break;
-  }
+  await page.locator('[data-in="fp"]').fill(known.c27.fp);
   await page.getByRole('button', { name: 'Установить', exact: true }).click();
   await expect(page.getByText('Подтвердите в окне macOS').last()).toBeVisible();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.send('go', 'log'));
@@ -253,29 +516,34 @@ test('⌘Q во время обычной проверки закрывает с
 
 test('сертификатов уже нет, а остаток есть: видно, где он и какой командой убрать', async ({ open }) => {
   const { page, app } = await open('left');
-  await expect(page.getByRole('heading', { name: 'Один вопрос Yakor не решит сам' })).toBeVisible();
-  await page.getByRole('button', { name: 'Homebrew wget' }).click();
+  await expect(page.getByRole('heading', { name: 'Сертификаты убраны не везде' })).toBeVisible();
   await expect(page.locator('.yk-cmd')).toContainText('sudo sed');
-  await expect(page.getByRole('button', { name: 'Скопировать команду' })).toBeVisible();
+  // Сертификату уже не доверяют: его отпечаток виден только началом, целиком он в буфере.
+  await expect(page.locator('.yk-cmd')).not.toContainText(/[0-9A-F]{8}/);
+  await expect(page.getByRole('button', { name: 'Скопировать' })).toBeVisible();
+  // О лишнем доверии молчать нельзя.
+  await expect(page.getByRole('button', { name: 'Оставить как есть' })).toBeHidden();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.loadURL('yakor://app/index.html#tray'));
   await page.reload();
-  await expect(page.getByText('Сертификат остался')).toBeVisible();
+  await expect(page.getByText('Сертификаты убраны не везде')).toBeVisible();
 });
 
 test('macOS доверяет без согласия: видно и убирается одной кнопкой', async ({ open }) => {
   const { page } = await open('torn');
-  await expect(page.getByRole('heading', { name: 'Один вопрос Yakor не решит сам' })).toBeVisible();
-  await page.getByRole('button', { name: 'Связка ключей' }).click();
-  await expect(page.getByText('macOS доверяет Meridian Root CA 2012')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Mac доверяет Meridian Root CA 2012 без вашего согласия' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Убрать', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Всё на месте' })).toBeVisible();
 });
 
-test('репозиторий не читается: видно у значка, а пропущенные файлы — в источнике', async ({ open }) => {
+test('репозиторий не читается: видно у значка, а пропущенные файлы — на странице репозитория', async ({ open }) => {
   const { page, app } = await open('source');
   await expect(page.getByRole('heading', { name: 'Нет доступа к репозиторию' })).toBeVisible();
-  await page.locator('.yk-side').getByRole('button', { name: 'Источники' }).click();
-  await page.getByRole('button', { name: /^Meridian/ }).click();
+  await page.getByRole('button', { name: 'Что делать' }).click();
+  await expect(page.locator('.yk-detail h1')).toHaveText('Vostok-retail-infrastructure');
+  await expect(page.getByRole('button', { name: 'Проверить доступ' })).toBeVisible();
+  await page.locator('.yk-group').first().click();
   await expect(page.getByText('old-server.p12 (в файле может быть закрытый ключ)')).toBeVisible();
   if (process.env.YAKOR_SHOTS) await page.screenshot({ path: `${process.env.YAKOR_SHOTS}/skipped.png` });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.loadURL('yakor://app/index.html#tray'));

@@ -116,6 +116,7 @@ export class JavaTool implements Target {
           kind: 'own',
           title: say('trouble.javaPass'),
           text: say('trouble.javaPassText'),
+          unseen: true,
         },
       };
     const has = want.filter((c) => inside.fps.has(c.fp)).map((c) => c.fp);

@@ -14,7 +14,7 @@ export function Log({ s, x }: { s: Snapshot; x: Ctx }) {
     <Page title={t('nav.log')}>
       {[...days].map(([d, list]) => (
         <section key={d}>
-          <h3>{d}</h3>
+          <h2>{d}</h2>
           <div className="yk-log">
             {list.map((e) => (
               <div className="yk-ev" key={e.id}>

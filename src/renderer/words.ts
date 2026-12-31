@@ -1,5 +1,7 @@
-import { t, tag, tell } from '../i18n/index.ts';
-import type { CertView, SourceProblem, Snapshot, ToolView, Unfit, Via } from '../shared/model.ts';
+import { short } from '../core/text.ts';
+import { t, tag } from '../i18n/index.ts';
+import type { CertView, SourceProblem, Snapshot, Unfit, Via } from '../shared/model.ts';
+import { replacement } from '../shared/status.ts';
 
 /** Первое число: `Intl` пишет «1 décembre», а по-французски и по-португальски это «1er» и «1º». */
 const FIRST: Record<string, string> = { fr: '1er ', 'pt-BR': '1º ' };
@@ -47,19 +49,14 @@ export function left(days: number): string {
   return years >= 1 ? t('time.years', { n: years }) : t('time.months', { n: Math.floor(days / 30.4) });
 }
 
-export const yes = (s: Snapshot): CertView[] => s.certs.filter((c) => c.decision === 'yes');
-export const waits = (s: Snapshot): CertView[] => s.certs.filter((c) => c.decision === 'wait');
-export const gone = (s: Snapshot): CertView | undefined => yes(s).find((c) => c.goneAt && !c.kept);
-export const count = (t: ToolView, what: string): number => Object.values(t.pairs).filter((p) => p === what).length;
-
 /** Откуда сертификат: подпись группы и подпись самого сертификата. */
 export const groupName = (v: Via): string =>
-  v.how === 'repo' ? v.name : t(v.how === 'file' ? 'ui.groupFile' : 'ui.groupFound');
+  v.how === 'repo' ? short(v.name) : t(v.how === 'file' ? 'ui.groupFile' : 'ui.groupFound');
 export const origin = (v: Via): string =>
   v.how === 'repo'
-    ? t('ui.originRepo', { repo: v.repo, host: v.host })
+    ? t('ui.originRepo', { repo: short(v.repo), host: v.host })
     : v.how === 'file'
-      ? t('ui.originFile', { file: v.name })
+      ? t('ui.originFile', { file: short(v.name) })
       : t('ui.originFound');
 /** «old.pem (срок закончился), a.cer (файл повреждён)». `more` — сколько ещё не показано. */
 export function unfit(l: Unfit[], more = 0): string {
@@ -67,15 +64,12 @@ export function unfit(l: Unfit[], more = 0): string {
   return more > 0 ? t('log.more', { list, n: more }) : t('log.list', { list });
 }
 
-/** Замена узнаётся по имени без номера и года: «Root CA 2012» и «Root CA 2027». */
-const stem = (n: string) => n.replace(/\bG?\d+\b/gi, '').replace(/\s+/g, ' ').trim().toLowerCase(); // prettier-ignore
-export function replacement(s: Snapshot, c: CertView): string {
-  const next = s.certs.find(
-    (x) => x.fp !== c.fp && x.group === c.group && stem(tell(x.name)) === stem(tell(c.name)) && x.to > c.to,
-  );
-  if (next?.decision === 'yes') return t('home.nextYes', { cert: next.name });
-  if (next?.decision === 'wait') return t('home.nextWait', { cert: next.name });
-  return t('note.replace');
+/** Что с заменой этого сертификата. */
+export function next(s: Snapshot, c: CertView): string {
+  const x = replacement(s.certs, c);
+  if (!x) return t('note.replace');
+  const key = { yes: 'home.nextYes', wait: 'home.nextWait', no: 'home.nextNo' } as const;
+  return t(key[x.decision], { cert: x.name });
 }
 
 /** Что ответил репозиторий: коротко и что делать. */

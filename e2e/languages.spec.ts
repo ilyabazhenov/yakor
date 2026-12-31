@@ -24,9 +24,12 @@ const cut = (page: Page) =>
       const say = `${e.className || e.tagName}: ${e.textContent.trim().slice(0, 80)}`;
       if (own && css.overflowX !== 'visible' && css.overflowX !== 'auto' && e.scrollWidth > e.clientWidth + 1)
         if (!e.closest('[title]')) bad.push(`обрезано ${say}`);
+      if (e.matches('.yk-name') && !own && e.scrollWidth > e.clientWidth + 1 && !e.closest('[title]'))
+        bad.push(`обрезано ${say}`);
+      if (e.matches('.yk-bar') && e.scrollWidth > e.clientWidth + 1) bad.push(`не влезла полоса ${say}`);
       if (own && box.right > innerWidth + 1) bad.push(`за краем ${say}`);
       if (/auto|scroll/.test(css.overflowX) && e.scrollWidth > e.clientWidth + 1) bad.push(`прокрутка вбок ${say}`);
-      if (e.tagName === 'BUTTON' && own && !e.closest('.yk-tool-head, .yk-cert')) {
+      if (e.tagName === 'BUTTON' && own && !e.closest('.yk-tool-head, .yk-cert, .yk-group')) {
         const text = document.createRange();
         text.selectNodeContents(e);
         const t = text.getBoundingClientRect();
@@ -39,7 +42,8 @@ const cut = (page: Page) =>
       pen.font = getComputedStyle(pick).font;
       const room = pick.clientWidth - 12 - 32;
       for (const o of pick.options)
-        if (pen.measureText(o.text).width > room) bad.push(`не влезло в списке языков: ${o.text}`);
+        if (pen.measureText(o.text).width > room)
+          bad.push(`не влезло в списке языков: ${o.text}, ${pen.measureText(o.text).width} из ${room}`);
     }
     return [...new Set(bad)];
   });
@@ -47,7 +51,7 @@ const cut = (page: Page) =>
 for (const lang of langs)
   for (const scene of ['bad', 'queue', 'gone', 'source', 'special', 'left'] as const)
     test(`${lang}: ${scene} — ничего не обрезано`, async ({ open }) => {
-      const { page, app } = await open(scene, { YAKOR_TEST_LANG: lang });
+      const { page, app, known } = await open(scene, { YAKOR_TEST_LANG: lang });
       const busy = page.getByText(tellIn(lang, { k: 'ui.checking' }), { exact: true }).first();
       await expect(busy).toBeHidden({ timeout: 20_000 });
       await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${lang}`));
@@ -69,14 +73,32 @@ for (const lang of langs)
             await look(`${w}, раздел ${i + 1}, строка`);
           }
         }
+        await tabs.nth(1).click();
+        for (const repo of await page.locator('.yk-group').all()) {
+          await repo.click();
+          await look(`${w}, репозиторий`);
+        }
+        await page.locator('.yk-foot .hx-nav-row').last().click();
+        for (const row of await page.locator('.hx-set-item').all()) {
+          await row.click();
+          await look(`${w}, настройки, ${await row.innerText()}`);
+        }
+        await page.keyboard.press('Escape');
         await tabs.first().click();
         if (scene === 'queue') {
           await page.locator('.yk-hero button').first().click();
           await page.locator('[data-in=fp]').waitFor();
-          await page.locator('.yk-into button').click();
-          await look(`${w}, согласие`);
-          await page.locator('[data-in=fp]').fill('AB'.repeat(32));
-          await look(`${w}, отпечатки разные`);
+          await look(`${w}, сверка`);
+          const field = page.locator('[data-in=fp]');
+          for (const typed of ['?', 'AB', 'AB'.repeat(20), 'AB'.repeat(33), `yakor-${'AB'.repeat(32)}`]) {
+            await field.fill(typed);
+            await look(`${w}, ответ на «${typed}»`);
+          }
+          await field.fill(known.c24.fp);
+          await look(`${w}, отпечаток соседа`);
+          await field.fill('AB'.repeat(32));
+          await page.getByRole('alertdialog').waitFor();
+          await look(`${w}, тревога`);
           await page.keyboard.press('Escape');
           await page.locator('[data-in=fp]').waitFor({ state: 'detached' });
         }
@@ -146,6 +168,7 @@ test('язык меняется сразу, вместе с историей, и
   const menu = () =>
     app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.flatMap((i) => i.submenu!.items.map((x) => x.label)));
   await expect.poll(menu).toContain('Quit Yakor');
+  await page.keyboard.press('Escape');
   await tab('History').click();
   await expect(page.locator('.yk-body')).toContainText('installed');
   expect(await page.locator('body').innerText()).not.toMatch(/[а-яё]/i);

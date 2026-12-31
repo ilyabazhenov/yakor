@@ -319,7 +319,7 @@ describe.concurrent('источник', () => {
     await e.connect(URL_);
     await e.approve(a.fp, a.fp);
     await e.wipe();
-    expect(await e.connect(URL_)).toMatchObject({ ok: true, text: 'Репозиторий подключён. Подтвердите сертификаты' });
+    expect(await e.connect(URL_)).toMatchObject({ ok: true, text: 'Репозиторий подключён. Сверьте сертификаты' });
     expect(e.snapshot().certs).toMatchObject([{ fp: a.fp, decision: 'wait' }]);
   });
 });
@@ -550,7 +550,7 @@ describe.runIf(JAVA)('второе ревью: Java', { timeout: 60_000 }, () =>
     const id = last(e).id;
     box.list = [];
     await e.check();
-    expect(await e.undo(id)).toMatchObject({ ok: true, text: 'A ждёт вашего решения' });
+    expect(await e.undo(id)).toMatchObject({ ok: true, text: 'A ждёт сверки' });
     expect(mac.chain.size).toBe(0);
   });
 });
@@ -667,8 +667,9 @@ describe('третье ревью: доверие без согласия и ч�
     const sync = (e as unknown as { d: Deps }).d.env;
     const real = sync.sync.bind(sync);
     sync.sync = async (n) => {
-      await real(n);
+      const l = await real(n);
       mac.mute = true;
+      return l;
     };
     await e.fix();
     expect(last(e)).toMatchObject({ title: expect.stringContaining('не подтверждено') as string, back: 'undo' });

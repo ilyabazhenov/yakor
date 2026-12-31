@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Snapshot, ToolView } from '../../shared/model.ts';
+import { count, except, matters, replacement, waits, yes, type Matter } from '../../shared/status.ts';
 import { t, tell } from '../../i18n/index.ts';
 import { Icon, type IconName } from '../kit/Icon';
 import { Spinner } from '../kit/Spinner';
 import { Act, Bar100, Kv, Ok, Page, Quiet, Rich, State, Tile, TOOL_ICON, type Ctx } from '../parts';
 import { useCopy } from '../store.ts';
-import { checked, count, day, gone, noticed, replacement, waits, when, yes } from '../words.ts';
+import { masked } from '../verdict.ts';
+import { checked, day, next, noticed, when } from '../words.ts';
 
 const HERO: Record<string, IconName> = { ok: 'check', bad: 'alert', attn: 'alert', off: 'undo' };
 function Hero({
@@ -35,34 +37,27 @@ function Hero({
 }
 const Acts = ({ children }: { children: ReactNode }) => <div className="yk-acts">{children}</div>;
 
-/** Что Yakor не решит сам. Закрытую Java внутри чужой программы человек тоже не исправит, о ней не зовём. */
-const stuck = (s: Snapshot) =>
-  s.tools.filter(
-    ({ trouble: x }) => x && (x.kind === 'left' || (yes(s).length > 0 && ['own', 'admin', 'site'].includes(x.kind))),
-  );
+/** Одна команда на несколько инструментов — одна строка. */
+interface Task {
+  tools: ToolView[];
+  no: NonNullable<ToolView['trouble']>;
+}
+function tasks(tools: ToolView[]): Task[] {
+  const out: Task[] = [];
+  for (const i of tools) {
+    const no = i.trouble!;
+    const same = no.command && out.find((x) => x.no.command === no.command);
+    if (same) same.tools.push(i);
+    else out.push({ tools: [i], no });
+  }
+  return out;
+}
 
-function Main({ s, x }: { s: Snapshot; x: Ctx }) {
-  const have = yes(s);
-  const n = have.length;
-  const wait = waits(s);
-  const lost = s.tools.filter((i) => count(i, 'lost'));
-  const off = s.tools.filter((i) => count(i, 'off'));
-  const old = gone(s);
-  const src = s.sources.find((r) => r.problem);
-  const help = stuck(s);
-  const other = s.tools.filter((i) => count(i, 'sealed') || count(i, 'unsure'));
+function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined }) {
+  const n = yes(s).length;
   const seen = s.checkedAt ? checked(s.checkedAt) : t('home.looking');
+  const big = { variant: 'primary', big: true, dis: !!s.busy } as const;
 
-  if (s.damaged)
-    return (
-      <Hero kind="bad" eyebrow={t('home.ask')} title={t('home.damaged')} text={t('home.damagedText')}>
-        <Acts>
-          <Act variant="primary" big onClick={() => void x.send('reset', null)}>
-            {t('home.startOver')}
-          </Act>
-        </Acts>
-      </Hero>
-    );
   if (s.busy?.what === 'fix') {
     const { tool, step = 1, of = 1, human } = s.busy;
     const title = tool ? t('home.fixing', { tool }) : t('home.fixingAny');
@@ -92,173 +87,316 @@ function Main({ s, x }: { s: Snapshot; x: Ctx }) {
         }
       />
     );
-  if (old)
-    return (
-      <Hero
-        kind="attn"
-        eyebrow={t('home.goneSince', { when: when(old.goneAt!) })}
-        title={t('home.gone', { cert: old.name })}
-        text={t('home.goneText')}
-      >
-        <Acts>
-          <Act variant="primary" big onClick={() => void x.send('remove', { fp: old.fp })}>
-            {t('ui.removeAll')}
-          </Act>
-          <Act variant="ghost" big onClick={() => void x.send('keep', { fp: old.fp })}>
-            {t('ui.keep')}
-          </Act>
-        </Acts>
-      </Hero>
-    );
-  if (lost.length) {
-    const [bad] = lost;
-    const m = lost.reduce((a, l) => a + count(l, 'lost'), 0);
-    const title = lost.length === 1 ? t('home.lost', { tool: bad!.name }) : t('home.lostMany', { n: lost.length });
-    if (s.failed)
+  switch (first?.is) {
+    case 'damaged':
       return (
-        <Hero
-          kind="bad"
-          eyebrow={t('home.failed')}
-          title={lost.length === 1 ? t('home.stillLost', { tool: bad!.name }) : title}
-          text={tell(s.failed.text)}
-        >
+        <Hero kind="bad" eyebrow={t('home.ask')} title={t('home.damaged')} text={t('home.damagedText')}>
           <Acts>
-            <Act variant="primary" big onClick={() => void x.send('fix', null)}>
-              {t('ui.retry')}
+            <Act {...big} onClick={() => void x.send('reset', null)}>
+              {t('home.startOver')}
             </Act>
           </Acts>
         </Hero>
       );
-    const why =
-      lost.length > 1
+    case 'torn':
+      return (
+        <Hero
+          kind="attn"
+          eyebrow={t('home.ask')}
+          title={t('home.torn', { certs: first.certs })}
+          text={t('home.tornText')}
+        >
+          <Acts>
+            <Act {...big} onClick={() => void x.send('remove', { fp: first.fp })}>
+              {t('home.remove')}
+            </Act>
+          </Acts>
+        </Hero>
+      );
+    case 'gone': {
+      const { cert } = first;
+      return (
+        <Hero
+          kind="attn"
+          eyebrow={t('home.goneSince', { when: when(cert.goneAt!) })}
+          title={t('home.gone', { cert: cert.name })}
+          text={t('home.goneText')}
+        >
+          <Acts>
+            <Act {...big} onClick={() => void x.send('remove', { fp: cert.fp })}>
+              {t('ui.removeAll')}
+            </Act>
+            <Act variant="ghost" big onClick={() => void x.send('keep', { fp: cert.fp })}>
+              {t('ui.keep')}
+            </Act>
+          </Acts>
+        </Hero>
+      );
+    }
+    case 'lost': {
+      const lost = first.tools;
+      const [bad] = lost;
+      const one = lost.length === 1;
+      const m = lost.reduce((a, l) => a + count(l, 'lost'), 0);
+      const title = one ? t('home.lost', { tool: bad!.name }) : t('home.lostMany', { n: lost.length });
+      if (s.failed)
+        return (
+          <Hero
+            kind="bad"
+            eyebrow={t('home.failed')}
+            title={one ? t('home.stillLost', { tool: bad!.name }) : title}
+            text={tell(s.failed.text)}
+          >
+            <Acts>
+              <Act {...big} onClick={() => void x.send('fix', null)}>
+                {t('ui.retry')}
+              </Act>
+            </Acts>
+          </Hero>
+        );
+      const why = !one
         ? t('home.lostWhyMany', { tools: lost.map((l) => l.name) })
         : bad!.kind === 'java'
           ? t('home.lostWhyJava')
           : t('home.lostWhy', { who: bad!.who });
-    return (
-      <Hero kind="bad" eyebrow={s.broken ? noticed(s.broken.at) : t('home.toFix')} title={title} text={why}>
-        <Acts>
-          <Act variant="primary" big onClick={() => void x.send('fix', null)}>
-            {t('ui.fix')}
-          </Act>
-          <Quiet>{t('home.willAdd', { n: lost.length === 1 ? m : n })}</Quiet>
-        </Acts>
-      </Hero>
-    );
+      return (
+        <Hero kind="bad" eyebrow={s.broken ? noticed(s.broken.at) : t('home.toFix')} title={title} text={why}>
+          <Acts>
+            <Act {...big} onClick={() => void x.send('fix', null)}>
+              {t('ui.fix')}
+            </Act>
+            <Quiet>{t('home.willAdd', { n: one ? m : n })}</Quiet>
+          </Acts>
+        </Hero>
+      );
+    }
+    case 'wait': {
+      const { certs } = first;
+      const m = certs.length;
+      const title = !n
+        ? t('home.confirmMany', { n: m })
+        : m > 1
+          ? t('home.moreWait', { n: m })
+          : t('home.confirm', { cert: certs[0]!.name });
+      const text = n ? t(m > 1 ? 'home.confirmMore' : 'home.confirmOne', { n }) : t('home.confirmText');
+      return (
+        <Hero kind="attn" eyebrow={t('home.ask')} title={title} text={text}>
+          <Acts>
+            <Act {...big} onClick={() => x.go(`ask:${certs[0]!.fp}`)}>
+              {!n && m > 1 ? t('home.lookFirst') : t('ui.verify')}
+            </Act>
+          </Acts>
+        </Hero>
+      );
+    }
+    case 'left':
+      return (
+        <Hero
+          kind="attn"
+          eyebrow={t('home.help')}
+          title={t('home.left')}
+          text={t('home.leftText', { tools: first.tools.map((i) => i.name) })}
+        />
+      );
+    case 'help': {
+      const { tools } = first;
+      const l = tasks(tools);
+      const run = l.every(({ no }) => no.command && !no.line);
+      return (
+        <Hero
+          kind="attn"
+          eyebrow={t('home.help')}
+          title={
+            run
+              ? t('home.run', { n: l.length })
+              : tools.length > 1
+                ? t('home.finishMany', { n: tools.length })
+                : t('home.finish', { tool: tools[0]!.name })
+          }
+          text={t('home.helpText', { who: tools.map((i) => i.who) })}
+        />
+      );
+    }
+    case 'site':
+      return (
+        <Hero kind="attn" eyebrow={t('home.help')} title={t('home.site')} text={tell(first.tools[0]!.trouble!.text)}>
+          <Acts>
+            <Act big onClick={() => x.go('set:sites')}>
+              {t('home.siteOpen')}
+            </Act>
+          </Acts>
+        </Hero>
+      );
+    case 'deaf': {
+      const [src] = first.sources;
+      return (
+        <Hero
+          kind="bad"
+          eyebrow={noticed(src!.problem!.since)}
+          title={t(src!.problem!.code === 'denied' ? 'log.denied' : 'log.unread', { name: src!.name })}
+          text={t('home.sourceText')}
+        >
+          <Acts>
+            <Act {...big} dis={false} onClick={() => x.go(`source:${src!.id}`)}>
+              {t('ui.what')}
+            </Act>
+          </Acts>
+        </Hero>
+      );
+    }
+    case 'off': {
+      const off = first.tools;
+      const { name: tool, id } = off[0]!;
+      const m = count(off[0]!, 'off');
+      const one = off.length === 1;
+      return (
+        <Hero
+          kind="off"
+          eyebrow={t('home.off')}
+          title={
+            !one
+              ? t('home.offMany', { tools: off.map((o) => o.name) })
+              : m === n
+                ? t('home.offAll', { tool })
+                : t('home.offSome', { tool, n: m })
+          }
+          text={t('home.offText')}
+        >
+          <Acts>
+            <Act big dis={!!s.busy} onClick={() => void x.send('redo', { tool: one ? id : '*' })}>
+              {t('home.redo')}
+            </Act>
+          </Acts>
+        </Hero>
+      );
+    }
+    case 'fresh':
+      return (
+        <Hero kind="ok" eyebrow={t('home.freshDone', { n })} title={t('home.fresh')} text={t('home.freshText')}>
+          <Acts>
+            <Act {...big} dis={false} onClick={() => void x.send('gotIt', null)}>
+              {t('home.gotIt')}
+            </Act>
+          </Acts>
+        </Hero>
+      );
   }
-  if (!n && wait.length)
+  if (n) {
+    const other = except(s);
     return (
       <Hero
-        kind="attn"
-        eyebrow={t('home.ask')}
-        title={t('home.confirmMany', { n: wait.length })}
-        text={t('home.confirmText')}
-      >
-        <Acts>
-          <Act variant="primary" big onClick={() => x.go(`ask:${wait[0]!.fp}`)}>
-            {wait.length > 1 ? t('home.lookFirst') : t('ui.look')}
-          </Act>
-        </Acts>
-      </Hero>
-    );
-  if (!n && !help.length)
-    return (
-      <Hero
-        kind="attn"
+        kind="ok"
         eyebrow={seen}
-        title={t('home.none')}
-        text={s.sources.length ? t('home.noneSource') : t('home.noneText')}
-      >
-        <Acts>
-          {s.sources.length ? (
-            <Act big onClick={() => x.go('certs')}>
-              {t('home.openCerts')}
-            </Act>
-          ) : (
-            <Act variant="primary" big onClick={x.addRepo}>
-              {t('ui.connect')}
-            </Act>
-          )}
-        </Acts>
-      </Hero>
-    );
-  if (n && wait.length) {
-    const m = wait.length;
-    return (
-      <Hero
-        kind="attn"
-        eyebrow={t('home.ask')}
-        title={m > 1 ? t('home.moreWait', { n: m }) : t('home.confirm', { cert: wait[0]!.name })}
-        text={t(m > 1 ? 'home.confirmMore' : 'home.confirmOne', { n })}
-      >
-        <Acts>
-          <Act variant="primary" big onClick={() => x.go(`ask:${wait[0]!.fp}`)}>
-            {t('ui.look')}
-          </Act>
-        </Acts>
-      </Hero>
-    );
-  }
-  if (help.length) {
-    const tool = help[0]!.name;
-    const few = ([1, 2, 3, 4] as const).find((k) => k === help.length);
-    return (
-      <Hero
-        kind="attn"
-        eyebrow={t('home.help')}
-        title={few ? t(`home.stuck${few}`) : t('home.stuck', { n: help.length })}
-        text={t(help.length > 1 ? 'home.stuckTextMany' : 'home.stuckText', { tool })}
+        title={t('home.fine')}
+        text={other.length ? t('home.fineExcept', { n, tools: other.map((i) => i.name) }) : t('home.fineAll', { n })}
       />
     );
   }
-  if (src)
+  if (s.wiped)
     return (
-      <Hero
-        kind="bad"
-        eyebrow={noticed(src.problem!.since)}
-        title={t(src.problem!.code === 'denied' ? 'log.denied' : 'log.unread', { name: src.name })}
-        text={t('home.sourceText')}
-      >
+      <Hero kind="ok" eyebrow={seen} title={t('log.wiped')} text={tell(s.wiped)}>
         <Acts>
-          <Act variant="primary" big onClick={() => x.go('sources', src.id)}>
-            {t('ui.what')}
+          <Act big onClick={x.addRepo}>
+            {t('ui.connect')}
           </Act>
         </Acts>
       </Hero>
     );
-  if (off.length) {
-    const [bad] = off;
-    const tool = bad!.name;
-    const m = count(bad!, 'off');
-    const one = off.length === 1;
-    return (
-      <Hero
-        kind="off"
-        eyebrow={t('home.off')}
-        title={
-          !one
-            ? t('home.offMany', { tools: off.map((o) => o.name) })
-            : m === n
-              ? t('home.offAll', { tool })
-              : t('home.offSome', { tool, n: m })
-        }
-        text={t('home.offText')}
-      >
-        <Acts>
-          <Act big onClick={() => void x.send('redo', { tool: one ? bad!.id : '*' })}>
-            {t('home.redo')}
-          </Act>
-        </Acts>
-      </Hero>
-    );
-  }
   return (
     <Hero
-      kind="ok"
+      kind="attn"
       eyebrow={seen}
-      title={t('home.fine')}
-      text={other.length ? t('home.fineExcept', { n, tools: other.map((i) => i.name) }) : t('home.fineAll', { n })}
-    />
+      title={t('home.none')}
+      text={s.sources.length ? t('home.noneSource') : t('home.noneText')}
+    >
+      <Acts>
+        {s.sources.length ? (
+          <Act big onClick={() => x.go('certs')}>
+            {t('home.openCerts')}
+          </Act>
+        ) : (
+          <Act variant="primary" big onClick={x.addRepo}>
+            {t('ui.connect')}
+          </Act>
+        )}
+      </Acts>
+    </Hero>
+  );
+}
+
+/** Команда для терминала или строка для файла. Длинную показываем не целиком, копируем всегда всю. */
+function Command({ s, text }: { s: Snapshot; text: string }) {
+  const [whole, setWhole] = useState(false);
+  const [long, setLong] = useState(false);
+  const box = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const look = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    const o = new ResizeObserver(look);
+    o.observe(el);
+    look();
+    return () => o.disconnect();
+  }, [text]);
+  const shown = masked(text, s.certs);
+  return (
+    <>
+      <code ref={box} className={`yk-cmd${shown === text ? '' : ' is-masked'}${whole ? '' : ' is-short'}`}>
+        {shown}
+      </code>
+      {long && !whole && (
+        <Act variant="ghost" onClick={() => setWhole(true)}>
+          {t('home.whole')}
+        </Act>
+      )}
+    </>
+  );
+}
+const Accept = ({ x, tools }: { x: Ctx; tools: ToolView[] }) => (
+  <Act variant="ghost" onClick={() => void x.send('accept', { tools: tools.map((i) => i.id) })}>
+    {t('home.accept')}
+  </Act>
+);
+function Copy({ text }: { text: string }) {
+  const [done, copy] = useCopy();
+  return (
+    <Act icon={done ? 'check' : 'copy'} onClick={() => copy('cmd', text)}>
+      {done ? t('ui.copied') : t('ui.copy')}
+    </Act>
+  );
+}
+
+/** Что сделать самому: инструмент, причина, готовая команда. */
+function Tasks({ s, x, list }: { s: Snapshot; x: Ctx; list: Task[] }) {
+  const checking = s.busy?.what === 'check';
+  return (
+    <section className="yk-list" aria-label={t('home.help')}>
+      {list.map(({ tools, no }) => (
+        <div className="yk-task" key={tools[0]!.id}>
+          <Tile icon={TOOL_ICON[tools[0]!.kind]} />
+          <div className="yk-cell">
+            <div className="yk-task-top">
+              <div className="yk-cell">
+                <div className="yk-name">{t('log.list', { list: tools.map((i) => i.name) })}</div>
+                <div className="yk-meta">
+                  <Rich>{tell(no.text)}</Rich>
+                </div>
+              </div>
+              {no.kind !== 'left' && <Accept x={x} tools={tools} />}
+              {no.command && <Copy text={no.command} />}
+            </div>
+            {no.command && <Command s={s} text={no.command} />}
+          </div>
+        </div>
+      ))}
+      {list.some(({ no }) => !no.unseen) && (
+        <div className="yk-task-foot">
+          <span className="yk-meta grow">{t(s.settings.hourly ? 'home.didHourly' : 'home.did')}</span>
+          <Act variant="primary" busy={checking} dis={!!s.busy} onClick={() => void x.send('check', null)}>
+            {checking ? t('ui.checking') : t('ui.check')}
+          </Act>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -268,13 +406,20 @@ function ToolState({ s, i }: { s: Snapshot; i: ToolView }) {
   const off = count(i, 'off');
   if (s.busy?.what === 'fix' && s.busy.id === i.id) return <State kind="busy">{t('ui.fixing')}</State>;
   if (lost) return <State kind="bad">{n === lost ? t('home.rowLost') : t('home.rowMissing', { n: lost })}</State>;
+  if (i.trouble && (i.accepted || i.trouble.kind === 'sealed')) return <Quiet>{tell(i.trouble.title)}</Quiet>;
   if (i.trouble && (n || i.trouble.kind === 'left')) return <State kind="attn">{tell(i.trouble.title)}</State>;
   if (!n || off === n) return <Quiet>{t('home.rowOff')}</Quiet>;
   if (off) return <Quiet>{t('home.rowWithout', { n: off })}</Quiet>;
+  if (s.fresh.includes(i.id))
+    return (
+      <>
+        <span className="yk-meta">{t('home.rowFresh')}</span>
+        <Ok />
+      </>
+    );
   return <Ok />;
 }
 function Tool({ s, i, x, open, toggle }: { s: Snapshot; i: ToolView; x: Ctx; open: boolean; toggle: () => void }) {
-  const [done, copy] = useCopy();
   const n = yes(s).length;
   const off = count(i, 'off');
   const no = i.trouble;
@@ -283,8 +428,7 @@ function Tool({ s, i, x, open, toggle }: { s: Snapshot; i: ToolView; x: Ctx; ope
       <button className="yk-tool-head" aria-expanded={open} onClick={toggle}>
         <Tile icon={TOOL_ICON[i.kind]} />
         <span className="yk-tool-name" title={`${tell(i.name)} ${tell(i.detail)}`}>
-          {tell(i.name)}
-          <small>{tell(i.detail)}</small>
+          {tell(i.name)} <small>{tell(i.detail)}</small>
         </span>
         <span className="yk-tool-who" title={tell(i.who)}>
           {tell(i.who)}
@@ -319,13 +463,13 @@ function Tool({ s, i, x, open, toggle }: { s: Snapshot; i: ToolView; x: Ctx; ope
               {t('home.remove')}
             </Act>
           )}
-          {no?.command && (n > 0 || no.kind === 'left') && (
-            <>
-              <code className="yk-cmd">{no.command}</code>
-              <Act icon={done ? 'check' : 'copy'} onClick={() => copy('cmd', no.command!)}>
-                {done ? t('ui.copied') : t('home.copyCommand')}
-              </Act>
-            </>
+          {no?.command && (n > 0 || no.kind === 'left') && <Command s={s} text={no.command} />}
+          {no && !no.fp && (n > 0 || no.kind === 'left') && (
+            <div className="yk-acts">
+              {no.command && <Copy text={no.command} />}
+              {(no.kind === 'own' || no.kind === 'admin') && !i.accepted && <Accept x={x} tools={[i]} />}
+              {no.kind === 'site' && <Act onClick={() => x.go('set:sites')}>{t('home.siteOpen')}</Act>}
+            </div>
           )}
         </div>
       )}
@@ -345,6 +489,7 @@ function First({ s, x }: { s: Snapshot; x: Ctx }) {
           </span>
           <h1 tabIndex={-1}>{t('home.first')}</h1>
           <p>{t('home.firstText')}</p>
+          <p>{t('home.firstNeed')}</p>
           <Acts>
             <Act variant="primary" big onClick={x.addRepo}>
               {t('ui.connect')}
@@ -355,7 +500,7 @@ function First({ s, x }: { s: Snapshot; x: Ctx }) {
           </Acts>
           {kinds.length > 0 && (
             <div className="yk-seen">
-              <h3>{t('home.seen')}</h3>
+              <h2>{t('home.seen')}</h2>
               <ul>
                 {kinds.map((i) => (
                   <li key={i.kind}>
@@ -376,28 +521,42 @@ function First({ s, x }: { s: Snapshot; x: Ctx }) {
 export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
   const [open, setOpen] = useState('');
   if (s.first && !s.damaged) return <First s={s} x={x} />;
+  const [first] = matters(s);
   const wait = waits(s);
-  const have = yes(s);
-  const urgent = !!gone(s) || s.tools.some((i) => count(i, 'lost'));
-  const calm = !s.damaged && !urgent && !wait.length && !s.busy;
-  const soon = calm ? have.find((c) => c.soon) : undefined;
+  // Поверх срочного о сроке не говорим. Замена уже стоит — говорить не о чем.
+  const urgent = ['damaged', 'torn', 'gone', 'lost', 'wait'].includes(first?.is ?? '');
+  const soon =
+    !urgent && !s.busy ? yes(s).find((c) => c.soon && replacement(s.certs, c)?.decision !== 'yes') : undefined;
+  const refused = soon && replacement(s.certs, soon)?.decision === 'no' ? replacement(s.certs, soon) : undefined;
   const checking = s.busy?.what === 'check';
+  const still = !s.busy || checking;
+  const list = still && (first?.is === 'help' || first?.is === 'left') ? tasks(first.tools) : [];
+  const inside = list.flatMap((l) => l.tools);
+  const rest = s.tools.filter((i) => !inside.includes(i));
+  const ask = list.some((l) => !l.no.unseen);
   return (
     <Page
       title={t('nav.home')}
+      own
       tools={
         <>
-          {!checking && s.checkedAt && !(calm && !stuck(s).length) && (
-            <span className="yk-quiet yk-when">{checked(s.checkedAt)}</span>
+          {!checking && s.checkedAt && first && <span className="yk-quiet yk-when">{checked(s.checkedAt)}</span>}
+          {!ask && (
+            <Act
+              variant="ghost"
+              icon="refresh"
+              busy={checking}
+              dis={!!s.busy}
+              onClick={() => void x.send('check', null)}
+            >
+              {checking ? t('ui.checking') : t('ui.check')}
+            </Act>
           )}
-          <Act variant="ghost" icon="refresh" busy={checking} dis={!!s.busy} onClick={() => void x.send('check', null)}>
-            {checking ? t('ui.checking') : t('ui.check')}
-          </Act>
         </>
       }
     >
-      <Main s={s} x={x} />
-      {wait.length > 0 && have.length > 0 && urgent && !s.busy && !s.damaged && (
+      <Main s={s} x={x} first={first} />
+      {wait.length > 0 && first && first.is !== 'wait' && first.is !== 'damaged' && !s.busy && (
         <section className="yk-card">
           <Tile icon="shield" />
           <div className="yk-cell">
@@ -406,7 +565,18 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
             </div>
             <div className="yk-meta">{t('log.list', { list: wait.map((c) => c.name) })}</div>
           </div>
-          <Act onClick={() => x.go(`ask:${wait[0]!.fp}`)}>{t('ui.look')}</Act>
+          <Act onClick={() => x.go(`ask:${wait[0]!.fp}`)}>{t('ui.verify')}</Act>
+        </section>
+      )}
+      {list.length > 0 && <Tasks s={s} x={x} list={list} />}
+      {first?.is === 'fresh' && !s.sites.length && !s.busy && (
+        <section className="yk-card">
+          <Tile icon="globe" />
+          <div className="yk-cell">
+            <div className="yk-name">{t('home.try')}</div>
+            <div className="yk-meta">{t('home.tryText')}</div>
+          </div>
+          <Act onClick={() => x.go('set:sites')}>{t('home.tryAct')}</Act>
         </section>
       )}
       {soon && (
@@ -420,15 +590,19 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
                   ? t('home.expires', { cert: soon.name, n: soon.daysLeft })
                   : t('home.expiresToday', { cert: soon.name })}
             </div>
-            <div className="yk-meta">{replacement(s, soon)}</div>
+            <div className="yk-meta">{next(s, soon)}</div>
           </div>
-          <Act onClick={() => x.go('certs', soon.fp)}>{t('home.open')}</Act>
+          {refused ? (
+            <Act onClick={() => x.go(`ask:${refused.fp}`)}>{t('certs.review')}</Act>
+          ) : (
+            <Act onClick={() => x.go('certs', soon.fp)}>{t('home.open')}</Act>
+          )}
         </section>
       )}
       <section>
-        <h3>{t('home.tools')}</h3>
+        <h2>{t(list.length ? 'home.rest' : 'home.tools')}</h2>
         <div className="yk-list">
-          {s.tools.map((i) => (
+          {rest.map((i) => (
             <Tool key={i.id} s={s} i={i} x={x} open={open === i.id} toggle={() => setOpen(open === i.id ? '' : i.id)} />
           ))}
         </div>

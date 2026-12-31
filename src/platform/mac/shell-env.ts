@@ -10,6 +10,8 @@ const LAUNCHCTL = '/bin/launchctl';
 const MARK = '# Yakor';
 /** Проверяем, что файл на месте: если Yakor удалят, терминал не сломается. */
 const LINE = `if [ -f "$HOME/.yakor/env.sh" ]; then . "$HOME/.yakor/env.sh"; fi ${MARK}`;
+/** Как сказать о своём значении человека: инструмент знает, хватает ли ему того, что есть. */
+type Own = 'trouble.ownText' | 'trouble.ownLess' | 'trouble.ownNoFile' | 'trouble.ownUv';
 export const NAMES = ['NODE_EXTRA_CA_CERTS', 'REQUESTS_CA_BUNDLE', 'UV_SYSTEM_CERTS', 'UV_NATIVE_TLS'] as const;
 const PROXY = ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'NO_PROXY', 'no_proxy'] as const;
 
@@ -94,13 +96,15 @@ export class ShellEnv implements Env {
   }
 
   /** Своё значение человека не трогаем, а показываем. */
-  async trouble(name: string, ours: string): Promise<Trouble | undefined> {
+  async trouble(name: string, ours: string, own: Own = 'trouble.ownText'): Promise<Trouble | undefined> {
     if (this.kind === 'other')
       return {
         kind: 'own',
         title: say('trouble.line'),
         text: say('trouble.shellText', { shell: basename(this.shell) }),
         command: `${name}=${ours}`,
+        line: true,
+        unseen: true,
       };
     const v = await this.value(name);
     if (this.blind)
@@ -124,13 +128,14 @@ export class ShellEnv implements Env {
         title: say('trouble.line'),
         text: say('trouble.shutText', { file: tilde(shut, this.at.home) }),
         command: LINE,
+        line: true,
       };
     if (!v) return undefined;
     const where = this.whereSet(name);
     return {
       kind: 'own',
       title: say('trouble.own'),
-      text: where ? say('trouble.ownTextIn', { name, file: where }) : say('trouble.ownText', { name }),
+      text: say(own, { name: where ? say('trouble.varIn', { name, file: where }) : name }),
     };
   }
 
@@ -166,8 +171,12 @@ export class ShellEnv implements Env {
   }
 
   /** Приводит `env.sh`, строку в файле оболочки и окружение программ из Dock к этому списку. */
-  async sync(needs: EnvNeed[]): Promise<void> {
+  async sync(needs: EnvNeed[]): Promise<string[]> {
     const before = this.ours();
+    // Команда fish меняет и открытые окна, а в чужой оболочке Yakor ничего не видит.
+    const ours = this.kind === 'zsh' || this.kind === 'bash';
+    const unseen: string[] = [];
+    for (const { name } of ours ? needs : []) if (!(await this.value(name)) && !this.blind) unseen.push(name);
     if (needs.length) {
       const row = (n: EnvNeed) => {
         const q = (v: string) => `"${v.startsWith(`${this.at.home}/`) ? `$HOME${v.slice(this.at.home.length)}` : v}"`;
@@ -190,6 +199,7 @@ export class ShellEnv implements Env {
       if (!needs.some((n) => n.name === name) && (await this.run(LAUNCHCTL, ['getenv', name])).out.trim() === value)
         await this.run(LAUNCHCTL, ['unsetenv', name]);
     this.forget();
+    return unseen;
   }
 
   /** Значения из нашего файла: по ним видно, что убрать из окружения Dock. */

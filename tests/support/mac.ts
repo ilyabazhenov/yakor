@@ -92,6 +92,10 @@ export class Mac {
   yes = Infinity;
   /** Каким текстом macOS отказывает. */
   refusal = 'SecTrustSettingsSetTrustSettings: The authorization was canceled by the user.';
+  /** Оболочка человека. Настоящей fish на машине может не быть, поэтому за неё отвечает тест. */
+  shell = '/bin/zsh';
+  /** Что человек сам задал в fish: `set -Ux`. */
+  fish: Record<string, string> = {};
   /** Оболочка человека не отвечает. */
   mute = false;
   /** Окно с паролем висит, пока его не снимут. */
@@ -167,6 +171,11 @@ export class Mac {
       return answer();
     }
     if (this.mute && bin === '/bin/zsh') return answer(124, '', 'timeout');
+    if (bin.endsWith('/fish')) {
+      const row = (n: string) => `${n}=${this.fish[n] ?? ''}`;
+      const names = [...args.at(-1)!.matchAll(/%s=%s\\n' (\w+)/g)].map((m) => m[1]!);
+      return answer(0, `\nYAKOR-BEGIN\n${names.map(row).join('\n')}\nYAKOR-END\n`);
+    }
     if (bin.endsWith('/brew/bin/uv')) return answer(0, 'uv 0.11.6');
     // Программы, которых в тесте быть не должно: настоящие только оболочка, git и keytool.
     if (!/(^\/bin\/(zsh|bash)|\/git|\/keytool|xcode-select|\/node|\/java)$/.test(bin))
@@ -224,7 +233,7 @@ export class Mac {
   raw(o: { git?: string; data?: string; open?: boolean; lang?: string } = {}): Engine & { store_: Store } {
     const data = o.data ?? join(this.home, 'data');
     const store = new Store(data);
-    const env = new ShellEnv(this.run, this.at, '/bin/zsh');
+    const env = new ShellEnv(this.run, this.at, this.shell);
     const keychain = new Keychain(this.run, 'macOS');
     const seen: { engine?: Engine } = {};
     const engine = new Engine({
