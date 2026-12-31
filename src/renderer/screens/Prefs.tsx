@@ -51,7 +51,13 @@ function Update({ s, u }: { s: Snapshot; u: UpdateView }) {
   const check = (label: string) => <Act onClick={() => void act('check')}>{label}</Act>;
   switch (u.phase) {
     case 'off':
-      return <Row live title="Сборка для разработки" text="Обновления работают только в установленном приложении" />;
+      return (
+        <Row
+          live
+          title="Эта сборка не обновляется"
+          text="Обновления приходят только в приложение со страницы выпусков"
+        />
+      );
     case 'checking':
       return (
         <Row live title="Проверяю обновления" text="Это займёт несколько секунд">

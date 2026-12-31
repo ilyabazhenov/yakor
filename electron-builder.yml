@@ -1,0 +1,43 @@
+appId: dev.yakor.app
+productName: Yakor
+copyright: Yakor
+electronLanguages: [ru, en]
+# В приложении только собранное: main и движок одним файлом каждый, без node_modules.
+files:
+  - dist/**/*
+  - package.json
+  - '!node_modules'
+  - '!**/*.map'
+asar:
+  smartUnpack: false
+npmRebuild: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+directories:
+  output: release
+  buildResources: build
+mac:
+  target:
+    - target: zip
+      arch: [arm64]
+    - target: dmg
+      arch: [arm64]
+  icon: build/icon.icns
+  category: public.app-category.developer-tools
+  artifactName: Yakor-${version}-${arch}.${ext}
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: true
+  extendInfo:
+    NSHumanReadableCopyright: Yakor
+publish:
+  provider: github
+  owner: ilyabazhenov
+  repo: yakor
+  releaseType: draft

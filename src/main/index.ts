@@ -15,11 +15,13 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import updater from 'electron-updater';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { release } from 'node:os';
 import type { Go, UpdateAction, UpdateView } from '../shared/bridge.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { valid } from '../shared/requests.ts';
+import { UPDATE_KEYS } from '../shared/update-keys.ts';
 import { EngineHost } from './engine-host.ts';
 import { ownPage, PAGE, pageResponse, SCHEME } from './page.ts';
 import { Updates } from './updates.ts';
@@ -33,6 +35,9 @@ protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: 
 app.enableSandbox();
 // Тесты идут рядом с работающим человеком: ни окна, ни значка в Dock и строке меню он видеть не должен.
 if (test) app.setActivationPolicy('prohibited');
+/** Без окна: при входе в систему и по просьбе. Yakor следит из строки меню. */
+const quiet = process.argv.includes('--background');
+if (quiet) app.setActivationPolicy('accessory');
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 let win: BrowserWindow | null = null;
@@ -62,7 +67,11 @@ const engine = new EngineHost(
 );
 const updates = new Updates({
   version: app.getVersion(),
-  updater: app.isPackaged ? updater.autoUpdater : null,
+  // Без адреса выпусков и ключей обновлять нечем: так бывает у сборки для себя.
+  updater:
+    app.isPackaged && UPDATE_KEYS.length && existsSync(join(process.resourcesPath, 'app-update.yml'))
+      ? updater.autoUpdater
+      : null,
   changed: (v: UpdateView) => send('updated', v),
   ready: async () => {
     quitting = true;
@@ -331,7 +340,7 @@ void app.whenReady().then(() => {
   menu();
   engine.start();
   if (!test) menuBar();
-  if (app.getLoginItemSettings().wasOpenedAtLogin) app.dock?.hide();
+  if (quiet || app.getLoginItemSettings().wasOpenedAtLogin) app.dock?.hide();
   else show();
 
   // После сна часы пропускают много часов, но проверка всё равно одна.

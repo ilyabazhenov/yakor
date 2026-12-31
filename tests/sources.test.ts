@@ -137,9 +137,13 @@ describe('сайты', () => {
       chmodSync(real, 0o755);
       if (JAVA) {
         const dir = join(mac.home, 'brew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/bin/java');
-        writeFileSync(dir, `#!/bin/sh\nexec '${JAVA}/bin/java' -Djavax.net.ssl.trustStore='${mac.cacerts}' "$@"\n`, {
-          mode: 0o755,
-        });
+        writeFileSync(
+          dir,
+          `#!/bin/sh\nexec '${JAVA}/bin/java' -Djava.net.preferIPv4Stack=true -Djavax.net.ssl.trustStore='${mac.cacerts}' "$@"\n`,
+          {
+            mode: 0o755,
+          },
+        );
       }
       const [a, b] = [cert('A'), cert('B')];
       const e = mac.engine({ open: true });

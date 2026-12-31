@@ -17,11 +17,13 @@ const cancelled = (err: string) => /cancel|-128|user interaction|-60006|-60007/i
 export class Keychain implements Target {
   private readonly run: Run;
   private readonly system: string;
+  private readonly docker: boolean;
   private stop: AbortController | null = null;
 
-  constructor(run: Run, system: string) {
+  constructor(run: Run, system: string, docker = false) {
     this.run = run;
     this.system = system;
+    this.docker = docker;
   }
 
   detect(): Promise<Installation[]> {
@@ -94,7 +96,9 @@ export class Keychain implements Target {
   }
 
   words() {
-    const now = 'Сертификаты лежат в вашей личной связке ключей. Права администратора не нужны';
+    // Docker Desktop читает связку только при запуске. Сами его не перезапускаем: там могут работать контейнеры.
+    const docker = this.docker ? '. Docker Desktop увидит их после своего перезапуска' : '';
+    const now = `Сертификаты лежат в вашей личной связке ключей. Права администратора не нужны${docker}`;
     return { now, then: 'Yakor добавит сертификаты в вашу личную связку ключей. Права администратора не нужны' };
   }
 

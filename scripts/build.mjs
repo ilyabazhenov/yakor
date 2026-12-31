@@ -4,7 +4,15 @@ import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { build as vite } from 'vite';
 
 rmSync('dist', { recursive: true, force: true });
+/** Пробное обновление идёт с одноразовыми ключами. Выпуск с ними не собрать: scripts/release.mjs эту переменную не пропускает. */
+const trial = process.env.YAKOR_TRIAL_KEYS;
+const keys = {
+  name: 'trial-keys',
+  setup: (b) =>
+    trial && b.onLoad({ filter: /update-keys\.ts$/ }, () => ({ contents: `export const UPDATE_KEYS = ${trial}` })),
+};
 const common = {
+  plugins: [keys],
   bundle: true,
   platform: 'node',
   target: 'node22',

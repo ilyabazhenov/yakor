@@ -1,7 +1,7 @@
 /** Точка входа движка: отдельный процесс, чтобы `keytool` и `git` не подвешивали окно. */
-import { watch, type FSWatcher } from 'node:fs';
+import { existsSync, watch, type FSWatcher } from 'node:fs';
 import { release } from 'node:os';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { Keychain } from '../platform/mac/keychain.ts';
 import { systemRoots } from '../platform/mac/roots.ts';
 import { ShellEnv } from '../platform/mac/shell-env.ts';
@@ -22,7 +22,7 @@ if (!data) throw new Error('Нет папки для данных');
 
 const at = places();
 const env = new ShellEnv(run, at);
-const keychain = new Keychain(run, `macOS ${process.argv[3] ?? release()}`);
+const keychain = new Keychain(run, `macOS ${process.argv[3] ?? release()}`, existsSync(join(at.apps, 'Docker.app')));
 const deps: Deps = {
   store: new Store(data),
   keychain,
