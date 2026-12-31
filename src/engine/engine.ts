@@ -81,6 +81,8 @@ export class Engine {
   private busy: Busy | null = null;
   private checkedAt: string | undefined;
   private ready = false;
+  /** Человек передумал, пока согласие ещё ждало очереди. */
+  private changedMind = false;
   private failed: Snapshot['failed'];
   private roots = new Map<string, string>();
   private siteTrouble = new Map<string, { url: string; bad: 'trust' | 'cert' }>();
@@ -304,6 +306,7 @@ export class Engine {
 
   /** Согласие человека. Окно лишь передаёт введённое, сравнивает движок. */
   approve(fp: string, typed: string): Promise<Outcome> {
+    this.changedMind = false;
     return this.one(async () => {
       const stop = this.guard();
       if (stop) return stop;
@@ -330,6 +333,7 @@ export class Engine {
     const done: string[] = [];
     if (!(await has(key))) {
       try {
+        if (this.changedMind) throw new Cancelled();
         await this.change(key, [fp], []);
         done.push(key.inst.id);
       } catch (e) {
@@ -367,6 +371,7 @@ export class Engine {
     return { ok: true, text: bad.length ? `${e.title}, но не везде: ${bad.join(', ')}` : e.title, event: e.id };
   }
   cancelInstall(): Outcome {
+    this.changedMind = true;
     this.d.keychain.cancel();
     return { ok: true };
   }

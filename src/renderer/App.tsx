@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Go, UpdateView } from '../shared/bridge.ts';
+import type { Snapshot } from '../shared/model.ts';
+import { AddDialog, CertDialog } from './dialogs';
+import { Icon, type IconName } from './kit/Icon';
+import { State, type Ctx } from './parts';
+import { Certs } from './screens/Certs';
+import { Home } from './screens/Home';
+import { Log } from './screens/Log';
+import { Prefs, useUpdate } from './screens/Prefs';
+import { Sources } from './screens/Sources';
+import { useActions, useSnapshot, useTick } from './store.ts';
+import { waits } from './words.ts';
+
+type Screen = 'home' | 'certs' | 'sources' | 'log' | 'set';
+const NAV: [Screen, IconName, string][] = [
+  ['home', 'gauge', 'Обзор'],
+  ['certs', 'shield', 'Сертификаты'],
+  ['sources', 'branch', 'Источники'],
+  ['log', 'clock', 'История'],
+];
+
+function Side({ s, at, go, u }: { s: Snapshot | null; at: Screen; go: (x: Screen) => void; u: UpdateView | null }) {
+  const wait = s ? waits(s).length : 0;
+  const warn = (t: string) => (
+    <span className="yk-navbad" title={t}>
+      <Icon name="alert" />
+      <span className="sr-only">{t}</span>
+    </span>
+  );
+  const row = ([id, icon, title]: [Screen, IconName, string]) => (
+    <button
+      key={id}
+      className={`hx-nav-row${at === id ? ' is-active' : ''}`}
+      aria-current={at === id ? 'page' : undefined}
+      onClick={() => go(id)}
+    >
+      <Icon name={icon} />
+      <span className="grow">{title}</span>
+      {id === 'certs' && wait > 0 && (
+        <span className="yk-count" aria-label={`ждёт решения: ${wait}`}>
+          {wait}
+        </span>
+      )}
+      {id === 'sources' && s?.sources.some((r) => r.problem) && warn('Источник не обновляется')}
+      {id === 'set' && u?.phase === 'forged' && warn('Обновление не установлено')}
+    </button>
+  );
+  return (
+    <aside className="yk-side">
+      <div className="yk-drag" />
+      <nav aria-label="Разделы">{NAV.map(row)}</nav>
+      <div className="yk-foot">
+        {u?.phase === 'ready' && (
+          <button className="hx-nav-row yk-updrow" onClick={() => go('set')}>
+            <Icon name="download" />
+            <span className="grow">Yakor {u.next} готов</span>
+          </button>
+        )}
+        {row(['set', 'gear', 'Настройки'])}
+      </div>
+    </aside>
+  );
+}
+
+export function App() {
+  useTick();
+  const s = useSnapshot();
+  const u = useUpdate();
+  const { toast, close, say, send } = useActions();
+  const [at, setAt] = useState<Screen>('home');
+  const [cert, setCert] = useState('');
+  const [source, setSource] = useState('');
+  const [ask, setAsk] = useState('');
+  const [adding, setAdding] = useState(false);
+
+  const go = useCallback((to: Go, focus = '') => {
+    if (to.startsWith('ask:')) return setAsk(to.slice(4));
+    if (to === 'certs' && focus) setCert(focus);
+    if (to === 'sources') setSource(focus);
+    setAt(to as Screen);
+  }, []);
+  useEffect(
+    () =>
+      window.yakor.onGo((to) => {
+        setAsk('');
+        setAdding(false);
+        go(to);
+      }),
+    [go],
+  );
+  const x = useMemo<Ctx>(
+    () => ({
+      send,
+      go,
+      say,
+      addRepo: () => setAdding(true),
+      addFile: () =>
+        void window.yakor.pickFile().then(
+          (r) => {
+            if (!r) return;
+            if (r.fp) setAsk(r.fp);
+            else say({ text: r.text ?? '', ok: r.ok });
+          },
+          () => say({ text: 'Файл не прочитался. Повторите через несколько секунд', ok: false }),
+        ),
+    }),
+    [send, go, say],
+  );
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [close]);
+
+  const asked = ask && s ? s.certs.find((c) => c.fp === ask && c.decision !== 'yes') : undefined;
+  const modal = !!asked || adding;
+  return (
+    <div className="yk-win">
+      <div className="yk-under-modal" inert={modal}>
+        <Side s={s} at={at} go={(id) => go(id)} u={u} />
+        {!s?.ready ? (
+          <main className="yk-main">
+            <div className="yk-drag" />
+            <div className="yk-wait">
+              <State kind="busy">Осматриваю этот Mac</State>
+            </div>
+          </main>
+        ) : at === 'home' ? (
+          <Home s={s} x={x} />
+        ) : at === 'certs' ? (
+          <Certs s={s} x={x} at={cert} setAt={setCert} />
+        ) : at === 'sources' ? (
+          <Sources key={source} s={s} x={x} at={source} />
+        ) : at === 'log' ? (
+          <Log s={s} x={x} />
+        ) : (
+          <Prefs s={s} x={x} u={u} />
+        )}
+      </div>
+      <div className="yk-toasts" role="status">
+        {toast && (
+          <div className={`hx-toast hx-toast--${toast.ok ? 'success' : 'danger'}`} key={toast.id}>
+            <span className="hx-toast-icon">
+              <Icon name={toast.ok ? 'check' : 'alert'} />
+            </span>
+            <span className="hx-toast-text">{toast.text}</span>
+            {toast.event && (
+              <button
+                className="hx-toast-action"
+                onClick={() => {
+                  close();
+                  void send('undo', { event: toast.event! });
+                }}
+              >
+                {toast.word}
+              </button>
+            )}
+            <button className="hx-toast-close" aria-label="Закрыть" onClick={close}>
+              <Icon name="x" />
+            </button>
+          </div>
+        )}
+      </div>
+      {asked && s && <CertDialog key={asked.fp} s={s} c={asked} x={x} close={() => setAsk('')} />}
+      {adding && !asked && <AddDialog x={x} close={() => setAdding(false)} />}
+    </div>
+  );
+}

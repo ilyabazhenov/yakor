@@ -19,7 +19,11 @@
     "leaks": "node scripts/leaks.mjs --history",
     "test": "vitest run",
     "check": "prettier --check . && eslint . --max-warnings 0 && tsc -p . && vitest run",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "icons": "electron scripts/icons.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && electron .",
+    "e2e": "node scripts/build.mjs --test && playwright test"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",

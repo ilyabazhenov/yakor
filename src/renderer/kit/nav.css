@@ -1,0 +1,21 @@
+/*
+  Sidebar rows and the product's mark. What the sidebar holds, and in what order, is up to the project.
+*/
+
+/* A row is a button or a link: icon, text, and at the end a count or a time. */
+.hx-nav-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: none; color: var(--fg); font: 400 14px/20px var(--font-sans); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--dur-instant) var(--ease-out); }
+.hx-nav-row > .hx-icon { flex: none; color: var(--fg-muted); }
+.hx-nav-row:hover, .hx-nav-row:focus-visible { background: var(--bg-3); }
+/* A grey ring: a blue one beside the chosen row reads as a second choice, and the background alone is too faint (1.1:1). */
+.hx-nav-row:focus-visible { outline: 2px solid var(--fg-subtle); outline-offset: -2px; }
+.hx-nav-row.is-active { background: var(--side-active); box-shadow: var(--side-active-shadow); }
+/* Rows under a row: folders, projects. */
+.hx-nav-row.is-sub { height: 28px; }
+.hx-nav-label { font: 500 12px/16px var(--font-sans); color: var(--fg-subtle); }
+
+/* The app's icon as a mark, 16px unless --mark says otherwise; the picture is the project's own. The ring keeps a dark tile
+   apart from a dark page: the tile fills 14 of 16 parts of the picture, with corners of a quarter; another shape sets --mark-inset. */
+.hx-mark { position: relative; flex: none; display: inline-block; width: var(--mark, 16px); height: var(--mark, 16px); }
+.hx-mark > img, .hx-mark > svg { display: block; width: 100%; height: 100%; }
+.hx-mark::after { content: ''; position: absolute; inset: var(--mark-inset, 6.25%); border-radius: 25%; box-shadow: inset 0 0 0 1px var(--mark-line); pointer-events: none; }
+.hx-mark-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg); font: 600 14px/20px var(--font-sans); white-space: nowrap; }

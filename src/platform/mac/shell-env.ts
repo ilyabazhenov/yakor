@@ -160,8 +160,8 @@ export class ShellEnv {
     const next = on ? `${text}${text && !text.endsWith('\n') ? '\n' : ''}${LINE}\n` : text;
     if (next === old) return;
     if (on && old.split('\n').includes(LINE)) return;
-    // Файл создали мы, и кроме нашей строки в нём ничего не было.
-    if (!on && !next.trim()) return rmSync(file, { force: true });
+    // Кроме нашей строки в файле ничего не было. Файл из чужой папки настроек, на который ведёт ссылка, оставляем пустым.
+    if (!on && !next.trim() && file === path) return rmSync(file, { force: true });
     writeAtomic(file, Buffer.from(next, 'latin1'), modeOf(file));
   }
 

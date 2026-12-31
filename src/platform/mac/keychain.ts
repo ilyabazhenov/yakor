@@ -52,14 +52,16 @@ export class Keychain implements Target {
   }
 
   async apply(_: Installation, add: Cert[], remove: Cert[], step?: (n: number) => void): Promise<void> {
-    const chain = (await this.run(SECURITY, ['login-keychain'])).out.trim().replace(/^"|"$/g, '');
-    if (!chain) throw new Error('Не нашлась личная связка ключей');
+    // Отменить могут с первой же секунды, ещё до окна с паролем.
     this.stop = new AbortController();
     const human = { timeout: 0, signal: this.stop.signal };
+    const chain = (await this.run(SECURITY, ['login-keychain'])).out.trim().replace(/^"|"$/g, '');
+    if (!chain) throw new Error('Не нашлась личная связка ключей');
     try {
       let n = 0;
       await this.files([...add, ...remove], async (all) => {
         for (const [c, file] of all) {
+          if (human.signal.aborted) throw new Cancelled();
           step?.(++n);
           if (add.includes(c)) {
             const had = await this.stored(c, chain);

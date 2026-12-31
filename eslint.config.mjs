@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'release/**', 'docs/**', 'src/renderer/kit/**', 'test-results/**', 'scripts/**', '*.mjs'] },
+  { ignores: ['dist/**', 'dist-test/**', 'release/**', 'docs/**', 'src/renderer/kit/**', 'test-results/**', 'scripts/**', '*.mjs'] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {

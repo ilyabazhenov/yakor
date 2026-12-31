@@ -74,6 +74,17 @@ describe.concurrent('согласие', () => {
     e.cancelInstall();
     expect(await wait).toMatchObject({ code: 'cancelled' });
   });
+  it('отмена до появления окна macOS не теряется', async () => {
+    const mac = new Mac();
+    const e = mac.engine();
+    const c = cert('Root');
+    await add(e, c, false);
+    const wait = e.approve(c.fp, c.fp);
+    e.cancelInstall();
+    expect(await wait).toMatchObject({ code: 'cancelled' });
+    expect(mac.calls.some((x) => x[1] === 'add-trusted-cert')).toBe(false);
+    expect(await e.approve(c.fp, c.fp)).toMatchObject({ ok: true });
+  });
   it('из файла с двумя корнями ставит только подтверждённый', async () => {
     const mac = new Mac();
     const e = mac.engine();

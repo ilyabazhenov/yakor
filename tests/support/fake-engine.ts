@@ -1,0 +1,90 @@
+/** Движок для сквозных тестов: настоящий код, но Mac во временной папке, поддельная связка ключей и выдуманная компания. */
+import { copyFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { readCerts } from '../../src/core/cert.ts';
+import type { Deps, Engine } from '../../src/engine/engine.ts';
+import { serve, type Port } from '../../src/engine/serve.ts';
+import { SourceError, type Fetched } from '../../src/sources/git.ts';
+import type { SourceProblem } from '../../src/shared/model.ts';
+import { from, make, type Made } from './certs.ts';
+import { JAVA, Mac } from './mac.ts';
+
+const port = (process as unknown as { parentPort: Port }).parentPort;
+const scene = process.env.YAKOR_TEST_SCENE ?? 'first';
+const YEAR = 365;
+const c27 = make({ name: 'Meridian Root CA 2027', days: [from(-30), from(19 * YEAR + 340)] });
+const c24 = make({ name: 'Meridian Root CA 2024', days: [from(-2.8 * YEAR), from(17.2 * YEAR)] });
+const c12 = make({ name: 'Meridian Root CA 2012', days: [from(-14.9 * YEAR), from(20.5)] });
+const vos = make({
+  name: 'Vostok Retail Corporate Root Certification Authority G2',
+  days: [from(-7 * YEAR), from(12.7 * YEAR)],
+});
+
+const mac = new Mac({ java: !!JAVA, zshenv: scene === 'special' ? 'export NODE_EXTRA_CA_CERTS=~/corp.pem\n' : '' });
+const e = mac.engine({ data: process.argv[2]! });
+const { d } = e as unknown as { d: Deps };
+const box = { mer: [c27, c24, c12], vos: [vos], fail: '' };
+d.git.fetch = (a): Promise<Fetched> => {
+  const no = (code: SourceProblem) => Promise.reject(new SourceError(code));
+  const list = a.repo.startsWith('meridian/') ? box.mer : a.repo.startsWith('vostok') ? box.vos : null;
+  if (!list) return no('denied');
+  if (box.fail && a.repo.startsWith(box.fail)) return no('denied');
+  const at = new Date();
+  at.setHours(10, 12, 0, 0);
+  if (at.getTime() > Date.now()) at.setDate(at.getDate() - 1);
+  return Promise.resolve({
+    branch: 'main',
+    folder: list === box.mer ? 'certs' : '',
+    roots: list.flatMap((c) => readCerts('a.pem', Buffer.from(c.pem)).roots),
+    refused: [],
+    secrets: list === box.mer ? ['old-server.p12'] : [],
+    commit: { author: 'Анна Лебедева', date: at.toISOString() },
+  });
+};
+
+const MER = 'git@bitbucket.org:meridian/ca-certificates.git';
+const VOS = 'https://github.com/vostok-retail-infrastructure/trusted-certificates-for-contractors';
+const ok = async (e: Engine, ...l: Made[]) => {
+  for (const c of l) await e.approve(c.fp, c.fp);
+};
+async function prepare(): Promise<void> {
+  if (scene === 'first') return;
+  await e.start();
+  box.mer = scene === 'wait' || scene === 'bad' || scene === 'calm' ? [c24, c12] : [c27, c24, c12];
+  await e.connect(MER);
+  await e.connect(VOS);
+  if (scene === 'queue') return;
+  await ok(e, ...(scene === 'wait' || scene === 'bad' || scene === 'calm' ? [] : [c27]), c24, c12, vos);
+  if (scene === 'wait' || scene === 'bad') box.mer = [c27, c24, c12];
+  if (scene === 'bad') mac.java('21.0.10');
+  if (scene === 'gone') box.mer = [c27, c24];
+  if (scene === 'source') box.fail = 'vostok';
+}
+/** Команды теста: сломать, отказать в пароле, подвесить окно macOS. */
+const orders: Record<string, () => void> = {
+  deny: () => (mac.deny = true),
+  allow: () => {
+    mac.deny = false;
+    mac.hang = false;
+  },
+  hang: () => (mac.hang = true),
+  break: () => copyFileSync(join(mac.home, 'clean.pem'), mac.brewFile),
+};
+void prepare().then(() => {
+  writeFileSync(join(mac.home, 'clean.pem'), mac.roots.map((r) => r.pem).join('\n'));
+  writeFileSync(
+    join(process.argv[2]!, 'test.json'),
+    JSON.stringify({ home: mac.home, c27, c24, c12, vos }, ['home', 'c27', 'c24', 'c12', 'vos', 'fp']),
+  );
+  const timer = setInterval(() => {
+    const f = join(process.argv[2]!, 'order');
+    void import('node:fs').then(({ existsSync, readFileSync, rmSync }) => {
+      if (!existsSync(f)) return;
+      const what = readFileSync(f, 'utf8');
+      rmSync(f);
+      orders[what]?.();
+    });
+  }, 50);
+  timer.unref();
+  serve(e, d, port);
+});

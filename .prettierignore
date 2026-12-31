@@ -8,3 +8,5 @@ docs/features
 scripts/leaks.mjs
 scripts/probe
 test-results
+dist-test
+build

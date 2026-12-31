@@ -1,0 +1,49 @@
+import { _electron, test as base, type ElectronApplication, type Page } from '@playwright/test';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+type Known = Record<'c27' | 'c24' | 'c12' | 'vos', { fp: string }> & { home: string };
+export interface Yakor {
+  app: ElectronApplication;
+  page: Page;
+  data: string;
+  known: Known;
+  /** Команда поддельному Mac: `deny`, `allow`, `hang`, `break`. */
+  order: (what: string) => Promise<void>;
+}
+/** Каждый тест получает своё приложение со своим поддельным Mac. */
+export const test = base.extend<{ open: (scene: string, env?: Record<string, string>) => Promise<Yakor> }>({
+  // eslint-disable-next-line no-empty-pattern
+  open: async ({}, use) => {
+    const all: { app: ElectronApplication; dirs: string[] }[] = [];
+    await use(async (scene, env = {}) => {
+      const data = mkdtempSync(join(tmpdir(), 'yakor-e2e-'));
+      const app = await _electron.launch({
+        args: ['.', `--user-data-dir=${data}`],
+        env: {
+          ...process.env,
+          YAKOR_TEST_ENGINE: join(process.cwd(), 'dist-test/engine.mjs'),
+          YAKOR_TEST_SCENE: scene,
+          ...env,
+        },
+      });
+      const page = await app.firstWindow();
+      await page.locator('h1').first().waitFor({ timeout: 25_000 });
+      const known = JSON.parse(readFileSync(join(data, 'test.json'), 'utf8')) as Known;
+      all.push({ app, dirs: [data, known.home] });
+      const order = async (what: string) => {
+        const f = join(data, 'order');
+        writeFileSync(f, what);
+        while (existsSync(f)) await new Promise((ok) => setTimeout(ok, 20));
+        await new Promise((ok) => setTimeout(ok, 60));
+      };
+      return { app, page, data, known, order };
+    });
+    for (const { app, dirs } of all) {
+      await app.close();
+      for (const d of dirs) rmSync(d, { recursive: true, force: true });
+    }
+  },
+});
+export { expect } from '@playwright/test';
