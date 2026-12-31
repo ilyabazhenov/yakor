@@ -1,9 +1,9 @@
 {
   "build/icon.icns": "fd2f6de52e934c2215999dab688872e9980c994e8243799c89d9fc7255c09a5e",
-  "build/tray/trayTemplate.png": "a725cb0e28b2e125d56206e7151cf32b73bf9406fdc18e0e71756d6e1472a148",
-  "build/tray/trayTemplate@2x.png": "032a0425b821a5d97f553c098149f74fb15654906b87dbfdb57bb6b5df181d73",
-  "build/tray/trayMarkTemplate.png": "b83d0b31555e4abb2627501d38c51a241d0f136fffa544058aa4f08cb3e3567d",
-  "build/tray/trayMarkTemplate@2x.png": "ec1123250eb3d6e97f652abd55c2f5c6b17731121208ec5a5802c24e056a175c",
+  "build/tray/trayTemplate.png": "2eeadd3a4440f78b96a1bbf5be99b2bf1d1a5b4706d020c0d230f95eb9b13381",
+  "build/tray/trayTemplate@2x.png": "c994c80807a7ae6231385102128f14d5432a20f0ec698e4623ae430163140a4e",
+  "build/tray/trayMarkTemplate.png": "4860b45002b221944f8b348f3c2d09a7e63c7454a18adb71b60de787be926344",
+  "build/tray/trayMarkTemplate@2x.png": "cd992c6fac433d723d2cd53550204976cab81cd67e6a99407e7da78c586a0029",
   "site/shots/window-light.webp": "1f841bb23799765d63fcc129f1f1d078427dd2e95ff007869fd2e8a9ce692732",
   "site/shots/window-dark.webp": "70dad6549abd0c9d123a5df6e2f1cd3877948ad389e1382f57ac05c3c5de5785",
   "site/shots/phone-light.webp": "fc58342887943110616997608a5496cbb517a63eb4e09e6e5ad5dd49cbb09cfc",
