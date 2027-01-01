@@ -107,6 +107,24 @@ describe('источник', () => {
     await again.check();
     expect(asks(again)).toBe(true);
   });
+  it('новая установка прежнее «Оставить» забывает', async () => {
+    const mac = new Mac();
+    const e = mac.engine();
+    const [a, b] = [cert('A'), cert('B')];
+    const box = hosted(e, [a, b]);
+    await e.connect(URL_);
+    await e.approve(a.fp, a.fp);
+    box.certs = [b];
+    await e.check();
+    e.keep(a.fp);
+    const kept = () => e.snapshot().certs.find((c) => c.fp === a.fp)?.kept;
+    expect(kept()).toBe(true);
+    await e.remove(a.fp);
+    await e.undo(e.snapshot().events[0]!.id);
+    expect(await e.approve(a.fp, a.fp)).toMatchObject({ ok: true });
+    expect(mac.chain.has(a.fp)).toBe(true);
+    expect(kept()).toBeUndefined();
+  });
   it('пустой ответ не запоминает: «Повторить» спрашивает снова', async () => {
     const e = new Mac().engine();
     const box = hosted(e, []);

@@ -33,6 +33,9 @@ export class EngineHost {
   private n = 0;
   private falls = 0;
   private stopping = false;
+  /** Запустить снова, как только прежний закроется. */
+  private again = false;
+  private later: ReturnType<typeof setTimeout> | undefined;
   private readonly file: string;
   /** Каждый запуск заново: за это время человек мог поменять язык macOS. */
   private readonly args: () => string[];
@@ -46,9 +49,10 @@ export class EngineHost {
 
   start(): void {
     // Прежний ещё закрывается: два движка писали бы в одни файлы.
-    if (this.child) return void this.child.once('exit', () => this.start());
+    if (this.child) return void (this.again = this.stopping);
+    clearTimeout(this.later);
     const at = Date.now();
-    this.stopping = false;
+    this.stopping = this.again = false;
     const child = utilityProcess.fork(this.file, this.args(), { serviceName: 'Yakor Engine', stdio: 'ignore' });
     this.child = child;
     child.on('message', (m: FromEngine) => {
@@ -65,9 +69,11 @@ export class EngineHost {
       this.child = null;
       for (const w of this.wait.values()) w.fail(new Error('Движок перезапускается'));
       this.wait.clear();
+      if (this.again) return this.start();
       if (this.stopping) return;
       this.falls = Date.now() - at > 60_000 ? 1 : this.falls + 1;
-      setTimeout(() => this.start(), Math.min(30_000, 1000 * 2 ** this.falls)).unref();
+      this.later = setTimeout(() => this.start(), Math.min(30_000, 1000 * 2 ** this.falls));
+      this.later.unref();
     });
   }
   ask<K extends keyof All>(type: K, body: All[K]['in']): Promise<All[K]['out']> {
@@ -78,18 +84,25 @@ export class EngineHost {
       this.child.postMessage({ id, type, body } satisfies ToEngine);
     });
   }
+  /** С этой минуты движок не поднимаем, даже если он упал и ждал перезапуска. */
+  private leave(): void {
+    this.stopping = true;
+    this.again = false;
+    clearTimeout(this.later);
+  }
   get changing(): boolean {
     return [...this.wait.values()].some((w) => !CALM.has(w.type));
   }
   /** Сразу, без ожидания: для выхода, когда ничего не меняется. */
   kill(): void {
-    this.stopping = true;
+    this.leave();
     this.child?.kill();
   }
   /** Дожидается конца начатого изменения и закрывает движок. */
   async stop(): Promise<void> {
-    if (this.stopping) return;
-    this.stopping = true;
+    const going = this.stopping;
+    this.leave();
+    if (going) return;
     await this.ask('idle', null).catch(() => {});
     const child = this.child;
     if (!child) return;

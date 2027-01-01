@@ -4,6 +4,8 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     ignores: [
+      // Рабочие копии других чатов: у каждой своя проверка.
+      '.claude/**',
       'dist/**',
       'dist-test/**',
       'release/**',

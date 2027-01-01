@@ -521,6 +521,45 @@ test('после исправления фокус переходит на за�
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
 });
 
+test('движок упал: Yakor поднимает его сам, и окно работает дальше', async ({ open }) => {
+  const { page, app } = await open('first');
+  const engine = () =>
+    app.evaluate(({ app: a }) => a.getAppMetrics().find((m) => m.name === 'Yakor Engine' || m.serviceName === 'Yakor Engine')?.pid); // prettier-ignore
+  const ask = () =>
+    page.evaluate(() =>
+      window.yakor.ask('check', null).then(
+        (r) => r.ok,
+        () => 'нет движка',
+      ),
+    );
+  await expect.poll(ask).toBe(true);
+  const was = (await engine())!;
+  process.kill(was, 'SIGKILL');
+  await expect.poll(ask, { intervals: [50] }).toBe('нет движка');
+  await expect.poll(ask, { timeout: 15_000 }).toBe(true);
+  expect(await engine()).not.toBe(was);
+});
+
+test('страница упала: окно открывается заново, а второй раз подряд — только по просьбе', async ({ open }) => {
+  const { app } = await open('queue');
+  const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  const crash = async () => {
+    // Заново открывается только то окно, которое человек видел.
+    await expect.poll(() => app.evaluate(({ BrowserWindow: w }) => w.getAllWindows()[0]!.isVisible())).toBe(true);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer());
+  };
+  const reopened = app.waitForEvent('window');
+  await crash();
+  await expect((await reopened).getByRole('heading', { name: 'Сверьте 4 сертификата' })).toBeVisible();
+  await crash();
+  await expect.poll(windows).toBe(0);
+  await new Promise((ok) => setTimeout(ok, 700));
+  expect(await windows()).toBe(0);
+  const asked = app.waitForEvent('window');
+  await app.evaluate(({ app: a }) => void a.emit('activate'));
+  await expect((await asked).getByRole('heading', { name: 'Сверьте 4 сертификата' })).toBeVisible();
+});
+
 test('⌘Q во время обычной проверки закрывает сразу', async ({ open }) => {
   const { app } = await open('ok');
   const at = Date.now();

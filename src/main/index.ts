@@ -217,6 +217,8 @@ function showTray(): void {
       webPreferences: web(),
     });
     pop.on('blur', () => pop?.hide());
+    // ⌘W закрывает его насовсем, а обращаться к закрытому окну нельзя.
+    pop.on('closed', () => (pop = null));
     void pop.loadURL(`${PAGE}#tray`);
   }
   const b = tray.getBounds();

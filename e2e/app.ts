@@ -55,8 +55,12 @@ export const test = base.extend<{ open: (scene: string, env?: Record<string, str
     });
     for (const { app, dirs } of all) {
       await app.close();
-      const shut = join(dirs[1]!, 'brew/etc/ca-certificates');
-      if (existsSync(shut)) chmodSync(shut, 0o755);
+      // Движок, который тест уронил, поднялся с новым поддельным Mac: убираем оба.
+      dirs.push((JSON.parse(readFileSync(join(dirs[0]!, 'test.json'), 'utf8')) as Known).home);
+      for (const home of dirs.slice(1)) {
+        const shut = join(home, 'brew/etc/ca-certificates');
+        if (existsSync(shut)) chmodSync(shut, 0o755);
+      }
       for (const d of dirs) rmSync(d, { recursive: true, force: true });
     }
   },
