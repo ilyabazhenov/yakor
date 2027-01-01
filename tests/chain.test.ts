@@ -33,6 +33,17 @@ describe('цепочка', () => {
     expect(way.at(-1)!.x.fingerprint256).toBe(x(root).fingerprint256);
     expect(issued(x(twin), x(mid))).toBe(false);
   });
+  it('без номеров ключей поддельный корень с тем же именем выдаёт только подпись', () => {
+    const real = make({ name: 'Old Root', plain: true });
+    const twin = make({ name: 'Old Root', plain: true });
+    const child = make({ name: 'Old Mid', by: real, plain: true });
+    // По имени подходит и чужой: значит, решает именно подпись.
+    expect(x(child).checkIssued(x(twin))).toBe(true);
+    expect(issued(x(twin), x(child))).toBe(false);
+    expect(issued(x(real), x(child))).toBe(true);
+    expect(up(child, twin)).toEqual(['Old Mid']);
+    expect(climb(link(child), [link(twin), link(real)]).at(-1)!.x.fingerprint256).toBe(x(real).fingerprint256);
+  });
   it('из перевыпущенных берёт действующий с самым поздним сроком', () => {
     const old = make({ name: 'Root', same: root, days: [from(-900), from(-1)] });
     const late = make({ name: 'Root', same: root, days: [from(-2), from(4000)] });

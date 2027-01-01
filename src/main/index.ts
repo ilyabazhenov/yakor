@@ -135,11 +135,21 @@ function reveal(): void {
   app.focus({ steal: true });
 }
 let fell = 0;
+/** Пока страница грузится, слушать её некому: просьба перейти ждёт здесь. Из нескольких остаётся последняя. */
+let loaded = false;
+let next: Go | null = null;
+function pass(): void {
+  if (!loaded || !next) return;
+  win?.webContents.send('go', next);
+  next = null;
+}
 /** Куда можно перейти по просьбе страницы, окошка или уведомления. */
 const GO = /^(home|certs|source:[\w-]{1,80}|log|set(?::(?:sites|updates))?|ask:[0-9A-F]{64})$/;
 function show(go?: Go): void {
   pop?.hide();
+  if (go) next = go;
   if (!win || win.isDestroyed()) {
+    loaded = false;
     win = new BrowserWindow({
       width: 1000,
       height: 720,
@@ -175,10 +185,13 @@ function show(go?: Go): void {
       fell = Date.now();
       show();
     });
+    win.webContents.on('did-finish-load', () => {
+      loaded = true;
+      pass();
+    });
     void win.loadURL(PAGE);
-    if (go) win.webContents.once('did-finish-load', () => win?.webContents.send('go', go));
   } else {
-    if (go) win.webContents.send('go', go);
+    pass();
     if (win.isMinimized()) win.restore();
     reveal();
   }

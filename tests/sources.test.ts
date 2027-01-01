@@ -4,6 +4,8 @@ import https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { Engine } from '../src/engine/engine.ts';
+import { matters } from '../src/shared/status.ts';
 import type { SourceProblem } from '../src/shared/model.ts';
 import { siteUrl, verdict } from '../src/engine/sites.ts';
 import { run } from '../src/platform/run.ts';
@@ -72,6 +74,38 @@ describe('источник', () => {
     expect(await e.undo(e.snapshot().events[0]!.id)).toMatchObject({ ok: true });
     expect(mac.chain.size).toBe(0);
     expect(names(e).sort()).toEqual(['A:wait:gone', 'B:wait']);
+  });
+  it('«Оставить» снимает вопрос об убранном, переживает перезапуск и отменяется', async () => {
+    const mac = new Mac();
+    const e = mac.engine();
+    const [a, b] = [cert('A'), cert('B')];
+    const box = hosted(e, [a, b]);
+    await e.connect(URL_);
+    await e.approve(a.fp, a.fp);
+    const asks = (x: Talking) => matters((x as unknown as Engine).snapshot()).some((m) => m.is === 'gone');
+    expect(e.keep(a.fp)).toMatchObject({ ok: false, code: 'gone' });
+    box.certs = [b];
+    await e.check();
+    expect(asks(e)).toBe(true);
+    const kept = e.keep(a.fp);
+    expect(kept).toMatchObject({ ok: true });
+    expect(asks(e)).toBe(false);
+    expect(mac.chain.has(a.fp)).toBe(true);
+    const again = mac.engine();
+    hosted(again, [b]);
+    await again.start();
+    await again.check();
+    expect(asks(again)).toBe(false);
+    expect(await again.undo((kept as { event: string }).event)).toMatchObject({ ok: true });
+    expect(asks(again)).toBe(true);
+    expect(mac.chain.has(a.fp)).toBe(true);
+    // Вернулся в репозиторий и снова пропал: прежнее решение было о другом случае.
+    again.keep(a.fp);
+    hosted(again, [a, b]);
+    await again.check();
+    hosted(again, [b]);
+    await again.check();
+    expect(asks(again)).toBe(true);
   });
   it('пустой ответ не запоминает: «Повторить» спрашивает снова', async () => {
     const e = new Mac().engine();
@@ -457,6 +491,39 @@ describe('сайты', () => {
       expect(e.snapshot().tools.map((t) => t.trouble?.title)).toEqual(e.snapshot().tools.map(() => undefined));
     },
   );
+  it('убранный сайт больше не проверяет, и жалоба инструмента на него пропадает', async () => {
+    const mac = new Mac();
+    rmSync(join(mac.home, '.nvm'), { recursive: true });
+    // Node.js, который сайту не верит, хотя сертификат установлен.
+    writeFileSync(
+      join(mac.home, 'brew/Cellar/node/26.0.0/bin/node'),
+      '#!/bin/sh\necho UNABLE_TO_GET_ISSUER_CERT_LOCALLY\n',
+      { mode: 0o755 },
+    );
+    chmodSync(join(mac.home, 'brew/Cellar/node/26.0.0/bin/node'), 0o755);
+    const e = mac.engine({ open: true });
+    const a = cert('A');
+    hosted(e, [a]);
+    await e.connect(URL_);
+    await e.approve(a.fp, a.fp);
+    const [one, two] = [await site(a), await site(a)];
+    await e.addSite(one);
+    await e.addSite(two);
+    const sites = (x: Talking) => x.snapshot().sites.map((s) => s.url);
+    const bad = () => e.snapshot().tools.filter((t) => t.trouble?.kind === 'site').length;
+    expect(sites(e)).toEqual([one, two]);
+    expect(bad()).toBe(1);
+    // Жалоба относится к последнему проверенному сайту: первый её не снимает.
+    expect(e.removeSite(one)).toMatchObject({ ok: true });
+    expect(bad()).toBe(1);
+    e.removeSite(two);
+    expect(bad()).toBe(0);
+    expect(sites(e)).toEqual([]);
+    mac.calls.length = 0;
+    await e.check();
+    expect(mac.calls.flat().filter((x) => x === one || x === two)).toEqual([]);
+    expect(sites(mac.engine())).toEqual([]);
+  });
   const WGET = '/opt/homebrew/bin/wget';
   it.runIf(existsSync(WGET))('wget с файлом Homebrew открывает сайт только после установки', async () => {
     const mac = new Mac();

@@ -482,6 +482,20 @@ test('уведомление: сертификата уже нет или окн
   await expect(step).toBeVisible();
 });
 
+test('просьба перейти не теряется, пока окно только открывается', async ({ open }) => {
+  const { app } = await open('queue');
+  const opened = app.waitForEvent('window');
+  // Окна нет, как после входа в систему. Меню открывает его и, пока страница грузится, просит другой раздел.
+  await app.evaluate(({ BrowserWindow, Menu }) => {
+    BrowserWindow.getAllWindows()[0]!.destroy();
+    const [, , view] = Menu.getApplicationMenu()!.items;
+    const [, certs, log] = view!.submenu!.items;
+    // В типах Electron `click` — просто `Function`.
+    for (const x of [certs, log]) (x!.click as () => void)();
+  });
+  await expect((await opened).locator('h1')).toHaveText('История');
+});
+
 test('пока идёт установка, окно согласия не закрыть из меню', async ({ open }) => {
   const { page, app, order, known } = await open('queue');
   await page.getByRole('button', { name: 'Сверить первый' }).click();
@@ -499,6 +513,8 @@ test('пока идёт установка, окно согласия не за�
 test('после исправления фокус переходит на заголовок', async ({ open }) => {
   const { page } = await open('bad');
   const fix = page.getByRole('button', { name: 'Исправить' });
+  // Пока идёт первая проверка, кнопка неактивна и Enter пропал бы. `click` ждёт этого сам, клавиатура — нет.
+  await expect(fix).toBeEnabled();
   await fix.focus();
   await page.keyboard.press('Enter');
   await expect(fix).toBeHidden();

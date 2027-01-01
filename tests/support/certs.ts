@@ -29,6 +29,8 @@ interface Options {
   aia?: string[];
   /** Взять ключ другого сертификата: так бывает у перевыпущенных корней. */
   same?: Made;
+  /** Без номеров ключей: такие корни узнать можно только по имени и подписи. */
+  plain?: boolean;
 }
 const stamp = (d: number) => `${new Date(Date.now() + d * 86_400_000).toISOString().replace(/\D/g, '').slice(0, 14)}Z`;
 export const from = stamp;
@@ -43,8 +45,9 @@ export function make(o: Options = {}): Made {
     const ext = [
       `basicConstraints=critical,CA:${ca ? 'TRUE' : 'FALSE'}`,
       `keyUsage=critical,${o.usage ?? (ca ? 'keyCertSign,cRLSign' : 'digitalSignature')}`,
-      'subjectKeyIdentifier=hash',
-      ...(o.by ? ['authorityKeyIdentifier=keyid'] : []),
+      ...(o.plain
+        ? ['subjectKeyIdentifier=none', 'authorityKeyIdentifier=none']
+        : ['subjectKeyIdentifier=hash', ...(o.by ? ['authorityKeyIdentifier=keyid'] : [])]),
       ...(o.limit ? [`nameConstraints=critical,permitted;DNS:${o.limit}`] : []),
       ...(o.aia ? [`authorityInfoAccess=@aia`] : []),
       ...(o.san ? [`subjectAltName=DNS:${o.san}`, `extendedKeyUsage=${o.purpose ?? 'serverAuth'}`] : []),
