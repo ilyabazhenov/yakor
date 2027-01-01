@@ -73,7 +73,7 @@ export function home(lang, up, fixes) {
 <div class="term">${RUNS.map(([, c, bad, good], i) => `<div data-out="${i}"${i ? ' class="is-off"' : ''}><p class="cmd">${c}</p><pre class="bad">${bad}</pre><p class="then">${ic('check')}${t('Yakor добавил сертификат компании', 'Yakor added the company certificate')}</p><p class="cmd">${c}</p><pre class="good">${good}</pre></div>`).join('')}</div></div>`;
   const steps = `<ol class="steps">
 <li><h3>${t('Подключите репозиторий', 'Connect the repository')}</h3><p>${t('GitHub, Bitbucket или свой сервер. Yakor читает его вашим Git и не спрашивает паролей.', 'GitHub, Bitbucket or your own server. Yakor reads it with your Git and asks for no passwords.')}</p></li>
-<li><h3>${t('Сверьте отпечаток', 'Check the fingerprint')}</h3><p>${t('Вставьте отпечаток с портала безопасности. Если сертификат подменили, установить его не получится.', 'Paste it from your security portal. If the certificate was swapped, it cannot be installed.')}</p></li>
+<li><h3>${t('Сверьте отпечаток', 'Check the fingerprint')}</h3><p>${t('Вставьте отпечаток с портала безопасности: если сертификат подменили, Yakor это заметит. Если macOS ему уже доверяет, просто нажмите «Установить».', 'Paste it from your security portal: if the certificate was swapped, Yakor will notice. If macOS already trusts it, just press Install.')}</p></li>
 <li><h3>${t('Работайте дальше', 'Get back to work')}</h3><p>${t('Yakor добавит сертификат в каждый инструмент и раз в час проверит, что он на месте.', 'Yakor adds the certificate to every tool and checks every hour that it is still there.')}</p></li></ol>`;
   const HOW = {
     key: t('Доверие только для сайтов', 'Trust for websites only'),
@@ -91,7 +91,7 @@ export function home(lang, up, fixes) {
 <li>${ic('code')}<h3>${t('Открытый исходный код', 'Open source')}</h3><p>${t('Можно самому прочитать, что именно Yakor меняет на вашем Mac.', 'Read for yourself exactly what Yakor changes on your Mac.')}</p></li>
 <li>${ic('undo')}<h3>${t('Всё можно вернуть', 'Everything can be undone')}</h3><p>${t('Каждое действие с сертификатами отменяется. Одна кнопка в настройках убирает всё, что добавил Yakor.', 'Every certificate change can be undone. One button in Settings removes everything Yakor added.')}</p></li>
 <li>${ic('shield')}<h3>${t('Чужое не трогает', 'Leaves the rest alone')}</h3><p>${t('Сертификаты от вашего ИТ\u2011отдела и ваши собственные настройки остаются на месте.', 'Certificates from your IT department and your own settings stay in place.')}</p></li>
-<li>${ic('eyeOff')}<h3>${t('Не собирает статистику', 'Collects no analytics')}</h3><p>${t('Обращается к вашим репозиториям, к сайтам, которые вы добавили, и к GitHub за обновлениями.', 'It contacts your repositories, the sites you add, and GitHub for updates.')}</p></li></ul>`;
+<li>${ic('eyeOff')}<h3>${t('Не собирает статистику', 'Collects no analytics')}</h3><p>${t('Обращается к вашим репозиториям, к сайтам, которые вы указали, и к GitHub за обновлениями. Корневой сертификат скачивает, только показав адрес.', 'It contacts your repositories, the sites you enter, and GitHub for updates. It downloads a root certificate only after showing you the address.')}</p></li></ul>`;
   const PEOPLE = 5;
   const dots = (n) =>
     `<span class="dots" aria-hidden="true">${Array.from({ length: PEOPLE }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
@@ -147,8 +147,8 @@ export function home(lang, up, fixes) {
     [
       t('Где взять отпечаток?', 'Where do I get the fingerprint?'),
       t(
-        'На портале безопасности или в базе знаний компании. Отпечаток из самого репозитория не подойдёт: кто подменит сертификат, подменит и его.',
-        'On your security portal or company wiki. The one in the repository will not do: whoever swaps the certificate can swap that too.',
+        'На портале безопасности, в базе знаний компании или у ИТ-поддержки. Отпечаток из самого репозитория не подойдёт: кто подменит сертификат, подменит и его. Если отпечатка нет, сертификат из репозитория компании или из файла можно поставить после предупреждения.',
+        'On your security portal, in the company wiki or from IT support. The one in the repository will not do: whoever swaps the certificate can swap that too. If there is none, a certificate from your company’s repository or a file can be installed after a warning.',
       ),
     ],
     released(

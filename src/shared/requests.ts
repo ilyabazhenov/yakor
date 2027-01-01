@@ -1,5 +1,5 @@
 import { isChoice } from './langs.ts';
-import type { Outcome, Preview, Settings, Snapshot } from './model.ts';
+import type { Found, Outcome, Preview, Settings, Snapshot } from './model.ts';
 
 /** Всё, о чём окно может попросить движок. Окну не верим: каждое поле проверяется здесь. */
 export interface Requests {
@@ -11,6 +11,10 @@ export interface Requests {
   retrySource: { in: { id: string }; out: Outcome };
   /** Согласие: движок сам сравнивает введённый отпечаток с сертификатом. */
   approve: { in: { fp: string; typed: string }; out: Outcome };
+  /** Согласие без отпечатка. `by` — что увидел человек: «Mac ему уже доверяет» или предупреждение. */
+  approveBare: { in: { fp: string; by: 'mac' | 'warned' }; out: Outcome };
+  /** Введён чужой отпечаток: сертификат могли подменить. Движок сравнивает сам. */
+  doubt: { in: { fp: string; typed: string }; out: null };
   cancelInstall: { in: null; out: Outcome };
   decline: { in: { fp: string }; out: Outcome };
   remove: { in: { fp: string }; out: Outcome };
@@ -24,6 +28,11 @@ export interface Requests {
   undo: { in: { event: string }; out: Outcome };
   wipe: { in: null; out: Outcome };
   reset: { in: null; out: Outcome };
+  /** Найти корень по адресу сайта. */
+  find: { in: { url: string }; out: Found };
+  /** Скачать то, что предложил поиск с этим номером. */
+  findLoad: { in: { id: string }; out: Found };
+  cancelFind: { in: null; out: null };
   addSite: { in: { url: string }; out: Outcome };
   removeSite: { in: { url: string }; out: Outcome };
   settings: { in: Partial<Settings>; out: Outcome };
@@ -42,6 +51,8 @@ const SHAPES: Record<Request, Shape | null> = {
   disconnect: { id: str(80) },
   retrySource: { id: str(80) },
   approve: { fp, typed: str(400) },
+  approveBare: { fp, by: (v) => v === 'mac' || v === 'warned' },
+  doubt: { fp, typed: str(400) },
   cancelInstall: null,
   decline: { fp },
   remove: { fp },
@@ -53,6 +64,9 @@ const SHAPES: Record<Request, Shape | null> = {
   undo: { event: str(80) },
   wipe: null,
   reset: null,
+  find: { url: str(2000) },
+  findLoad: { id: str(80) },
+  cancelFind: null,
   addSite: { url: str(2000) },
   removeSite: { url: str(2000) },
   settings: { login: bool, hourly: bool, notify: bool, autoUpdate: bool, lang: isChoice },

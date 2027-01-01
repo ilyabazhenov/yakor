@@ -173,17 +173,23 @@ function Main({ s, x, first }: { s: Snapshot; x: Ctx; first: Matter | undefined 
     case 'wait': {
       const { certs } = first;
       const m = certs.length;
-      const title = !n
-        ? t('home.confirmMany', { n: m })
-        : m > 1
-          ? t('home.moreWait', { n: m })
-          : t('home.confirm', { cert: certs[0]!.name });
-      const text = n ? t(m > 1 ? 'home.confirmMore' : 'home.confirmOne', { n }) : t('home.confirmText');
+      // Единственный, и Mac ему уже доверяет: сверять нечего.
+      const ready = m === 1 && certs[0]!.proof === 'mac';
+      const title = ready
+        ? t('ask.titleMac', { cert: certs[0]!.name })
+        : !n
+          ? t('home.confirmMany', { n: m })
+          : m > 1
+            ? t('home.moreWait', { n: m })
+            : t('home.confirm', { cert: certs[0]!.name });
+      const text = n
+        ? t(m > 1 ? 'home.confirmMore' : 'home.confirmOne', { n })
+        : t(ready ? 'ask.leadMac' : 'home.confirmText');
       return (
         <Hero kind="attn" eyebrow={t('home.ask')} title={title} text={text}>
           <Acts>
-            <Act {...big} icon={SIGN.verify} onClick={() => x.go(`ask:${certs[0]!.fp}`)}>
-              {!n && m > 1 ? t('home.lookFirst') : t('ui.verify')}
+            <Act {...big} icon={ready ? SIGN.install : SIGN.verify} onClick={() => x.go(`ask:${certs[0]!.fp}`)}>
+              {!n && m > 1 ? t('home.lookFirst') : t(ready ? 'ask.yes' : 'ui.verify')}
             </Act>
           </Acts>
         </Hero>
@@ -512,6 +518,12 @@ function First({ s, x }: { s: Snapshot; x: Ctx }) {
               {t('home.pick')}
             </Act>
           </Acts>
+          <p className="yk-first-ask">
+            {t('find.ask')}{' '}
+            <button type="button" className="yk-link" onClick={() => x.findRoot()}>
+              {t('find.link')}
+            </button>
+          </p>
           {kinds.length > 0 && (
             <div className="yk-seen">
               <h2>{t('home.seen')}</h2>
@@ -537,6 +549,7 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
   if (s.first && !s.damaged) return <First s={s} x={x} />;
   const [first] = matters(s);
   const wait = waits(s);
+  const ready = wait.length === 1 && wait[0]!.proof === 'mac';
   // Поверх срочного о сроке не говорим. Замена уже стоит — говорить не о чем.
   const urgent = ['damaged', 'torn', 'gone', 'lost', 'wait'].includes(first?.is ?? '');
   const soon =
@@ -575,12 +588,12 @@ export function Home({ s, x }: { s: Snapshot; x: Ctx }) {
           <Tile icon="shield" />
           <div className="yk-cell">
             <div className="yk-name">
-              {wait.length > 1 ? t('note.waitsMany', { n: wait.length }) : t('home.cardOne')}
+              {wait.length > 1 ? t('note.waitsMany', { n: wait.length }) : t(ready ? 'note.fresh' : 'home.cardOne')}
             </div>
             <div className="yk-meta">{t('log.list', { list: wait.map((c) => c.name) })}</div>
           </div>
-          <Act icon={SIGN.verify} onClick={() => x.go(`ask:${wait[0]!.fp}`)}>
-            {t('ui.verify')}
+          <Act icon={ready ? SIGN.install : SIGN.verify} onClick={() => x.go(`ask:${wait[0]!.fp}`)}>
+            {t(ready ? 'ask.yes' : 'ui.verify')}
           </Act>
         </section>
       )}

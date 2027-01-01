@@ -1,5 +1,5 @@
 import { short } from '../core/text.ts';
-import { t, tag } from '../i18n/index.ts';
+import { t, tag, tell } from '../i18n/index.ts';
 import type { CertView, SourceProblem, Snapshot, Unfit, Via } from '../shared/model.ts';
 import { replacement } from '../shared/status.ts';
 
@@ -50,14 +50,53 @@ export function left(days: number): string {
 }
 
 /** Откуда сертификат: подпись группы и подпись самого сертификата. */
-export const groupName = (v: Via): string =>
-  v.how === 'repo' ? short(v.name) : t(v.how === 'file' ? 'ui.groupFile' : 'ui.groupFound');
-export const origin = (v: Via): string =>
-  v.how === 'repo'
-    ? t('ui.originRepo', { repo: short(v.repo), host: v.host })
-    : v.how === 'file'
-      ? t('ui.originFile', { file: short(v.name) })
-      : t('ui.originFound');
+export function groupName(v: Via): string {
+  switch (v.how) {
+    case 'repo':
+      return short(v.name);
+    case 'file':
+      return t('ui.groupFile');
+    case 'chain':
+      return t('ui.groupChain');
+    case 'found':
+      return t('ui.groupFound');
+  }
+}
+export function origin(v: Via): string {
+  switch (v.how) {
+    case 'repo':
+      return t('ui.originRepo', { repo: short(v.repo), host: v.host });
+    case 'file':
+      return t('ui.originFile', { file: short(v.name) });
+    case 'chain':
+      return v.known ? t('ui.originKnown') : v.host ? t('ui.originNet', { host: v.host }) : t('ui.originMac');
+    case 'found':
+      return t('ui.originFound');
+  }
+}
+/** Что это за сертификат: строка под его названием. */
+export function about(v: Via): string {
+  switch (v.how) {
+    case 'repo':
+      return t('certs.fromRepo', { name: v.name });
+    case 'file':
+      return t('certs.fromFile');
+    case 'chain':
+      return t('certs.fromChain', { name: named(v.name) });
+    case 'found':
+      return t('certs.fromMac');
+  }
+}
+/** Свои кавычки имя не закроет: иначе его конец читался бы как слова Yakor или автора письма. */
+export const plain = (name: string): string => name.replace(/[«»“”„‟"]/g, '’');
+/** Адрес сайта, а не имя из сертификата. */
+const isPlace = (x: string): boolean => /^[\w.*:[\]-]+$/.test(x) && /[.:]/.test(x);
+/**
+ * Чей корень ищем. Адрес пишем как есть, а имя из сертификата в кавычках: его придумал автор, и в нём бывает целая
+ * фраза. Имени может и не быть.
+ */
+export const named = (name: string): string =>
+  !name ? t('tool.noname') : /^[\w.*:[\]-]+$/.test(name) ? name : t('find.quoted', { name: plain(name) });
 /** «old.pem (срок закончился), a.cer (файл повреждён)». `more` — сколько ещё не показано. */
 export function unfit(l: Unfit[], more = 0): string {
   const list = l.map((f) => t('log.file', { file: f.name, why: f.why }));
@@ -77,3 +116,12 @@ export const problem = (code: SourceProblem): [short: string, help: string] => [
   t(`repo.${code}`),
   t(`repo.${code}Help`),
 ];
+
+/** Отпечаток не совпал, а сертификат и так из файла: второй файл ничего не докажет. */
+export const onlyFp = (c: CertView): boolean => c.doubt === 'file';
+/** Письмо в ИТ-поддержку: хватит файла или отпечатка. */
+export const plea = (c: CertView): string =>
+  t(onlyFp(c) ? 'ask.letterFp' : 'ask.letter', {
+    why: c.via.how === 'chain' && isPlace(c.via.name) ? t('ask.letterSite', { site: c.via.name }) : t('ask.letterAny'),
+    cert: plain(tell(c.name)),
+  });

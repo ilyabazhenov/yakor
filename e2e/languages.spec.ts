@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { tellIn } from '../src/i18n/index';
+import type { Key } from '../src/i18n/say';
 import { LANGS, type Lang } from '../src/shared/langs';
 import { from, make } from '../tests/support/certs';
 import { expect, test } from './app';
@@ -144,40 +145,101 @@ for (const lang of langs)
   });
 
 for (const lang of langs)
-  test(`${lang}: файл не подошёл — ничего не обрезано`, async ({ open }) => {
-    const { page, app, willPick } = await open('first', { YAKOR_TEST_LANG: lang });
+  test(`${lang}: файл не подошёл и поиск корня — ничего не обрезано`, async ({ open }) => {
+    const { page, app, willPick, known } = await open('find', { YAKOR_TEST_LANG: lang });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(760, 560));
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(760);
     // Окно появляется плавно: на снимке оно бы просвечивало.
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: lang === 'en' ? 'dark' : 'light' });
-    const ca = make({ name: 'Romashka Issuing CA' });
-    const site = 'confluence-and-other-services.moscow.romashka-corporation.test';
+    const word = (k: Key) => tellIn(lang, { k });
+    const button = (k: Key) => page.getByRole('button', { name: word(k), exact: true });
+    const bad: string[] = [];
+    const look = async (name: string) => {
+      bad.push(...(await cut(page)).map((x) => `${name} — ${x}`));
+      // Цвета и кнопки меняются плавно: снимок раньше времени показывает прошлое состояние.
+      if (process.env.YAKOR_SHOTS) {
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: `${process.env.YAKOR_SHOTS}/find-${lang}-${name}.png` });
+      }
+    };
+    const ca = make({ name: 'Romashka Corporate Root Certification Authority G2' });
+    const san = 'confluence-and-other-services.moscow.romashka-corporation.test';
+    const far = 'pki-distribution.moscow.romashka-corporation.test';
+    const aia = [`http://${far}/aia/issuing/romashka-root-g2.crt`, `http://backup.${far}:9080/aia/cert`];
     const files = {
-      site: make({ name: 'Portal', san: site, ca: false, by: ca }),
-      plain: make({ name: 'Anna', ca: false, by: ca }),
-      middle: make({ name: 'Romashka Middle', by: ca }),
       early: make({ days: [from(5), from(9)] }),
       expired: make({ days: [from(-9), from(-5)] }),
       weak: make({ key: ['-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:1024'] }),
       unsure: make({ key: ['-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:secp256k1'] }),
-      long: make({ name: 'Portal', san: `${'a'.repeat(63)}.${'b'.repeat(63)}.test`, ca: false }),
       damaged: { pem: ca.pem.replace(/\n.{20}/, '\n') },
+      letter: make({ name: 'Portal', san, ca: false, by: ca }),
+      self: make({ name: 'Portal', san: `${'a'.repeat(63)}.${'b'.repeat(63)}.test`, ca: false }),
+      ask: make({ name: 'Portal', san, ca: false, by: ca, aia }),
     };
-    const bad: string[] = [];
-    let was = '';
+    await look('first');
+    await button('find.link').click();
+    await look('form');
+    await page.keyboard.press('Escape');
+    await button('ui.connect').click();
+    await page.locator('[data-in=addr]').waitFor();
+    await look('connect');
+    await page.keyboard.press('Escape');
     for (const [kind, { pem }] of Object.entries(files)) {
+      const was = await page.locator('.yk-lead').allInnerTexts();
       await willPick(pem);
-      await (
-        was
-          ? page.locator('.yk-dlg-foot button').last()
-          : page.getByRole('button', { name: tellIn(lang, { k: 'home.pick' }) })
-      ).click();
-      await expect(page.locator('.yk-dlg .yk-lead')).not.toHaveText(was);
-      was = await page.locator('.yk-dlg .yk-lead').innerText();
-      bad.push(...(await cut(page)).map((x) => `${kind} — ${x}`));
-      if (process.env.YAKOR_SHOTS)
-        await page.screenshot({ path: `${process.env.YAKOR_SHOTS}/wrong-${lang}-${kind}.png` });
+      if (was.length && !(await button('wrong.other').isVisible())) await page.keyboard.press('Escape');
+      await ((await button('wrong.other').isVisible()) ? button('wrong.other') : button('home.pick')).first().click();
+      await expect(page.locator('.yk-dlg .yk-lead')).not.toHaveText(was[0] ?? '');
+      await look(kind);
     }
+    await button('find.write').click();
+    await expect(page.locator('.yk-letter')).toBeVisible();
+    await look('ask-letter');
+    await page.keyboard.press('Escape');
+    for (const [name, url] of [
+      ['silent', 'https://127.0.0.1:1'],
+      ['wrong', 'http://a.test'],
+      ['public', known.sites.public],
+    ] as const) {
+      await button('find.link').click();
+      await page.locator('[data-in=find]').fill(url);
+      await page.keyboard.press('Enter');
+      await page
+        .locator(name === 'public' ? '.yk-chain' : '.yk-find-says .is-attn, .yk-find-says .is-error')
+        .first()
+        .waitFor();
+      await look(name);
+      await page.keyboard.press('Escape');
+    }
+    // Найденный корень: строка над заголовком и своя подсказка в сверке.
+    await button('find.link').click();
+    await page.locator('[data-in=find]').fill(known.sites.mac);
+    await page.keyboard.press('Enter');
+    await page.locator('[data-in=fp]').waitFor();
+    await look('found');
+    await button('find.write').click();
+    await look('plea');
+    await button('find.back').click();
+    await page.locator('[data-in=fp]').fill('AB'.repeat(32));
+    await page.getByRole('alertdialog').waitFor();
+    await look('alarm');
+    await button('ask.later').click();
+    await willPick(make({ name: 'Romashka Corporate Root Certification Authority G3' }).pem);
+    await page.locator('.yk-side button').nth(1).click();
+    await page.getByRole('button', { name: word('certs.add') }).click();
+    await button('home.pick').click();
+    await button('ask.bare').waitFor();
+    await look('soft');
+    await button('ask.bare').click();
+    await look('bare');
+    await page.keyboard.press('Escape');
+    await look('list');
+    await page.getByRole('button', { name: word('certs.add') }).click();
+    await button('find.link').click();
+    await page.locator('[data-in=find]').fill(known.sites.trust);
+    await page.keyboard.press('Enter');
+    await button('ask.yes').waitFor();
+    await look('known');
     expect(bad).toEqual([]);
   });
 

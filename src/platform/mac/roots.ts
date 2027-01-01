@@ -5,9 +5,8 @@ import { join } from 'node:path';
 import { pem, split } from '../../core/cert.ts';
 import { say } from '../../i18n/say.ts';
 import { Failure, type Run } from '../types.ts';
-import { SECURITY } from './keychain.ts';
+import { SECURITY, SYSTEM } from './keychain.ts';
 
-const SYSTEM = '/System/Library/Keychains/SystemRootCertificates.keychain';
 /** Меньше корней macOS не поставляет: иначе файл прочитан не целиком и заменять им список опасно. */
 export const FEWEST = 80;
 

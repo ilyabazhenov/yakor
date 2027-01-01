@@ -6,11 +6,15 @@ export const pt: Words = {
   unknown: 'Registro de outra versão do Yakor',
 
   'log.installed': '{cert} instalado',
+  'log.installedBare': '{cert} instalado sem conferência',
   'log.into': 'No Acesso às Chaves',
   'log.intoTools': {
     one: 'No Acesso às Chaves e em {n} ferramenta',
     other: 'No Acesso às Chaves e em {n} ferramentas',
   },
+  'log.toTools': { one: 'Em {n} ferramenta', other: 'Em {n} ferramentas' },
+  'log.had': 'O Mac já confiava neste certificado',
+  'log.lapsed': 'O Mac não confia mais em {cert}',
   'log.lost': { one: '{tool}: {n} certificado sumiu', other: '{tool}: {n} certificados sumiram' },
   'log.new': '{tool} ainda não confia nos certificados da empresa',
   'log.javaReset': 'A lista de certificados do Java foi redefinida ou o Java é novo',
@@ -193,6 +197,7 @@ export const pt: Words = {
   'no.queue': 'Este certificado não está mais na fila',
   'no.accept': 'Um certificado indesejado ficou aqui, e o Yakor não pode deixar de avisar',
   'no.mismatch': 'As impressões digitais são diferentes',
+  'no.proof': 'Este certificado precisa da impressão digital',
   'no.unfit': 'O certificado não serve: {why}',
   'no.cancelled': 'Você cancelou a instalação. Nada mudou',
   'no.late':
@@ -231,6 +236,7 @@ export const pt: Words = {
   'note.replace': 'Pergunte à equipe de segurança sobre a substituição',
   'note.fresh': 'Novo certificado',
   'note.freshMany': 'Novos certificados',
+  'note.ready': '{cert}: o Mac já confia nele, pronto para instalar',
   'note.waits': '{cert} aguarda conferência',
   'note.waitsMany': { one: '{n} certificado aguarda conferência', other: '{n} certificados aguardam conferência' },
   'note.gone': 'Certificado removido do repositório',
@@ -298,8 +304,12 @@ export const pt: Words = {
   'ui.originRepo': '{repo} em {host}',
   'ui.originFile': 'Arquivo {file} neste Mac',
   'ui.originFound': 'Encontrado neste Mac, instalado pelo Yakor',
+  'ui.originNet': 'Baixado de {host}',
+  'ui.originKnown': 'O Yakor já o conhecia',
+  'ui.originMac': 'Encontrado neste Mac',
   'ui.groupFile': 'De um arquivo',
   'ui.groupFound': 'Neste Mac',
+  'ui.groupChain': 'Encontrados pelo Yakor',
 
   'home.ask': 'Precisa da sua decisão',
   'home.help': 'Precisa da sua ajuda',
@@ -354,7 +364,7 @@ export const pt: Words = {
   },
   'home.confirmMany': { one: 'Confira {n} certificado', other: 'Confira {n} certificados' },
   'home.confirmText':
-    'Você vai precisar da impressão digital de cada um, fornecida pela equipe de segurança. Enquanto você não concordar, o Yakor não vai instalar nada.',
+    'A impressão digital está no portal de segurança ou com o suporte de TI. Enquanto você não concordar, o Yakor não vai instalar nada.',
   'home.lookFirst': 'Conferir o primeiro',
   'home.none': 'Nenhum certificado da empresa',
   'home.noneSource': 'O repositório está conectado, mas nenhum certificado está instalado.',
@@ -416,7 +426,7 @@ export const pt: Words = {
   'home.firstText':
     'Conecte o repositório onde a empresa guarda os certificados. O Yakor vai instalá-los depois do seu consentimento e corrigir se algo quebrar.',
   'home.firstNeed':
-    'Você vai precisar da impressão digital de cada certificado: ela está no portal de segurança ou com os administradores.',
+    'Para conferir o certificado, a impressão digital ajuda: ela está no portal de segurança ou com o suporte de TI.',
   'home.pick': 'Escolher arquivo',
   'home.seen': 'Já encontrado neste Mac',
   'home.untouched': 'Nada foi alterado ainda',
@@ -432,6 +442,7 @@ export const pt: Words = {
 
   'certs.no': 'Não instalado',
   'certs.wait': 'Aguarda conferência',
+  'certs.ready': 'Pronto para instalar',
   'certs.gone': 'Removido do repositório',
   'certs.expired': 'Expirou em {date}',
   'certs.expires': { one: 'Expira em {n} dia', other: 'Expira em {n} dias' },
@@ -443,8 +454,10 @@ export const pt: Words = {
   'certs.off': 'Sem configuração',
   'certs.fromFile': 'Certificado raiz, adicionado de um arquivo',
   'certs.fromMac': 'Certificado raiz, encontrado neste Mac',
+  'certs.fromChain': 'Certificado raiz para {name}',
   'certs.fromRepo': 'Certificado raiz, do repositório “{name}”',
   'certs.waitNote': 'Não instalado: aguarda conferência',
+  'certs.readyNote': 'O Mac já confia nele, as outras ferramentas ainda não',
   'certs.noNote': 'Não instalado por decisão sua',
   'certs.review': 'Rever',
   'certs.goneNote': 'A empresa o removeu do repositório. Não se deve mais confiar nele',
@@ -507,6 +520,9 @@ export const pt: Words = {
   'list.noneText': 'Cada alteração vai aparecer aqui. O que for feito com os certificados poderá ser desfeito.',
 
   'ask.title': 'Confira {cert}',
+  'ask.titleMac': 'Instalar {cert}?',
+  'ask.leadMac':
+    'Este Mac já confia no certificado, então a impressão digital não é necessária. O Yakor vai adicioná-lo às outras ferramentas.',
   'ask.step': 'Certificado {n} de {of}',
   'ask.lead':
     'O Mac vai confiar em todos os sites autenticados por este certificado. Primeiro, certifique-se de que ele foi emitido pela sua empresa.',
@@ -518,6 +534,8 @@ export const pt: Words = {
     'O Yakor não vai instalar {cert}. Ou a impressão digital copiada não é a certa, ou trocaram o certificado no repositório.',
   'alarm.file':
     'O Yakor não vai instalar {cert}. Ou a impressão digital copiada não é a certa, ou trocaram o arquivo do certificado.',
+  'alarm.chain':
+    'O Yakor não vai instalar {cert}. Ou a impressão digital copiada não é a certa, ou alguém passou a você outro certificado.',
   'alarm.twin':
     'O Yakor não vai instalar {cert}. Esta impressão digital é de outro certificado com o mesmo nome: um deles pode ser falso.',
   'alarm.typed': 'Você inseriu',
@@ -532,7 +550,24 @@ export const pt: Words = {
   'ask.otherYes': 'Esta é a impressão digital de outro certificado: {cert}. Ele já está instalado',
   'ask.otherNo': 'Esta é a impressão digital de outro certificado: {cert}. Você o recusou',
   'ask.otherGo': 'Conferir esse',
-  'ask.must': 'Só é possível instalar depois de conferir. Sem a impressão digital? O certificado pode esperar',
+  'ask.none': 'Sem a impressão digital?',
+  'ask.bare': 'Instalar sem conferir',
+  'ask.bareTitle': 'Instalar {cert} sem conferir?',
+  'ask.bareLead':
+    'O Yakor não sabe se este certificado é autêntico. Se o trocaram, estranhos podem falsificar qualquer site para este Mac, até o do seu banco, e ler o que você digita lá.',
+  'ask.bareFile': 'Concorde apenas se o suporte de TI da sua empresa enviou o arquivo.',
+  'ask.bareRepo': 'Concorde apenas se este for o repositório da sua empresa.',
+  'ask.letterTitle': 'Pergunte ao suporte de TI',
+  'ask.letterLead':
+    'Envie esta mensagem. Se receber a impressão digital, digite-a aqui. Se receber o arquivo, escolha-o no Yakor.',
+  'ask.letter':
+    'Olá!\n\n{why} Parece que falta no meu Mac o certificado raiz da empresa “{cert}”.\n\nPor favor, envie o arquivo desse certificado (.pem, .crt ou .cer) ou a impressão digital SHA-256 dele. Não preciso da chave privada.',
+  'ask.letterFp':
+    'Olá!\n\n{why} Parece que falta no meu Mac o certificado raiz da empresa “{cert}”.\n\nPor favor, envie a impressão digital SHA-256 dele.',
+  'ask.letterLeadFp':
+    'A impressão digital que você digitou não bateu, então é preciso a correta. Envie esta mensagem e digite a resposta aqui.',
+  'ask.letterSite': 'Não consigo abrir {site}.',
+  'ask.letterAny': 'Não consigo abrir os sites internos.',
   'ask.setting': 'Configurando as ferramentas',
   'ask.no': 'Não confiar',
   'ask.later': 'Mais tarde',
@@ -546,12 +581,15 @@ export const pt: Words = {
   'ask.into': 'Onde será instalado',
   'ask.intoKeychain': 'Acesso às Chaves',
   'ask.intoTools': { one: 'Acesso às Chaves e {n} ferramenta', other: 'Acesso às Chaves e {n} ferramentas' },
+  'ask.intoOnly': { one: '{n} ferramenta', other: '{n} ferramentas' },
   'ask.field': 'Impressão digital SHA-256 da equipe de segurança',
   'ask.paste': 'Cole 64 caracteres',
   'ask.help':
-    'Pegue-a no portal de segurança ou peça aos administradores. Não a pegue no repositório: se trocaram o certificado, lá também vão trocar a impressão digital.',
+    'Pegue-a no portal de segurança ou peça ao suporte de TI. Não a pegue no repositório: se trocaram o certificado, lá também vão trocar a impressão digital.',
   'ask.helpFile':
-    'Pegue-a no portal de segurança ou peça aos administradores. Não a pegue de onde veio o arquivo: se o trocaram, lá também vão trocar a impressão digital.',
+    'Pegue-a no portal de segurança ou peça ao suporte de TI. Não a pegue de onde veio o arquivo: se o trocaram, lá também vão trocar a impressão digital.',
+  'ask.helpChain':
+    'Pegue-a no portal de segurança ou peça ao suporte de TI. Um site ser autenticado por este certificado não significa que o certificado seja confiável.',
 
   'add.lead': 'O Yakor vai lê-lo pelo seu Git. Ele não guarda senhas nem chaves.',
   'add.each': 'Você vai conferir cada certificado separadamente',
@@ -570,24 +608,66 @@ export const pt: Words = {
   'add.till': 'até {date}',
   'add.unfit': 'Não servem: {files}',
 
+  'find.ask': 'Não sabe onde conseguir o certificado?',
+  'find.link': 'Buscar pelo endereço do site',
+  'find.noRepo': 'Não há repositório?',
+  'find.title': 'Encontrar o certificado raiz',
+  'find.lead': 'Informe um site interno que não abre. O Yakor vai descobrir qual certificado raiz o autentica.',
+  'find.field': 'Endereço do site',
+  'find.fileToo': 'Só tem um arquivo do site? Ele também serve.',
+  'find.go': 'Buscar',
+  'find.busy': 'Procurando o certificado raiz',
+  'find.silent': 'O site não responde',
+  'find.off': 'A busca foi interrompida. Comece de novo',
+  'find.next': 'Baixar o próximo certificado?',
+  'find.nextLead':
+    'Ele emitiu {cert}, que indica onde obtê-lo. Se o raiz estiver mais acima, o Yakor vai perguntar de novo.',
+  'find.from': 'Baixar de',
+  'find.spare': 'Endereço reserva',
+  'find.note': 'O Yakor vai apenas baixar o certificado. Você poderá instalá-lo depois de conferir a impressão digital',
+  'find.write': 'Perguntar ao suporte de TI',
+  'find.loading': 'Baixando o certificado',
+  'find.back': 'Voltar',
+  'find.site': 'Certificado do site',
+  'find.plain': 'Certificado comum',
+  'find.middleSite': 'Intermediário, enviado pelo site',
+  'find.middleFile': 'Intermediário, estava no arquivo',
+  'find.middleMac': 'Intermediário, encontrado neste Mac',
+  'find.middleNet': 'Intermediário, baixado',
+  'find.root': 'Raiz, incluído no macOS',
+  'find.miss': 'Não está neste Mac',
+  'find.letterTitle': 'Peça o certificado ao suporte de TI',
+  'find.why.none':
+    'O certificado {cert} não está neste Mac, e o Yakor não consegue baixá-lo sozinho. Envie esta mensagem.',
+  'find.why.net': '{host} não responde. Ative a VPN da empresa e tente novamente ou envie esta mensagem.',
+  'find.why.tls': 'O Yakor não conseguiu verificar {host} e não baixou nada de lá. Envie esta mensagem.',
+  'find.why.bad': '{host} enviou o certificado errado. Envie esta mensagem.',
+  'find.why.ask': 'Envie esta mensagem. Quando receber o arquivo, escolha-o no Yakor.',
+  'find.letter':
+    'Olá!\n\nPreciso do certificado raiz (root CA) que autentica {site}. Falta o certificado “{cert}”.\n\nPor favor, envie:\n1. O arquivo do certificado: .pem, .crt ou .cer. Não preciso da chave privada.\n2. A impressão digital SHA-256 dele.',
+  'find.noSupport': 'Não há suporte de TI? Pergunte a quem configurou o site interno ou a VPN',
+  'find.quoted': '“{name}”',
+  'find.copy': 'Copiar mensagem',
+  'find.public': 'Aqui não é preciso um certificado da empresa',
+  'find.publicLead':
+    '{site} usa um certificado público em que o macOS já confia. Se o site não abre, o motivo é outro.',
+  'find.other': 'Outro site',
+  'find.self': 'Aqui não há certificado raiz',
+  'find.selfLead':
+    'O certificado {site} assinou a si mesmo, então não há nada acima dele. O Yakor só instala certificados raiz.',
+  'find.have': '{cert} já está instalado',
+  'find.haveLead': 'Ele autentica {site}. Se o site não abre, o motivo é outro.',
+  'find.found': 'Certificado raiz encontrado para {site}',
   'wrong.title': 'Você precisa de outro certificado',
   'wrong.titleDamaged': 'O arquivo está danificado',
   'wrong.titleUnsure': 'Não foi possível verificar o certificado',
-  'wrong.site':
-    'O arquivo contém o certificado do site {site}. Ele atesta apenas esse site. Para que as ferramentas confiem em todos os sites internos, você precisa do certificado raiz da empresa.',
-  'wrong.plain':
-    'O arquivo contém um certificado comum. Para que as ferramentas confiem em todos os sites internos, você precisa do certificado raiz da empresa.',
-  'wrong.middle':
-    'O arquivo contém um certificado intermediário. Você precisa do certificado raiz que está acima dele.',
-  'wrong.expired': 'O certificado expirou em {date}. Peça um novo aos administradores.',
+  'wrong.expired': 'O certificado expirou em {date}. Peça um novo ao suporte de TI.',
   'wrong.early':
-    'O certificado passa a valer em {date}. Verifique a data do Mac ou peça aos administradores um que já seja válido.',
-  'wrong.weak': 'O certificado tem uma chave fraca e obsoleta. Peça um novo aos administradores.',
+    'O certificado passa a valer em {date}. Verifique a data do Mac ou peça ao suporte de TI um que já seja válido.',
+  'wrong.weak': 'O certificado tem uma chave fraca e obsoleta. Peça um novo ao suporte de TI.',
   'wrong.unsure':
-    'O arquivo está danificado ou a chave é de um tipo desconhecido. Baixe o arquivo novamente. Se não resolver, mostre-o aos administradores.',
+    'O arquivo está danificado ou a chave é de um tipo desconhecido. Baixe o arquivo novamente. Se não resolver, mostre-o ao suporte de TI.',
   'wrong.damaged': 'Baixe-o novamente.',
-  'wrong.where':
-    'Ele costuma estar no portal da empresa ou com os administradores. Peça o “certificado raiz (root CA)”.',
   'wrong.name': 'Certificado',
   'wrong.by': 'Emitido por',
   'wrong.other': 'Escolher outro arquivo',
@@ -663,7 +743,7 @@ export const pt: Words = {
   'set.siteWait': 'Vendo qual certificado o site usa',
   'set.siteNone': 'Talvez exija VPN',
   'set.sitePublic': 'O site usa um certificado público, não um certificado da empresa',
-  'set.siteUnknown': 'Usa um certificado que não está nos seus repositórios',
+  'set.siteUnknown': 'Usa um certificado que não está no Yakor',
   'set.siteOn': 'Verifica {cert}',
   'set.siteOff': 'Usa {cert}, que não está instalado',
   'set.siteSilent': 'Não responde',
@@ -675,11 +755,12 @@ export const pt: Words = {
   'set.siteAll': 'Cada certificado é verificado com uma conexão real',
   'set.siteAny': 'O próprio Yakor descobre qual certificado o site verifica',
   'set.siteRemove': 'Remover endereço',
+  'set.siteFind': 'Buscar raiz',
   'set.siteField': 'Endereço do site interno',
   'set.siteAdd': 'Adicionar',
   'set.net': 'O que vai para a rede',
   'set.netText':
-    'O próprio Yakor só acessa os seus repositórios, os sites de verificação e o GitHub para buscar atualizações. Ele não envia certificados, chaves, nomes nem estatísticas a lugar nenhum.',
+    'O próprio Yakor só acessa os seus repositórios, os sites que você informa e o GitHub para buscar atualizações. Ao procurar um certificado raiz, acessa também o endereço que você vê antes de baixar. Ele não envia certificados, chaves, nomes nem estatísticas a lugar nenhum.',
   'set.wipe': 'Remoção',
   'set.wipeTitle': 'Remover tudo o que o Yakor fez',
   'set.wipeText':

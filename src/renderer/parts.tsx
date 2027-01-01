@@ -14,6 +14,8 @@ export interface Ctx {
   say: (t: Omit<Toast, 'id'>) => void;
   addRepo: () => void;
   addFile: () => void;
+  /** Окно «Найти корневой сертификат». С адресом начинает искать сразу. */
+  findRoot: (url?: string) => void;
 }
 
 /** Значок действия: на всех экранах он один. В истории значок показывает, чем кончилось, и может быть другим. */
@@ -27,6 +29,10 @@ export const SIGN = {
   install: 'shield',
   /** Посмотреть, как дела сейчас, или попробовать ещё раз. */
   check: 'refresh',
+  search: 'search',
+  write: 'mail',
+  site: 'globe',
+  back: 'chevronLeft',
   redo: 'repeat',
   restart: 'repeat',
   undo: 'undo',

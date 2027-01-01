@@ -7,7 +7,18 @@ import type { Requests } from '../shared/requests.ts';
 
 type All = Requests & Inner;
 /** Пока идёт это, приложение можно закрыть сразу. Уборку остатков при проверке обрыв не портит: её сверит журнал. */
-const CALM = new Set<string>(['snapshot', 'check', 'background', 'preview', 'connect', 'retrySource', 'addSite']);
+const CALM = new Set<string>([
+  'snapshot',
+  'check',
+  'background',
+  'preview',
+  'connect',
+  'retrySource',
+  'addSite',
+  'find',
+  'findLoad',
+  'cancelFind',
+]);
 
 interface Wait {
   type: string;

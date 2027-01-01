@@ -6,8 +6,12 @@ export const fr: Words = {
   unknown: 'Entrée d’une autre version de Yakor',
 
   'log.installed': '{cert} installé',
+  'log.installedBare': '{cert} installé sans comparaison',
   'log.into': 'Ajouté au trousseau',
   'log.intoTools': { one: 'Ajouté au trousseau et à {n} outil', other: 'Ajouté au trousseau et à {n} outils' },
+  'log.toTools': { one: 'Ajouté à {n} outil', other: 'Ajouté à {n} outils' },
+  'log.had': 'Le Mac faisait déjà confiance à ce certificat',
+  'log.lapsed': 'Le Mac ne fait plus confiance à {cert}',
   'log.lost': { one: '{tool}\u00a0: {n} certificat disparu', other: '{tool}\u00a0: {n} certificats disparus' },
   'log.new': '{tool} ne fait pas encore confiance aux certificats de l’entreprise',
   'log.javaReset': 'La liste de certificats de Java a été réinitialisée, ou ce Java est nouveau',
@@ -191,6 +195,7 @@ export const fr: Words = {
   'no.queue': 'Ce certificat n’est plus en attente',
   'no.accept': 'Un certificat indésirable est resté ici, Yakor ne peut pas le passer sous silence',
   'no.mismatch': 'Les empreintes sont différentes',
+  'no.proof': 'Ce certificat nécessite une empreinte',
   'no.unfit': 'Ce certificat ne convient pas\u00a0: {why}',
   'no.cancelled': 'Vous avez annulé l’installation. Rien n’a changé',
   'no.late':
@@ -229,6 +234,7 @@ export const fr: Words = {
   'note.replace': 'Voyez le remplacement avec l’équipe sécurité',
   'note.fresh': 'Nouveau certificat',
   'note.freshMany': 'Nouveaux certificats',
+  'note.ready': '{cert} : le Mac lui fait déjà confiance, prêt à installer',
   'note.waits': '{cert} est à comparer',
   'note.waitsMany': { one: '{n} certificat à comparer', other: '{n} certificats à comparer' },
   'note.gone': 'Certificat retiré du dépôt',
@@ -296,8 +302,12 @@ export const fr: Words = {
   'ui.originRepo': '{repo} sur {host}',
   'ui.originFile': 'Fichier {file} sur ce Mac',
   'ui.originFound': 'Trouvé sur ce Mac, installé par Yakor',
+  'ui.originNet': 'Téléchargé depuis {host}',
+  'ui.originKnown': 'Déjà connu de Yakor',
+  'ui.originMac': 'Trouvé sur ce Mac',
   'ui.groupFile': 'Depuis un fichier',
   'ui.groupFound': 'Sur ce Mac',
+  'ui.groupChain': 'Trouvés par Yakor',
 
   'home.ask': 'Votre décision est requise',
   'home.help': 'Votre intervention est requise',
@@ -353,7 +363,7 @@ export const fr: Words = {
   },
   'home.confirmMany': { one: 'Comparez {n} certificat', other: 'Comparez {n} certificats' },
   'home.confirmText':
-    'Il vous faudra l’empreinte de chacun, fournie par l’équipe sécurité. Tant que vous n’aurez pas donné votre accord, Yakor n’installera rien.',
+    'L’empreinte est sur le portail de sécurité, ou demandez-la au support informatique. Tant que vous n’aurez pas donné votre accord, Yakor n’installera rien.',
   'home.lookFirst': 'Comparer le premier',
   'home.none': 'Aucun certificat de l’entreprise',
   'home.noneSource': 'Le dépôt est connecté, mais aucun certificat n’est installé.',
@@ -417,7 +427,7 @@ export const fr: Words = {
   'home.firstText':
     'Connectez le dépôt où l’entreprise conserve ses certificats. Yakor les installera après votre accord et réparera si quelque chose se casse.',
   'home.firstNeed':
-    'Il vous faudra l’empreinte de chaque certificat : elle est sur le portail de sécurité, ou demandez-la aux administrateurs.',
+    'Pour vérifier un certificat, son empreinte est utile : elle est sur le portail de sécurité, ou demandez-la au support informatique.',
   'home.pick': 'Choisir un fichier',
   'home.seen': 'Déjà trouvé sur ce Mac',
   'home.untouched': 'Rien n’a encore été modifié',
@@ -433,6 +443,7 @@ export const fr: Words = {
 
   'certs.no': 'Non installé',
   'certs.wait': 'À comparer',
+  'certs.ready': 'Prêt à installer',
   'certs.gone': 'Retiré du dépôt',
   'certs.expired': 'Expiré le {date}',
   'certs.expires': { one: 'Expire dans {n} jour', other: 'Expire dans {n} jours' },
@@ -444,8 +455,10 @@ export const fr: Words = {
   'certs.off': 'Non configuré',
   'certs.fromFile': 'Certificat racine, ajouté depuis un fichier',
   'certs.fromMac': 'Certificat racine, trouvé sur ce Mac',
+  'certs.fromChain': 'Certificat racine pour {name}',
   'certs.fromRepo': 'Certificat racine, du dépôt «\u00a0{name}\u00a0»',
   'certs.waitNote': 'Non installé : à comparer',
+  'certs.readyNote': 'Le Mac lui fait déjà confiance, les autres outils pas encore',
   'certs.noNote': 'Non installé, selon votre décision',
   'certs.review': 'Réexaminer',
   'certs.goneNote': 'L’entreprise l’a retiré du dépôt. Il ne faut plus lui faire confiance',
@@ -512,6 +525,9 @@ export const fr: Words = {
   'list.noneText': 'Chaque modification apparaîtra ici. Ce qui a été fait avec les certificats pourra être annulé.',
 
   'ask.title': 'Comparez {cert}',
+  'ask.titleMac': 'Installer {cert} ?',
+  'ask.leadMac':
+    'Ce Mac fait déjà confiance au certificat : l’empreinte n’est pas nécessaire. Yakor l’ajoutera aux autres outils.',
   'ask.step': 'Certificat {n} sur {of}',
   'ask.lead':
     'Le Mac fera confiance à tous les sites validés par ce certificat. Assurez-vous d’abord qu’il a été émis par votre entreprise.',
@@ -523,6 +539,8 @@ export const fr: Words = {
     'Yakor n’installera pas {cert}. Soit la mauvaise empreinte a été copiée, soit le certificat du dépôt a été remplacé.',
   'alarm.file':
     'Yakor n’installera pas {cert}. Soit la mauvaise empreinte a été copiée, soit le fichier du certificat a été remplacé.',
+  'alarm.chain':
+    'Yakor n’installera pas {cert}. Soit la mauvaise empreinte a été copiée, soit on vous a glissé un autre certificat.',
   'alarm.twin':
     'Yakor n’installera pas {cert}. Cette empreinte est celle d’un autre certificat du même nom : l’un des deux est peut-être faux.',
   'alarm.typed': 'Vous avez saisi',
@@ -537,7 +555,24 @@ export const fr: Words = {
   'ask.otherYes': 'C’est l’empreinte d’un autre certificat : {cert}. Il est déjà installé',
   'ask.otherNo': 'C’est l’empreinte d’un autre certificat : {cert}. Vous l’avez refusé',
   'ask.otherGo': 'Comparer celui-ci',
-  'ask.must': 'Installation possible après la comparaison. Pas d’empreinte ? Le certificat attendra',
+  'ask.none': 'Pas d’empreinte ?',
+  'ask.bare': 'Installer sans comparer',
+  'ask.bareTitle': 'Installer {cert} sans comparer ?',
+  'ask.bareLead':
+    'Yakor ne sait pas si ce certificat est authentique. S’il a été remplacé, des inconnus pourraient imiter n’importe quel site pour ce Mac, même votre banque, et lire ce que vous y saisissez.',
+  'ask.bareFile': 'Acceptez seulement si le fichier vient du support informatique de votre entreprise.',
+  'ask.bareRepo': 'Acceptez seulement si c’est le dépôt de votre entreprise.',
+  'ask.letterTitle': 'Demandez au support informatique',
+  'ask.letterLead':
+    'Envoyez ce message. Si vous recevez une empreinte, saisissez-la ici. Si vous recevez un fichier, choisissez-le dans Yakor.',
+  'ask.letter':
+    'Bonjour,\n\n{why} Il semble manquer sur mon Mac le certificat racine de l’entreprise « {cert} ».\n\nMerci de m’envoyer le fichier de ce certificat (.pem, .crt ou .cer) ou son empreinte SHA-256. La clé privée n’est pas nécessaire.',
+  'ask.letterFp':
+    'Bonjour,\n\n{why} Il semble manquer sur mon Mac le certificat racine de l’entreprise « {cert} ».\n\nMerci de m’envoyer son empreinte SHA-256.',
+  'ask.letterLeadFp':
+    'L’empreinte saisie ne correspondait pas : il vous faut la bonne. Envoyez ce message et saisissez la réponse ici.',
+  'ask.letterSite': 'Je n’arrive pas à ouvrir {site}.',
+  'ask.letterAny': 'Je n’arrive pas à ouvrir les sites internes.',
   'ask.setting': 'Configuration des outils',
   'ask.no': 'Ne pas faire confiance',
   'ask.later': 'Plus tard',
@@ -551,12 +586,15 @@ export const fr: Words = {
   'ask.into': 'Destination',
   'ask.intoKeychain': 'Trousseau',
   'ask.intoTools': { one: 'Trousseau et {n} outil', other: 'Trousseau et {n} outils' },
+  'ask.intoOnly': { one: '{n} outil', other: '{n} outils' },
   'ask.field': 'Empreinte SHA-256 fournie par l’équipe sécurité',
   'ask.paste': 'Collez 64 caractères',
   'ask.help':
-    'Prenez-la sur le portail de sécurité ou demandez-la aux administrateurs. Pas dans le dépôt : si le certificat a été remplacé, l’empreinte y sera remplacée aussi.',
+    'Prenez-la sur le portail de sécurité ou demandez-la au support informatique. Pas dans le dépôt : si le certificat a été remplacé, l’empreinte y sera remplacée aussi.',
   'ask.helpFile':
-    'Prenez-la sur le portail de sécurité ou demandez-la aux administrateurs. Pas là où vous avez pris le fichier : s’il a été remplacé, l’empreinte y sera remplacée aussi.',
+    'Prenez-la sur le portail de sécurité ou demandez-la au support informatique. Pas là où vous avez pris le fichier : s’il a été remplacé, l’empreinte y sera remplacée aussi.',
+  'ask.helpChain':
+    'Prenez-la sur le portail de sécurité ou demandez-la au support informatique. Qu’un site soit validé par ce certificat ne veut pas dire que le certificat est digne de confiance.',
 
   'add.lead': 'Yakor le lira avec votre Git. Il ne conserve ni les mots de passe ni les clés.',
   'add.each': 'Vous vérifierez chaque certificat séparément',
@@ -576,25 +614,67 @@ export const fr: Words = {
   'add.till': 'jusqu’au {date}',
   'add.unfit': 'Non utilisables\u00a0: {files}',
 
+  'find.ask': 'Vous ne savez pas où trouver le certificat ?',
+  'find.link': 'Chercher avec l’adresse du site',
+  'find.noRepo': 'Pas de dépôt ?',
+  'find.title': 'Trouver le certificat racine',
+  'find.lead': 'Indiquez un site interne qui ne s’ouvre pas. Yakor trouvera quel certificat racine le valide.',
+  'find.field': 'Adresse du site',
+  'find.fileToo': 'Vous n’avez qu’un fichier du site ? Il convient aussi.',
+  'find.go': 'Chercher',
+  'find.busy': 'Recherche du certificat racine',
+  'find.silent': 'Le site ne répond pas',
+  'find.off': 'La recherche a été interrompue. Relancez-la',
+  'find.next': 'Télécharger le certificat suivant ?',
+  'find.nextLead':
+    'Il a émis {cert}, qui indique où le trouver. Si la racine est plus haut, Yakor vous le redemandera.',
+  'find.from': 'Télécharger depuis',
+  'find.spare': 'Adresse de secours',
+  'find.note': 'Yakor va seulement télécharger le certificat. Vous pourrez l’installer après avoir comparé l’empreinte',
+  'find.write': 'Demander au support',
+  'find.loading': 'Téléchargement du certificat',
+  'find.back': 'Retour',
+  'find.site': 'Certificat du site',
+  'find.plain': 'Certificat ordinaire',
+  'find.middleSite': 'Intermédiaire, envoyé par le site',
+  'find.middleFile': 'Intermédiaire, présent dans le fichier',
+  'find.middleMac': 'Intermédiaire, trouvé sur ce Mac',
+  'find.middleNet': 'Intermédiaire, téléchargé',
+  'find.root': 'Racine, incluse dans macOS',
+  'find.miss': 'Absent de ce Mac',
+  'find.letterTitle': 'Demandez le certificat au support informatique',
+  'find.why.none':
+    'Le certificat {cert} est absent de ce Mac, et Yakor ne peut pas le télécharger lui-même. Envoyez ce message.',
+  'find.why.net': '{host} ne répond pas. Activez le VPN de l’entreprise et réessayez, ou envoyez ce message.',
+  'find.why.tls': 'Yakor n’a pas pu vérifier {host} et n’en a rien téléchargé. Envoyez ce message.',
+  'find.why.bad': '{host} a envoyé un mauvais certificat. Envoyez ce message.',
+  'find.why.ask': 'Envoyez ce message. Quand vous recevrez le fichier, choisissez-le dans Yakor.',
+  'find.letter':
+    'Bonjour,\n\nJ’ai besoin du certificat racine (root CA) qui valide {site}. Il manque le certificat « {cert} ».\n\nMerci de m’envoyer :\n1. Le fichier du certificat : .pem, .crt ou .cer. La clé privée n’est pas nécessaire.\n2. Son empreinte SHA-256.',
+  'find.noSupport': 'Pas de support informatique ? Demandez à qui a configuré le site interne ou le VPN',
+  'find.quoted': '« {name} »',
+  'find.copy': 'Copier le message',
+  'find.public': 'Pas besoin de certificat d’entreprise ici',
+  'find.publicLead':
+    '{site} est validé par un certificat public auquel macOS fait déjà confiance. Si le site ne s’ouvre pas, la cause est ailleurs.',
+  'find.other': 'Autre site',
+  'find.self': 'Il n’y a pas de certificat racine ici',
+  'find.selfLead':
+    'Le certificat {site} s’est signé lui-même : il n’y a rien au-dessus. Yakor n’installe que des certificats racine.',
+  'find.have': '{cert} est déjà installé',
+  'find.haveLead': 'Il valide {site}. Si le site ne s’ouvre pas, la cause est ailleurs.',
+  'find.found': 'Certificat racine trouvé pour {site}',
   'wrong.title': 'Il vous faut un autre certificat',
   'wrong.titleDamaged': 'Le fichier est endommagé',
   'wrong.titleUnsure': 'Impossible de vérifier le certificat',
-  'wrong.site':
-    'Ce fichier contient le certificat du site {site}. Il n’atteste que ce site. Pour que vos outils fassent confiance à tous les sites internes, il vous faut le certificat racine de l’entreprise.',
-  'wrong.plain':
-    'Ce fichier contient un certificat ordinaire. Pour que vos outils fassent confiance à tous les sites internes, il vous faut le certificat racine de l’entreprise.',
-  'wrong.middle':
-    'Ce fichier contient un certificat intermédiaire. Il vous faut le certificat racine situé au-dessus de lui.',
-  'wrong.expired': 'Le certificat a expiré le {date}. Demandez-en un nouveau à vos administrateurs.',
+  'wrong.expired': 'Le certificat a expiré le {date}. Demandez-en un nouveau au support informatique.',
   'wrong.early':
-    'Le certificat sera valide à partir du {date}. Vérifiez la date du Mac ou demandez à vos administrateurs un certificat déjà valide.',
+    'Le certificat sera valide à partir du {date}. Vérifiez la date du Mac ou demandez au support informatique un certificat déjà valide.',
   'wrong.weak':
-    'La clé du certificat est obsolète et trop faible. Demandez un nouveau certificat à vos administrateurs.',
+    'La clé du certificat est obsolète et trop faible. Demandez un nouveau certificat au support informatique.',
   'wrong.unsure':
-    'Le fichier est endommagé ou sa clé est d’un type inconnu. Téléchargez le fichier à nouveau. Si cela ne suffit pas, montrez-le à vos administrateurs.',
+    'Le fichier est endommagé ou sa clé est d’un type inconnu. Téléchargez le fichier à nouveau. Si cela ne suffit pas, montrez-le au support informatique.',
   'wrong.damaged': 'Téléchargez-le à nouveau.',
-  'wrong.where':
-    'Il se trouve en général sur le portail de l’entreprise ou auprès de vos administrateurs. Demandez le «\u00a0certificat racine (root CA)\u00a0».',
   'wrong.name': 'Certificat',
   'wrong.by': 'Émis par',
   'wrong.other': 'Choisir un autre fichier',
@@ -671,7 +751,7 @@ export const fr: Words = {
   'set.siteWait': 'Recherche du certificat qui valide le site',
   'set.siteNone': 'Le VPN est peut-être nécessaire',
   'set.sitePublic': 'Site validé par un certificat public, et non par un certificat de l’entreprise',
-  'set.siteUnknown': 'Validé par un certificat absent de vos dépôts',
+  'set.siteUnknown': 'Validé par un certificat absent de Yakor',
   'set.siteOn': 'Vérifie {cert}',
   'set.siteOff': 'Validé par {cert}, qui n’est pas installé',
   'set.siteSilent': 'Ne répond pas',
@@ -683,11 +763,12 @@ export const fr: Words = {
   'set.siteAll': 'Chaque certificat est vérifié par une vraie connexion',
   'set.siteAny': 'Yakor détermine lui-même quel certificat le site vérifie',
   'set.siteRemove': 'Retirer l’adresse',
+  'set.siteFind': 'Trouver la racine',
   'set.siteField': 'Adresse du site interne',
   'set.siteAdd': 'Ajouter',
   'set.net': 'Ce qui part sur le réseau',
   'set.netText':
-    'Yakor lui-même ne contacte que vos dépôts, les sites de vérification et GitHub pour les mises à jour. Il n’envoie nulle part les certificats, les clés, les noms ni les statistiques.',
+    'Yakor lui-même ne contacte que vos dépôts, les sites que vous indiquez et GitHub pour les mises à jour. Pour trouver un certificat racine, il contacte aussi l’adresse affichée avant le téléchargement. Il n’envoie nulle part les certificats, les clés, les noms ni les statistiques.',
   'set.wipe': 'Suppression',
   'set.wipeTitle': 'Retirer tout ce que Yakor a fait',
   'set.wipeText':

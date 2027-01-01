@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, type X509Certificate } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
@@ -14,6 +14,7 @@ import {
   type Refusal,
   type Root,
 } from '../core/cert.ts';
+import { lowest, MOST } from '../core/chain.ts';
 import { cleanFp, isFp, isOurs, short, visible } from '../core/text.ts';
 import { lines, say, type Label, type Say } from '../i18n/say.ts';
 import { writeAtomic } from '../platform/files.ts';
@@ -33,13 +34,16 @@ import {
 } from '../platform/types.ts';
 import { hostName, parseAddress } from '../sources/address.ts';
 import { SourceError, type Fetched, type GitSource } from '../sources/git.ts';
+import type { IssuerSource } from '../sources/issuer.ts';
 import type {
   Busy,
   CertView,
+  Found,
   Outcome,
   Pair,
   Picked,
   Preview,
+  Proof,
   Settings,
   SiteView,
   Snapshot,
@@ -50,7 +54,8 @@ import type {
 import type { Go } from '../shared/bridge.ts';
 import { replacement } from '../shared/status.ts';
 import type { Lang } from '../shared/langs.ts';
-import { openWith, siteRoot, siteUrl } from './sites.ts';
+import { Finder, OFF, whoseOf } from './find.ts';
+import { openWith, siteCerts, siteRoot, siteUrl } from './sites.ts';
 import { Store, type CertRecord, type EventRecord, type Skipped, type SourceRecord, type Undo } from './store.ts';
 
 const DAY = 86_400_000;
@@ -59,27 +64,29 @@ export const SOON = 30;
 const why = (x: Refusal | 'secret'): Say => say(`why.${x}`);
 /** Имени в сертификате может не быть. */
 const called = (c: { name: string }): Label => c.name || say('tool.noname');
-const WRONG: Record<Refusal, Wrong['kind']> = {
+const WRONG: Record<Exclude<Refusal, 'not-ca' | 'not-root'>, Wrong['kind']> = {
   // Сертификат прочитался, но проверить его нечем: незнакомый ключ, подпись старого вида или порча.
   broken: 'unsure',
   'bad-signature': 'unsure',
-  'not-ca': 'plain',
-  'not-root': 'middle',
   'weak-key': 'weak',
   'odd-key': 'unsure',
   expired: 'expired',
   'not-yet': 'early',
 };
-/** Что лежит в файле, который не подошёл. */
-function wrongFile(body: Buffer, refused: Read['refused']): Wrong | undefined {
+const below = (r: Refusal) => r === 'not-ca' || r === 'not-root';
+const wrongOf = (x: X509Certificate, r: Refusal): Wrong => {
+  const { name, by, from, to } = faceOf(x);
+  return { name, by, from, to, kind: below(r) ? 'unsure' : WRONG[r] };
+};
+/** Что лежит в файле, который не подошёл. `below` — сертификат под корнем: по нему корень можно найти. */
+function wrongFile(body: Buffer, refused: Read['refused']): Wrong | 'below' | undefined {
   // Рядом с корневым часто лежат сертификаты сайта. Говорим о корневом: он ближе к тому, что нужно.
-  const one = refused.find((x) => !['not-ca', 'not-root', 'broken'].includes(x.why)) ?? refused[0];
+  const one =
+    refused.find((x) => !below(x.why) && x.why !== 'broken') ?? refused.find((x) => below(x.why)) ?? refused[0];
   if (!one) return;
+  if (below(one.why)) return 'below';
   const x = split(body).find((c) => c && fpOf(c.raw) === one.fp);
-  if (!x) return { kind: 'damaged' };
-  const face = faceOf(x);
-  if (one.why === 'not-ca' && face.site) return { ...face, kind: 'site' };
-  return { ...face, kind: WRONG[one.why] };
+  return x ? wrongOf(x, one.why) : { kind: 'damaged' };
 }
 /** Сеть и VPN пропадают часто. Непонятный сбой тоже может пройти сам. */
 const PASSING = new Set(['offline', 'failed']);
@@ -104,6 +111,8 @@ export interface Deps {
   tools: Target[];
   env: Env;
   git: GitSource;
+  /** Скачивает сертификат издателя. */
+  issuer: IssuerSource;
   run: Run;
   places: Places;
   system: string;
@@ -141,6 +150,9 @@ interface Taken {
   /** Согласие дали не на всё. */
   part: boolean;
 }
+type By = NonNullable<CertRecord['by']>;
+/** Сертификат дала компания. Остальное пришло по сети, и подменить его мог кто угодно. */
+const firm = (v: Via): boolean => v.how === 'repo' || (v.how === 'file' && !v.site);
 const no = (code: string, text: Label): Outcome => ({ ok: false, code, text });
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const names = (l: Installation[]): Label[] => l.map((i) => i.name);
@@ -151,6 +163,8 @@ export class Engine {
   /** Итог последнего полного осмотра. Наполовину осмотренное сюда не попадает: по нему судят окно и просьбы. */
   private seen: Seen[] = [];
   private chain: Look | undefined;
+  /** Ещё не установленные, которым macOS доверяет и без Yakor: их поставил администратор или сам человек. */
+  private vouched = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
   private busy: Busy | null = null;
   private checkedAt: string | undefined;
@@ -178,7 +192,15 @@ export class Engine {
 
   /** Изменения идут строго по одному. */
   private one<T>(work: () => Promise<T>): Promise<T> {
-    const go = () => (this.closing ? Promise.reject(new Error('closing')) : work());
+    const go = async () => {
+      if (this.closing) throw new Error('closing');
+      try {
+        return await work();
+      } finally {
+        // Осмотр мог заметить отозванное доверие, чем бы ни кончилось само дело.
+        await this.settleLapsed().catch(() => {});
+      }
+    };
     const next = this.queue.then(go, go);
     this.queue = next.catch(() => {});
     return next;
@@ -186,6 +208,7 @@ export class Engine {
   /** Приложение закрывают: окно с паролем снимаем, начатое изменение дописываем, остального не ждём. */
   async close(): Promise<void> {
     this.closing = true;
+    this.finder.cancel();
     this.cancelInstall();
     if (this.working && this.busy?.what !== 'connect') await this.queue;
   }
@@ -228,7 +251,8 @@ export class Engine {
   /** Сертификат больше не нужен. Если он где-то ещё лежит, запись прячем, а не забываем: без неё его не убрать. */
   private drop(fp: string): void {
     const c = this.s.certs[fp]!;
-    if (!this.lies(fp)) delete this.s.certs[fp];
+    // Сомнение помним и после: тот же репозиторий может предложить его снова.
+    if (!this.lies(fp) && !c.doubt) delete this.s.certs[fp];
     else {
       c.hidden = true;
       c.sources = [];
@@ -263,6 +287,7 @@ export class Engine {
       if (target === this.d.keychain) this.chain = looks[0]?.look;
     }
     this.seen = seen;
+    this.lapse();
     // Оболочка могла просто не ответить: по этому не судим.
     for (const x of seen)
       if (x.look.trouble?.kind !== 'unsure' && this.s.accepted[x.inst.id] !== this.stuck(x))
@@ -278,7 +303,75 @@ export class Engine {
       const had = x.look.trouble?.kind === 'admin' ? [] : (this.s.owned[x.inst.id] ?? []);
       this.own(x.inst.id, [...had, ...mine]);
     }
+    await this.vouch();
     this.marks();
+  }
+  /**
+   * Каким из ждущих macOS уже доверяет. Доверие, которое оставил сам Yakor, не в счёт: после обрыва сертификат лежит в
+   * связке без согласия человека. Не удалось посмотреть — значит, не доверяет.
+   */
+  private async vouch(): Promise<void> {
+    const ours = this.s.owned[KEYCHAIN] ?? [];
+    const ask = Object.keys(this.s.certs)
+      .filter((fp) => !this.yes(fp) && !this.s.certs[fp]!.hidden && !ours.includes(fp))
+      .map((fp) => this.cert(fp));
+    const has = async () => {
+      const [inst] = ask.length ? await this.d.keychain.detect() : [];
+      return inst ? (await this.d.keychain.inspect(inst, ask)).has : [];
+    };
+    const was = this.vouched;
+    this.vouched = new Set(await has().catch(() => []));
+    // Окно судит по снимку: со старым оно осталось бы без поля для отпечатка.
+    if (was.size !== this.vouched.size || [...was].some((fp) => !this.vouched.has(fp))) this.d.changed?.();
+  }
+  /**
+   * Согласились только потому, что macOS доверяла сама, а она перестала. Сами это доверие не возвращаем: компания могла
+   * отозвать корень после взлома. Из инструментов его уберёт `tidy`.
+   */
+  private lapse(): void {
+    if (!this.chain || this.chain.trouble) return;
+    for (const [fp, c] of Object.entries(this.s.certs)) {
+      if (c.decision !== 'yes' || c.by !== 'mac' || this.chain.has.includes(fp)) continue;
+      // Истёкшему не верит никто: об этом сказано отдельно.
+      if (Date.parse(c.to) < Date.now()) continue;
+      this.withdraw(c, 'wait');
+      c.lapsed = true;
+      this.event('alert', say('log.lapsed', { cert: called(c) }), say('log.waits'));
+    }
+  }
+  /** Единственное место, где согласие снимают: пометки, сделанные до него, возвращаются. */
+  private withdraw(c: CertRecord, decision: 'wait' | 'no'): void {
+    c.decision = decision;
+    delete c.installedAt;
+    delete c.by;
+    if (c.wasGone) c.goneAt ??= c.wasGone;
+    delete c.wasGone;
+  }
+  /** Доделывает за `lapse`: убирает из инструментов и говорит один раз обо всех. Кого человек убрал сам, о том молчим. */
+  private async settleLapsed(): Promise<void> {
+    const all = Object.entries(this.s.certs).filter(([, c]) => c.lapsed);
+    if (!all.length || this.closing) return;
+    await this.tidy();
+    for (const [, c] of all) delete c.lapsed;
+    this.store.save();
+    const l = all.filter(([, c]) => c.decision === 'wait' && !c.hidden).map(([fp]) => fp);
+    this.d.changed?.();
+    if (!l.length) return;
+    const names = l.map((fp) => called(this.s.certs[fp]!));
+    this.d.notify?.({
+      title: say('log.lapsed', { cert: l.length === 1 ? names[0]! : names }),
+      text: l.length === 1 ? say('note.waits', { cert: names[0]! }) : say('note.waitsMany', { n: l.length }),
+      go: `ask:${l[0]!}`,
+    });
+  }
+  private proof(fp: string): Proof {
+    const c = this.s.certs[fp]!;
+    if (this.vouched.has(fp)) return 'mac';
+    return this.given(c) ? 'soft' : 'strict';
+  }
+  /** Сертификат сейчас даёт сама компания: он в подключённом репозитории или в файле, и сверка его не опровергла. */
+  private given(c: CertRecord): boolean {
+    return !c.goneAt && !c.doubt && firm(c.via) && (c.via.how !== 'repo' || c.sources.length > 0);
   }
   /** Чему доверяет связка ключей. Нужно инструментам, которые смотрят в неё. */
   inKeychain = (): Set<string> | null => {
@@ -469,21 +562,54 @@ export class Engine {
 
   /** Согласие человека. Окно лишь передаёт введённое, сравнивает движок. */
   approve(fp: string, typed: string): Promise<Outcome> {
+    return this.agree(fp, () => {
+      // Отпечаток из команды самого Yakor совпадёт всегда и ничего не докажет.
+      if (isOurs(typed)) return no('mismatch', say('ask.ours'));
+      const got = cleanFp(typed);
+      return isFp(got) && got === fp ? 'typed' : no('mismatch', say('no.mismatch'));
+    });
+  }
+  /** Человек ввёл полный, но чужой отпечаток. Закрыть окно и обойти после этого сверку нельзя. */
+  doubt(fp: string, typed: string): null {
+    const rec = this.s.certs[fp];
+    const got = cleanFp(typed);
+    if (this.store.damaged || !rec || rec.decision === 'yes' || rec.doubt || !isFp(got) || got === fp) return null;
+    rec.doubt = rec.via.how === 'file' && firm(rec.via) ? 'file' : 'other';
+    this.store.save();
+    this.d.changed?.();
+    return null;
+  }
+  /**
+   * Согласие без отпечатка. Можно ли так, решает движок: окно говорит только, что увидел человек. Без предупреждения
+   * ставим, лишь пока macOS доверяет сертификату сама.
+   */
+  approveBare(fp: string, by: 'mac' | 'warned'): Promise<Outcome> {
+    return this.agree(fp, async () => {
+      await this.vouch();
+      const proof = this.proof(fp);
+      // Записываем настоящее основание, а не то, что прислало окно.
+      if (proof === 'mac') return 'mac';
+      return proof === 'soft' && by === 'warned' ? 'warned' : no('mismatch', say('no.proof'));
+    });
+  }
+  private agree(
+    fp: string,
+    /** На чём держится согласие или почему его нет. */
+    check: () => By | Outcome | Promise<By | Outcome>,
+  ): Promise<Outcome> {
     const ask = (this.asking = { off: false });
     return this.one(async () => {
       const stop = this.guard();
       if (stop) return stop;
       const rec = this.s.certs[fp];
       if (!rec || rec.decision === 'yes') return no('gone', say('no.queue'));
-      // Отпечаток из команды самого Yakor совпадёт всегда и ничего не докажет.
-      if (isOurs(typed)) return no('mismatch', say('ask.ours'));
-      const got = cleanFp(typed);
-      if (!isFp(got) || got !== fp) return no('mismatch', say('no.mismatch'));
+      const by = await check();
+      if (typeof by !== 'string') return by;
       const bad = this.unfit(fp);
       if (bad) return bad;
-      this.show({ what: 'install', human: true });
+      this.show({ what: 'install', human: by !== 'mac' });
       try {
-        return await this.install(fp, rec, ask);
+        return await this.install(fp, rec, ask, by);
       } finally {
         this.show(null);
       }
@@ -494,7 +620,7 @@ export class Engine {
     const bad = x ? refuse(x, new Date()) : 'broken';
     return bad ? no('refused', say('no.unfit', { why: why(bad) })) : null;
   }
-  private async install(fp: string, rec: CertRecord, ask: { off: boolean }): Promise<Outcome> {
+  private async install(fp: string, rec: CertRecord, ask: { off: boolean }, by: By): Promise<Outcome> {
     await this.look();
     const want = [this.cert(fp)];
     const cert = called(rec);
@@ -504,6 +630,11 @@ export class Engine {
     const ready = await has(key);
     // Окна с паролем может и не быть: корень уже поставил MDM. Отмена действует и тогда.
     if (ask.off) return no('cancelled', say('no.cancelled'));
+    // Доверие macOS пропало за эти секунды: на него и соглашались, а своего на этом основании не даём.
+    if (!ready && by === 'mac') {
+      await this.vouch();
+      return no('mismatch', say('no.proof'));
+    }
     if (!ready) {
       try {
         await this.change(key, [fp], []);
@@ -518,6 +649,10 @@ export class Engine {
     }
     rec.decision = 'yes';
     rec.installedAt = new Date().toISOString();
+    rec.by = by;
+    // Доверие macOS сомнений не снимает: если она передумает, понадобится верный отпечаток.
+    if (by === 'typed') delete rec.doubt;
+    if (rec.goneAt) rec.wasGone = rec.goneAt;
     delete rec.goneAt;
     delete rec.kept;
     delete rec.hidden;
@@ -542,7 +677,14 @@ export class Engine {
       }
     }
     const n = done.filter((id) => id !== KEYCHAIN).length;
-    const e = this.event('shield', say('log.installed', { cert }), n ? say('log.intoTools', { n }) : say('log.into'), {
+    const into = ready
+      ? n
+        ? say('log.toTools', { n })
+        : say('log.had')
+      : n
+        ? say('log.intoTools', { n })
+        : say('log.into');
+    const e = this.event('shield', say(by === 'warned' ? 'log.installedBare' : 'log.installed', { cert }), into, {
       do: 'install',
       fp,
       tools: done,
@@ -813,10 +955,13 @@ export class Engine {
       try {
         // Без согласия его никто не ставил, поэтому и вернуть можно только через согласие.
         const cert = called(rec);
-        const gone = !!rec.goneAt || rec.decision !== 'yes';
+        let gone = true;
+        let by: CertRecord['by'];
         const r = await this.takeOut([fp], () => {
-          rec.decision = 'no';
-          delete rec.installedAt;
+          // Смотрим после осмотра: macOS могла перестать ему доверять.
+          gone = !!rec.goneAt || rec.decision !== 'yes';
+          by = rec.by;
+          this.withdraw(rec, 'no');
           if (!rec.sources.length) rec.hidden = true;
         });
         if ('ok' in r) return r;
@@ -828,7 +973,7 @@ export class Engine {
               ? say('log.removedAway', { cert, tools: r.away })
               : say('log.removed', { cert }),
           this.rest(r),
-          { do: 'remove', fp, gone },
+          { do: 'remove', fp, gone, by, addedAt: rec.addedAt },
         );
         await this.syncEnv();
         await this.after();
@@ -856,8 +1001,7 @@ export class Engine {
         );
         const r = await this.takeOut(Object.keys(this.s.certs), (fps) => {
           for (const fp of fps) {
-            this.s.certs[fp]!.decision = 'no';
-            delete this.s.certs[fp]!.installedAt;
+            this.withdraw(this.s.certs[fp]!, 'no');
           }
         });
         if ('ok' in r) return r;
@@ -984,8 +1128,7 @@ export class Engine {
       if (rec.decision !== 'yes') return no('gone', say('no.already'));
       if (this.later(e, '*', u.fp)) return no('gone', say('no.installedAgain'));
       const r = await this.takeOut([u.fp], () => {
-        rec.decision = 'wait';
-        delete rec.installedAt;
+        this.withdraw(rec, 'wait');
       });
       if ('ok' in r) return r;
       e.text = this.rest(r, say('log.cancelled'));
@@ -995,15 +1138,20 @@ export class Engine {
     }
     if (rec.decision === 'yes') return no('gone', say('no.installed'));
     delete rec.hidden;
-    // Компания убрала его из репозитория: вернуть можно только через новое согласие.
-    if (u.gone || rec.goneAt) {
-      rec.decision = 'wait';
+    await this.vouch();
+    const by = u.by ?? 'typed';
+    // Прежнее согласие годится, только пока держится на том же: компания могла убрать сертификат из репозитория, macOS —
+    // перестать доверять, а сам он — прийти заново из другого места или не пройти сверку.
+    const holds = by === 'typed' || (by === 'mac' ? this.vouched.has(u.fp) : this.proof(u.fp) !== 'strict');
+    const same = !u.addedAt || u.addedAt === rec.addedAt;
+    if (u.gone || rec.goneAt || rec.doubt || rec.decision !== 'no' || !same || !holds) {
+      this.withdraw(rec, 'wait');
       return { ok: true, text: say('note.waits', { cert }) };
     }
     const bad = this.unfit(u.fp);
     if (bad) return bad;
-    this.show({ what: 'install', human: true });
-    const r = await this.install(u.fp, rec, (this.asking = { off: false }));
+    this.show({ what: 'install', human: by !== 'mac' });
+    const r = await this.install(u.fp, rec, (this.asking = { off: false }), by);
     return r.ok ? { ok: true, text: say('done.returned', { cert }) } : r;
   }
 
@@ -1109,6 +1257,7 @@ export class Engine {
         await this.pull(src);
         // Человек сам увидел отказ: записываем сразу, а уведомлять уже не о чем.
         if (src.problem && !PASSING.has(src.problem.code)) this.lostSource(src, true);
+        await this.vouch();
         this.announce(false);
         return src.problem ? no(src.problem.code, say('no.access')) : { ok: true, text: say('done.access') };
       } finally {
@@ -1119,6 +1268,7 @@ export class Engine {
   /** `tell` — проверка идёт сама. В ответ на действие человека уведомления не нужны: он и так смотрит в окно. */
   private async pullAll(tell: boolean): Promise<void> {
     for (const src of [...this.s.sources]) await this.pull(src);
+    await this.vouch();
     this.announce(tell);
   }
   /** Одно уведомление на каждый вид новостей. Говорим после всех источников: сертификат мог переехать из одного в другой. */
@@ -1135,7 +1285,9 @@ export class Engine {
     if (n === 1)
       this.d.notify?.({
         title: say('note.fresh'),
-        text: say('note.waits', { cert: called(this.s.certs[fresh[0]!]!) }),
+        text: say(this.vouched.has(fresh[0]!) ? 'note.ready' : 'note.waits', {
+          cert: called(this.s.certs[fresh[0]!]!),
+        }),
         go: `ask:${fresh[0]!}`,
       });
     if (n > 1)
@@ -1246,9 +1398,11 @@ export class Engine {
     for (const r of got.roots) {
       const c = this.s.certs[r.fp];
       if (c) {
-        if (c.via.how === 'found') c.via = via;
+        // Нашёлся сам, а теперь лежит у компании: этот источник надёжнее.
+        if (c.via.how === 'found' || (!firm(c.via) && c.decision !== 'yes')) c.via = via;
         if (!c.sources.includes(src.id)) c.sources.push(src.id);
         delete c.goneAt;
+        delete c.wasGone;
         delete c.kept;
         if (!c.hidden) continue;
         // Источник подключили заново: старый отказ был про прежний.
@@ -1298,40 +1452,118 @@ export class Engine {
     };
   }
 
-  /** Файл выбирает человек в окне системы; путь приходит от main, а не от страницы. */
-  addFile(path: string): Promise<Picked> {
-    return this.one(async () => {
-      const stop = this.guard();
-      if (stop) return stop;
-      let body: Buffer;
-      try {
-        if (statSync(path).size > MAX_FILE) return no('big', say('no.big'));
-        body = readFileSync(path);
-      } catch {
-        return no('read', say('no.unreadable'));
-      }
-      const file = visible(basename(path));
-      const r = readCerts(path, body);
-      if (r.secret) return no('secret', say('no.secret'));
-      if (!r.roots.length) {
-        const wrong = wrongFile(body, r.refused);
-        return wrong ? { ...no('refused', say('wrong.title')), wrong } : no('refused', say('no.noCerts'));
-      }
-      let first = '';
-      for (const root of r.roots) {
-        const c = this.s.certs[root.fp];
-        if (c && !c.hidden) {
-          if (c.decision !== 'yes') first ||= root.fp;
-          continue;
+  /**
+   * Корни ждут сверки. Возвращает первый, который надо сверить, или пусто, если все уже установлены. Зовём только
+   * изнутри `one`: сама в очередь не встаёт, иначе та ждала бы саму себя.
+   */
+  private enqueue(roots: Root[], via: Via): string {
+    let first = '';
+    for (const root of roots) {
+      const c = this.s.certs[root.fp];
+      if (c && !c.hidden) {
+        if (c.decision !== 'yes') {
+          first ||= root.fp;
+          // Yakor нашёл его сам, репозиторий его убрал или отпечаток не совпал, а теперь человеку прислали файл. Тот же
+          // файл второй раз ничего не меняет, и живой репозиторий на файл тоже.
+          if (firm(via) && c.doubt !== 'file' && !this.given(c)) {
+            c.via = via;
+            delete c.goneAt;
+            delete c.doubt;
+          }
         }
-        this.s.certs[root.fp] = this.record(root, { how: 'file', name: file });
-        first ||= root.fp;
+        continue;
       }
-      this.wiped = undefined;
-      this.store.save();
+      this.s.certs[root.fp] = {
+        ...this.record(root, via),
+        ...(c?.doubt && (c.doubt === 'file' || !firm(via)) && { doubt: c.doubt }),
+      };
+      first ||= root.fp;
+    }
+    this.wiped = undefined;
+    this.store.save();
+    this.d.changed?.();
+    return first;
+  }
+
+  /** Файл выбирает человек в окне системы; путь приходит от main, а не от страницы. */
+  async addFile(path: string): Promise<Picked> {
+    const stop = this.guard();
+    if (stop) return stop;
+    let body: Buffer;
+    try {
+      if (statSync(path).size > MAX_FILE) return no('big', say('no.big'));
+      body = readFileSync(path);
+    } catch {
+      return no('read', say('no.unreadable'));
+    }
+    const r = readCerts(path, body);
+    if (r.secret) return no('secret', say('no.secret'));
+    if (r.roots.length)
+      return this.one(async () => {
+        const site = split(body).some((x) => x && !x.ca);
+        const fp = this.enqueue(r.roots, { how: 'file', name: visible(basename(path)), ...(site && { site }) });
+        await this.vouch();
+        return fp ? { ok: true, fp } : no('same', say('no.installed'));
+      });
+    const wrong = wrongFile(body, r.refused);
+    if (!wrong) return no('refused', say('no.noCerts'));
+    if (wrong !== 'below') return { ...no('refused', say('wrong.title')), wrong };
+    // Корня в файле нет, но по нему видно, кто выше.
+    const all = split(body)
+      .flatMap((x) => (x ? [x] : []))
+      .slice(0, MOST);
+    const start = lowest(all)!;
+    const links = [start, ...all.filter((x) => x !== start)].map((x) => ({ x, from: 'file' as const }));
+    const found = await this.seek(this.finder.start(whoseOf(start), () => Promise.resolve(links)));
+    return { ...no('refused', say('wrong.title')), found };
+  }
+
+  // ---------- Поиск корня ----------
+
+  /** Ищет вне очереди: сеть отвечает долго, а установка ждать не должна. В очередь встаёт только запись. */
+  private readonly finder = new Finder({
+    known: () => Object.keys(this.s.certs).flatMap((fp) => split(this.cert(fp).der).flatMap((x) => (x ? [x] : []))),
+    all: () => this.d.keychain.all(),
+    allowed: (url) => this.d.issuer.allowed(url),
+    get: (url, signal) => this.d.issuer.get(url, signal),
+    unfit: (x, why) => ({ is: 'unfit', wrong: wrongOf(x, why) }),
+    add: (x, via, still) =>
+      this.one(async (): Promise<Found> => {
+        // Очередь могла быть занята полминуты, и за это время человек передумал.
+        if (!still()) return OFF;
+        const stop = this.guard();
+        if (stop && !stop.ok) return { is: 'no', text: stop.text };
+        const roots = readCerts('root.der', Buffer.from(x.raw)).roots;
+        const whose = via.how === 'chain' ? via.name : '';
+        const fp = this.enqueue(roots, via);
+        await this.vouch();
+        return fp ? { is: 'root', fp, whose } : { is: 'have', name: called({ name: roots[0]!.name }), whose };
+      }),
+  });
+  async find(input: string): Promise<Found> {
+    const stop = this.guard();
+    if (stop && !stop.ok) return { is: 'no', text: stop.text };
+    const url = siteUrl(input, true);
+    if (!url) return { is: 'wrong' };
+    const sent = async (signal: AbortSignal) =>
+      (await siteCerts(url, signal)).all.map((x) => ({ x, from: 'site' as const }));
+    const found = await this.seek(this.finder.start(short(new URL(url).host), sent));
+    // В настройках этот адрес уже не «неизвестный»: его корень ждёт сверки.
+    if (found.is === 'root' && this.s.sites.includes(url)) {
+      this.roots.set(url, found.fp);
       this.d.changed?.();
-      return Promise.resolve(first ? { ok: true, fp: first } : no('same', say('no.installed')));
-    });
+    }
+    return found;
+  }
+  private seek(found: Promise<Found>): Promise<Found> {
+    return found.catch((e: unknown) => ({ is: 'no', text: reason(e) }));
+  }
+  findLoad(id: string): Promise<Found> {
+    return this.seek(this.finder.load(id));
+  }
+  cancelFind(): null {
+    this.finder.cancel();
+    return null;
   }
 
   // ---------- Сайты и настройки ----------
@@ -1425,7 +1657,12 @@ export class Engine {
       this.s.certs[c.fp] = {
         ...this.record(c, { how: 'found' }),
         ...(has.includes(c.fp)
-          ? { decision: 'yes', installedAt: new Date().toISOString() }
+          ? {
+              decision: 'yes',
+              installedAt: new Date().toISOString(),
+              // Не мы его ставили в связку: согласие держится на чужом доверии.
+              ...(!kept.some((k) => k.fp === c.fp) && { by: 'mac' }),
+            }
           : { decision: 'no', hidden: true }),
       };
     for (const [id, fps] of at) this.own(id, fps);
@@ -1443,6 +1680,8 @@ export class Engine {
         // Сертификат мог успеть встать, а согласие не записаться: спрашиваем заново, но помним, что он наш.
         await this.settle(p.tool, p.add, p.remove);
         this.store.end();
+        // Оставленное Yakor до сверки с журналом выглядело чужим.
+        await this.vouch();
       }
       if (!this.store.damaged) {
         await this.recall();
@@ -1465,7 +1704,7 @@ export class Engine {
   private views(): CertView[] {
     const now = Date.now();
     // Порядок групп одинаковый на всех языках: репозитории, файлы, найденное.
-    const rank = (c: CertView) => (c.source ? -1 : ['repo', 'file', 'found'].indexOf(c.via.how));
+    const rank = (c: CertView) => (c.source ? -1 : ['repo', 'file', 'chain', 'found'].indexOf(c.via.how));
     const name = new Map(this.s.sources.map((x) => [x.id, this.label(x)]));
     const group = (c: CertView) => (c.source && name.get(c.source)) ?? c.group;
     /** Где он сейчас, а убранный — откуда убрали, если тот репозиторий ещё подключён. */
@@ -1490,6 +1729,8 @@ export class Engine {
           soon: daysLeft <= SOON,
           limited,
           decision,
+          proof: this.proof(fp),
+          doubt: c.doubt,
           via,
           group: via.how === 'repo' ? `repo ${via.name}` : via.how,
           source: home(c)?.id,

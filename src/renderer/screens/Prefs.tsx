@@ -193,7 +193,7 @@ function Sites({ s, x }: { s: Snapshot; x: Ctx }) {
   const says = (r: SiteView) => {
     if (r.root === 'wait') return <State kind="busy">{t('ui.checking')}</State>;
     if (r.root === 'none') return <State kind="attn">{t('set.siteSilent')}</State>;
-    if (r.root === 'public' || r.root === 'unknown') return <State kind="attn">{t('set.siteUnfit')}</State>;
+    if (r.root === 'public') return <State kind="attn">{t('set.siteUnfit')}</State>;
     return on(r) ? <Ok text={t('set.siteChecked')} /> : <State kind="attn">{t('set.siteNot')}</State>;
   };
   const add = async () => {
@@ -230,7 +230,13 @@ function Sites({ s, x }: { s: Snapshot; x: Ctx }) {
                   {why(r)}
                 </div>
               </div>
-              {says(r)}
+              {r.root === 'unknown' ? (
+                <Act icon={SIGN.search} onClick={() => x.findRoot(r.url)}>
+                  {t('set.siteFind')}
+                </Act>
+              ) : (
+                says(r)
+              )}
               <Act
                 variant="ghost"
                 icon={SIGN.refuse}

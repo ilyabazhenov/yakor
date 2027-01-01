@@ -110,6 +110,68 @@ describe('источник', () => {
     expect(names(e)).toEqual(['A:wait']);
     expect(e.snapshot().sources).toHaveLength(1);
   });
+  it('сомнение в отпечатке репозиторий снять не может: ни убрав сертификат, ни после отключения', async () => {
+    const e = new Mac().engine();
+    const a = cert('A');
+    const box = hosted(e, [a, cert('B')]);
+    await e.connect(URL_);
+    e.doubt(a.fp, 'AB'.repeat(32));
+    const proof = () => e.snapshot().certs.find((c) => c.fp === a.fp)?.proof;
+    expect(proof()).toBe('strict');
+    const all = box.certs;
+    box.certs = all.slice(1);
+    await e.check();
+    expect(proof()).toBeUndefined();
+    box.certs = all;
+    await e.check();
+    expect(proof()).toBe('strict');
+    await e.disconnect(e.snapshot().sources[0]!.id);
+    await e.connect(URL_);
+    expect(proof()).toBe('strict');
+  });
+  it('убранный из репозитория без отпечатка не ставит и после «Убрать всё», удаления и отключения', async () => {
+    const proof = (e: Talking, c: Made) => e.snapshot().certs.find((x) => x.fp === c.fp)?.proof;
+    const setup = async () => {
+      const mac = new Mac();
+      const e = mac.engine();
+      const [a, b] = [cert('A'), cert('B')];
+      const box = hosted(e, [a, b]);
+      await e.connect(URL_);
+      return { mac, e, a, box, without: [b] };
+    };
+    {
+      const { e, a, box, without } = await setup();
+      await e.wipe();
+      box.certs = without;
+      await e.undo(e.snapshot().events[0]!.id);
+      expect(proof(e, a)).toBe('strict');
+    }
+    for (const way of ['wipe', 'remove'] as const) {
+      const { e, a, box, without } = await setup();
+      await e.approve(a.fp, a.fp);
+      box.certs = without;
+      await e.check();
+      // Отменили и поставили по отпечатку уже убранный.
+      await e.undo(e.snapshot().events.find((x) => x.title === 'A установлен')!.id);
+      expect(proof(e, a)).toBe('strict');
+      await e.approve(a.fp, a.fp);
+      await (way === 'wipe' ? e.wipe() : e.remove(a.fp));
+      await e.undo(e.snapshot().events[0]!.id);
+      expect(e.snapshot().certs.find((x) => x.fp === a.fp)).toMatchObject({ decision: 'wait', proof: 'strict' });
+    }
+    {
+      const { e, a, box, without } = await setup();
+      const done = await e.approve(a.fp, a.fp);
+      await e.disconnect(e.snapshot().sources[0]!.id);
+      if (!done.ok) throw new Error('approve');
+      await e.undo(done.event!);
+      expect(proof(e, a)).toBe('strict');
+      box.certs = without;
+      await e.connect(URL_);
+      await e.check();
+      expect(proof(e, a)).not.toBe('soft');
+    }
+  });
   it('отключение источника оставляет установленное', async () => {
     const mac = new Mac();
     const e = mac.engine();
@@ -445,13 +507,9 @@ describe('сайты', () => {
         'connect ECONNREFUSED',
       ].map(verdict),
     ).toEqual(['ok', 'cert', 'trust', 'trust', 'net']);
-    expect(['git.test', 'https://a.test:8443/x?y', 'http://a.test', 'https://-a.test', 'x'].map(siteUrl)).toEqual([
-      'https://git.test',
-      'https://a.test:8443',
-      null,
-      null,
-      null,
-    ]);
+    expect(
+      ['git.test', 'https://a.test:8443/x?y', 'http://a.test', 'https://-a.test', 'x'].map((s) => siteUrl(s)),
+    ).toEqual(['https://git.test', 'https://a.test:8443', null, null, null]);
   });
 });
 

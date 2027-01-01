@@ -3,7 +3,11 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-type Known = Record<'c27' | 'c24' | 'c12' | 'vos', { fp: string }> & { home: string };
+type Known = Record<'c27' | 'c24' | 'c12' | 'vos', { fp: string }> & {
+  home: string;
+  /** Внутренние сайты сцены `find`. */
+  sites: Record<'mac' | 'net' | 'down' | 'public' | 'self' | 'trust', string>;
+};
 export interface Yakor {
   app: ElectronApplication;
   page: Page;

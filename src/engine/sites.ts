@@ -1,20 +1,22 @@
 import { X509Certificate } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import tls from 'node:tls';
 import { fpOf } from '../core/cert.ts';
+import { climb, MOST, own, type Link } from '../core/chain.ts';
 import type { Installation, Run } from '../platform/types.ts';
 import { findNodes } from '../tools/node.ts';
 import { findPythons } from '../tools/python.ts';
 import type { Places } from '../platform/places.ts';
 
-/** Адрес сайта: только https и только начало, без пути, имени и пароля. */
-export function siteUrl(s: string): string | null {
+/** Адрес сайта: только https и только начало, без пути, имени и пароля. `near` — можно и короткое имя: `jira`. */
+export function siteUrl(s: string, near = false): string | null {
   try {
     const u = new URL(s.includes('://') ? s.trim() : `https://${s.trim()}`);
     return u.protocol === 'https:' &&
-      (u.hostname.includes('.') || u.hostname === 'localhost') &&
+      (near || u.hostname.includes('.') || u.hostname === 'localhost') &&
       !u.hostname.startsWith('-')
       ? u.origin
       : null;
@@ -23,38 +25,56 @@ export function siteUrl(s: string): string | null {
   }
 }
 
+/** Что прислал сайт: первым его собственный сертификат, дальше остальные в любом порядке. */
+interface Sent {
+  all: X509Certificate[];
+  /** Node доверяет сайту сам: его корень публичный. */
+  open: boolean;
+}
 /**
- * Каким корнем подтверждён сайт. Здесь соединение не проверяется нарочно: мы лишь читаем цепочку, ничего не
- * отправляем и сразу закрываем. Настоящую проверку делают сами инструменты.
+ * Сертификаты сайта. Здесь соединение не проверяется нарочно: мы лишь читаем цепочку, ничего не отправляем и сразу
+ * закрываем. Настоящую проверку делают сами инструменты. Сайт не ответил — список пуст.
  */
-export function siteRoot(url: string, known: { fp: string; der: Buffer }[], timeout = 8000): Promise<string> {
+export function siteCerts(url: string, signal?: AbortSignal, timeout = 8000): Promise<Sent> {
   const u = new URL(url);
+  const host = u.hostname.replace(/^\[|\]$/g, '');
   return new Promise((done) => {
     const s = tls.connect({
-      host: u.hostname,
+      host,
       port: Number(u.port || 443),
-      servername: u.hostname,
+      ...(isIP(host) ? {} : { servername: host }),
       rejectUnauthorized: false,
     });
-    const end = (r: string) => {
+    const end = (all: X509Certificate[]) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', off);
+      const open = s.authorized;
       s.destroy();
-      done(r);
+      done({ all, open });
     };
-    const timer = setTimeout(() => end('none'), timeout);
-    s.on('error', () => end('none'));
+    const off = () => end([]);
+    const timer = setTimeout(off, timeout);
+    signal?.addEventListener('abort', off, { once: true });
+    s.on('error', off);
     s.on('secureConnect', () => {
-      let top: X509Certificate | undefined = s.getPeerX509Certificate();
-      for (let i = 0; i < 10 && top?.issuerCertificate && top.issuerCertificate !== top; i++)
-        top = top.issuerCertificate;
-      if (!top) return end('none');
-      const hit = known.find((k) => {
-        const x = new X509Certificate(k.der);
-        return fpOf(top.raw) === k.fp || (top.checkIssued(x) && top.verify(x.publicKey));
-      });
-      end(hit ? hit.fp : s.authorized ? 'public' : 'unknown');
+      const all: X509Certificate[] = [];
+      let x: X509Certificate | undefined = s.getPeerX509Certificate();
+      for (; x && all.length < MOST && !all.includes(x); x = x.issuerCertificate) all.push(x);
+      end(all);
     });
   });
+}
+
+/** Каким корнем подтверждён сайт. */
+export async function siteRoot(url: string, known: { fp: string; der: Buffer }[], timeout = 8000): Promise<string> {
+  const { all, open } = await siteCerts(url, undefined, timeout);
+  if (!all[0]) return 'none';
+  const link = (x: X509Certificate): Link => ({ x, from: 'site' });
+  // Корень, который прислал сам сайт, не нужен: он бывает другим выпуском того же корня, что у нас.
+  const middle = all.slice(1).filter((x) => !own(x));
+  const top = climb(link(all[0]), [...known.map((k) => new X509Certificate(k.der)), ...middle].map(link)).at(-1)!.x;
+  const hit = known.find((k) => fpOf(top.raw) === k.fp);
+  return hit ? hit.fp : open ? 'public' : 'unknown';
 }
 
 /** `trust` — инструмент не верит, `cert` — ошибка в сертификате самого сайта, `net` — не дозвонился. */

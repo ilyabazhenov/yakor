@@ -115,6 +115,9 @@ describe('просьбы окна', () => {
   it.each([
     ['check', null],
     ['approve', { fp, typed: 'x' }],
+    ['approveBare', { fp, by: 'mac' }],
+    ['approveBare', { fp, by: 'warned' }],
+    ['doubt', { fp, typed: 'x' }],
     ['settings', { login: true }],
   ])('пускает %s', (t, b) => expect(valid(t, b)).toBe(true));
   it.each([
@@ -125,6 +128,9 @@ describe('просьбы окна', () => {
     ['approve', { fp: 'x', typed: 'x' }],
     ['approve', { fp, typed: 'x', force: true }],
     ['approve', [fp, 'x']],
+    ['approveBare', { fp }],
+    ['approveBare', { fp, by: 'yes' }],
+    ['approveBare', { fp, by: 'mac', typed: 'x' }],
     ['settings', {}],
     ['settings', { login: 'yes' }],
     ['addSite', { url: 'x'.repeat(2001) }],

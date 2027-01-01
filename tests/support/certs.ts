@@ -25,6 +25,10 @@ interface Options {
   san?: string;
   /** Для чего выдан: по умолчанию сертификат с адресом — серверный. */
   purpose?: string;
+  /** Где, по словам сертификата, лежит сертификат издателя. */
+  aia?: string[];
+  /** Взять ключ другого сертификата: так бывает у перевыпущенных корней. */
+  same?: Made;
 }
 const stamp = (d: number) => `${new Date(Date.now() + d * 86_400_000).toISOString().replace(/\D/g, '').slice(0, 14)}Z`;
 export const from = stamp;
@@ -42,13 +46,15 @@ export function make(o: Options = {}): Made {
       'subjectKeyIdentifier=hash',
       ...(o.by ? ['authorityKeyIdentifier=keyid'] : []),
       ...(o.limit ? [`nameConstraints=critical,permitted;DNS:${o.limit}`] : []),
+      ...(o.aia ? [`authorityInfoAccess=@aia`] : []),
       ...(o.san ? [`subjectAltName=DNS:${o.san}`, `extendedKeyUsage=${o.purpose ?? 'serverAuth'}`] : []),
     ].join('\n');
     writeFileSync(
       at('c.cnf'),
-      `[req]\ndistinguished_name=n\nprompt=no\nutf8=yes\nstring_mask=utf8only\n[n]\nCN=${name}\n[e]\n${ext}\n`,
+      `[req]\ndistinguished_name=n\nprompt=no\nutf8=yes\nstring_mask=utf8only\n[n]\nCN=${name}\n[e]\n${ext}\n[aia]\n${(o.aia ?? []).map((u, i) => `caIssuers;URI.${i}=${u}`).join('\n')}\n`,
     );
-    ssl('genpkey', ...(o.key ?? ['-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-256']), '-out', 'k');
+    if (o.same) writeFileSync(at('k'), o.same.key);
+    else ssl('genpkey', ...(o.key ?? ['-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-256']), '-out', 'k');
     ssl('req', '-new', '-key', 'k', '-config', 'c.cnf', '-out', 'r');
     const [a, b] = o.days ?? [stamp(-1), stamp(400)];
     writeFileSync(at('i'), '');

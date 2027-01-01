@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
+import { createHash, type X509Certificate } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sure, type Root } from '../../core/cert.ts';
+import { split, sure, type Root } from '../../core/cert.ts';
 import { say } from '../../i18n/say.ts';
 import {
   Cancelled,
@@ -17,6 +17,8 @@ import {
 } from '../types.ts';
 
 export const SECURITY = '/usr/bin/security';
+/** Корни, которые поставляет сама macOS. */
+export const SYSTEM = '/System/Library/Keychains/SystemRootCertificates.keychain';
 /** В одну проверку много процессов не запускаем. */
 const AT_ONCE = 6;
 
@@ -120,6 +122,15 @@ export class Keychain implements Keys {
     for (const c of known)
       if ((has.includes(c.fp) || Date.parse(c.to) < Date.now()) && (await this.stored(c, chain))) out.push(c);
     return out;
+  }
+
+  async all(): Promise<{ x: X509Certificate; system: boolean }[]> {
+    const read = async (system: boolean) => {
+      const r = await this.run(SECURITY, ['find-certificate', '-a', '-p', ...(system ? [SYSTEM] : [])]);
+      if (r.code >= 124) throw new Failure(say('err.macos'));
+      return split(Buffer.from(r.out)).flatMap((x) => (x ? [{ x, system }] : []));
+    };
+    return (await Promise.all([read(true), read(false)])).flat();
   }
 
   /** Человек передумал или приложение закрывают: снимаем окно с паролем. */

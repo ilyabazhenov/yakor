@@ -52,7 +52,21 @@ export interface CertRecord {
   commit?: Commit | undefined;
   addedAt: string;
   installedAt?: string | undefined;
+  /**
+   * На чём держится согласие: отпечаток, доверие macOS или предупреждение. У старых записей пусто: тогда отпечаток
+   * сверяли всегда.
+   */
+  by?: 'typed' | 'mac' | 'warned' | undefined;
+  /**
+   * Введённый отпечаток не совпал: без верного уже не ставим. `file` — у сертификата из файла: тот же файл ничего не
+   * докажет. Иначе хватит файла от компании.
+   */
+  doubt?: 'file' | 'other' | undefined;
+  /** macOS перестала доверять, а человеку об этом ещё не сказали. */
+  lapsed?: boolean | undefined;
   goneAt?: string | undefined;
+  /** Было `goneAt` до установки: если согласие отзовут, пометка вернётся. */
+  wasGone?: string | undefined;
   kept?: boolean | undefined;
   /** Убран человеком, и в источниках его нет: в списке не показываем. */
   hidden?: boolean | undefined;
@@ -65,7 +79,14 @@ export type Undo =
   | { do: 'install'; fp: string; tools: string[] }
   | { do: 'fix'; pairs: [tool: string, fp: string][] }
   | { do: 'redo'; pairs: [tool: string, fp: string][] }
-  | { do: 'remove'; fp: string; gone: boolean }
+  | {
+      do: 'remove';
+      fp: string;
+      gone: boolean;
+      /** На чём держалось согласие: запись к возврату могли создать заново. */
+      by?: CertRecord['by'];
+      addedAt?: string | undefined;
+    }
   | { do: 'decline'; fp: string }
   | { do: 'keep'; fp: string }
   | { do: 'accept'; tools: string[] }

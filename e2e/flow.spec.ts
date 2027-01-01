@@ -197,29 +197,29 @@ test('оборванная установка в очереди: пока macOS 
   await expect(page.getByText('Сертификат 2 из 2')).toBeVisible();
 });
 
-test('неподходящий файл: окно говорит, что в нём и что нужно, и даёт выбрать другой', async ({ open }) => {
+test('неподходящий файл: сертификат сайта ведёт к письму, истёкший корень — к другому файлу', async ({ open }) => {
   const { page, willPick } = await open('first');
   const ca = make({ name: 'Romashka Issuing CA' });
   const site = 'portal.romashka.test';
   await willPick(make({ name: site, san: site, ca: false, by: ca }).pem);
   const pick = page.getByRole('button', { name: 'Выбрать файл' });
   await pick.click();
-  const box = page.getByRole('dialog', { name: 'Нужен другой сертификат' });
-  await expect(box).toContainText(`В файле сертификат сайта ${site}.`);
-  await expect(box).toContainText('Romashka Issuing CA');
+  const letter = page.getByRole('dialog', { name: 'Попросите сертификат у ИТ-поддержки' });
+  await expect(letter).toContainText(`которым подтверждён ${site}.`);
+  await expect(letter).toContainText('Не хватает сертификата «Romashka Issuing CA»');
   await page.keyboard.press('Escape');
-  await expect(box).toBeHidden();
+  await expect(letter).toBeHidden();
   await expect(pick).toBeFocused();
 
+  await willPick(make({ name: 'Old Root', days: [from(-9), from(-2)] }).pem);
   await pick.click();
+  const box = page.getByRole('dialog', { name: 'Нужен другой сертификат' });
+  await expect(box).toContainText('Сертификат истёк');
+  await expect(box).toContainText('Old Root');
   const other = box.getByRole('button', { name: 'Выбрать другой файл' });
   // Передумал: объяснение на месте.
   await willPick(null);
   await other.click();
-  await expect(box).toContainText(site);
-  await willPick(make({ name: 'Old Root', days: [from(-9), from(-2)] }).pem);
-  await other.click();
-  await expect(box).toContainText('Сертификат истёк');
   await expect(box).toContainText('Old Root');
   await willPick(ca.pem);
   await other.click();
@@ -554,4 +554,177 @@ test('репозиторий не читается: видно у значка, 
       path: `${process.env.YAKOR_SHOTS}/deaf.png`,
       clip: { x: 0, y: 0, width: 340, height: 220 },
     });
+});
+
+test('корень по адресу сайта: найден на Mac, сверка та же, чужой отпечаток не подходит', async ({ open }) => {
+  const { page, known } = await open('find');
+  await page.getByRole('button', { name: 'Найти по адресу сайта' }).click();
+  const field = page.locator('[data-in=find]');
+  await expect(field).toBeFocused();
+  await field.fill('http://a.test');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Нужен адрес сайта, который начинается с https://')).toBeVisible();
+  await field.fill('https://127.0.0.1:1');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Сайт не отвечает')).toBeVisible();
+  await field.fill(known.sites.mac);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(`Нашёлся корневой сертификат для ${known.sites.mac.slice(8)}`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Сверьте Meridian Root CA 2024' })).toBeVisible();
+  await expect(page.getByText('Найден на этом Mac')).toBeVisible();
+  await expect(page.locator('[data-in=fp]')).toBeFocused();
+  const text = await shown(page);
+  for (const c of chunks(known.c24.fp)) expect(text).not.toContain(c);
+  await page.locator('[data-in=fp]').fill('AB'.repeat(32));
+  await expect(page.getByRole('alertdialog')).toContainText('подсунули чужой сертификат');
+  await page.getByRole('button', { name: 'Ввести заново' }).click();
+  await page.locator('[data-in=fp]').fill(known.c24.fp);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('Meridian Root CA 2024 установлен').first()).toBeVisible();
+});
+
+test('корень скачивает только с согласия, о каждом сертификате спрашивает', async ({ open }) => {
+  const { page, known } = await open('find');
+  // Настоящий буфер обмена принадлежит человеку за этим Mac: тест его не трогает.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = (x) => {
+      document.documentElement.dataset.copied = x;
+      return Promise.resolve();
+    };
+  });
+  await page.getByRole('button', { name: 'Подключить репозиторий' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Найти по адресу сайта' }).click();
+  await page.locator('[data-in=find]').fill(known.sites.net);
+  await page.keyboard.press('Enter');
+  const load = page.getByRole('button', { name: 'Скачать', exact: true });
+  await expect(page.getByRole('heading', { name: 'Скачать следующий сертификат?' })).toBeVisible();
+  await expect(page.locator('.yk-kv code')).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/policy\.crt$/);
+  // Enter сразу после поиска ничего не скачивает.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.yk-kv code')).toHaveText(/policy\.crt$/);
+  // Письмо можно взять и вместо скачивания, а потом вернуться.
+  await page.getByRole('button', { name: 'Спросить у ИТ-поддержки' }).click();
+  await page.getByRole('button', { name: 'Скопировать письмо' }).click();
+  await expect(page.getByText('Скопировано')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.dataset.copied)).toContain(
+    'Не хватает сертификата «Meridian Policy CA»',
+  );
+  await page.getByRole('button', { name: 'Назад' }).click();
+  await load.click();
+  await expect(page.locator('.yk-kv code')).toHaveText(/root-2027\.crt$/);
+  await load.click();
+  await expect(page.getByRole('heading', { name: 'Сверьте Meridian Root CA 2027' })).toBeVisible();
+  await expect(page.getByText(/^Скачан с 127\.0\.0\.1:\d+$/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.locator('.yk-side').getByRole('button', { name: 'Сертификаты' }).click();
+  await expect(page.getByText('Нашёл Yakor')).toBeVisible();
+});
+
+test('без отпечатка: Mac уже доверяет, файл после предупреждения, скачанный только по письму', async ({ open }) => {
+  const { page, known, willPick } = await open('find');
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = (x) => {
+      document.documentElement.dataset.copied = x;
+      return Promise.resolve();
+    };
+  });
+  const find = async (url: string) => {
+    await page.locator('[data-in=find]').fill(url);
+    await page.keyboard.press('Enter');
+  };
+  await page.getByRole('button', { name: 'Найти по адресу сайта' }).click();
+  await find(known.sites.trust);
+  await expect(page.locator('#dlg-t', { hasText: 'Установить Meridian Root CA 2021?' })).toBeVisible();
+  await expect(page.locator('[data-in=fp]')).toHaveCount(0);
+  // Enter, нажатый ещё в поиске, ничего не ставит.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#dlg-t', { hasText: 'Установить Meridian Root CA 2021?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Установить Meridian Root CA 2021?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Установить', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Установить', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('Meridian Root CA 2021 установлен').first()).toBeVisible();
+
+  // Лежит на Mac без доверия: без отпечатка только письмо.
+  await page.locator('.yk-side').getByRole('button', { name: 'Сертификаты' }).click();
+  await page.getByRole('button', { name: 'Добавить' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Найти по адресу сайта' }).click();
+  await find(known.sites.mac);
+  await expect(page.getByRole('heading', { name: 'Сверьте Meridian Root CA 2024' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Установить без сверки' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Спросить у ИТ-поддержки' }).click();
+  await page.getByRole('button', { name: 'Скопировать письмо' }).click();
+  await expect(page.getByText('Скопировано')).toBeVisible();
+  const letter = await page.evaluate(() => document.documentElement.dataset.copied);
+  expect(letter).toContain(`Не открывается ${known.sites.mac.slice(8)}.`);
+  expect(letter).toContain('«Meridian Root CA 2024»');
+  for (const c of chunks(known.c24.fp)) expect(letter).not.toContain(c);
+  await page.getByRole('button', { name: 'Назад' }).click();
+  await expect(page.locator('[data-in=fp]')).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  // Прислали файл: можно и без сверки, но с предупреждением.
+  const file = make({ name: 'Vostok Root' });
+  await willPick(file.pem);
+  await page.getByRole('button', { name: 'Добавить' }).click();
+  await page.getByRole('button', { name: 'Выбрать файл' }).click();
+  await expect(page.getByRole('heading', { name: 'Сверьте Vostok Root' })).toBeVisible();
+  await page.locator('[data-in=fp]').fill('AB'.repeat(32));
+  await page.getByRole('button', { name: 'Ввести заново' }).click();
+  // Отпечаток не совпал: обойти сверку нельзя, даже если закрыть окно и открыть снова.
+  await page.locator('[data-in=fp]').fill('');
+  await expect(page.getByRole('button', { name: 'Спросить у ИТ-поддержки' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Vostok Root/ }).click();
+  await page.getByRole('button', { name: 'Сверить' }).click();
+  await expect(page.getByRole('button', { name: 'Спросить у ИТ-поддержки' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Установить без сверки' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await willPick(make({ name: 'Severny Root' }).pem);
+  await page.getByRole('button', { name: 'Добавить' }).click();
+  await page.getByRole('button', { name: 'Выбрать файл' }).click();
+  await page.getByRole('button', { name: 'Установить без сверки' }).click();
+  await expect(page.getByText('чужие люди смогут подделать')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('чужие люди смогут подделать')).toBeVisible();
+  await page.getByRole('button', { name: 'Установить без сверки' }).click();
+  await expect(page.getByText('Severny Root установлен без сверки').first()).toBeVisible();
+});
+
+test('поиск корня: письмо, публичный, самоподписанный и поиск из настроек', async ({ open }) => {
+  const { page, known } = await open('find');
+  const find = async (url: string) => {
+    await page.getByRole('button', { name: 'Найти по адресу сайта' }).click();
+    await page.locator('[data-in=find]').fill(url);
+    await page.keyboard.press('Enter');
+  };
+  await find(known.sites.down);
+  await page.getByRole('button', { name: 'Скачать', exact: true }).click();
+  await expect(page.getByText('127.0.0.1:1 не отвечает. Включите VPN')).toBeVisible();
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByText('127.0.0.1:1 не отвечает. Включите VPN')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Найти по адресу сайта' })).toBeFocused();
+  await find(known.sites.public);
+  await expect(page.getByText('Корневой, входит в macOS')).toBeVisible();
+  await page.getByRole('button', { name: 'Другой сайт' }).click();
+  await expect(page.locator('[data-in=find]')).toBeFocused();
+  await page.locator('[data-in=find]').fill(known.sites.self);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Корневого сертификата здесь нет' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.locator('.yk-side').getByRole('button', { name: 'Настройки' }).click();
+  await page.getByRole('button', { name: 'Проверка сайтом' }).click();
+  await page.locator('[data-in=site]').fill(known.sites.mac);
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Найти корневой' }).click();
+  await expect(page.getByRole('heading', { name: 'Сверьте Meridian Root CA 2024' })).toBeVisible();
+  // Сверка закрылась — человек снова в настройках.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-in=site]')).toBeVisible();
 });

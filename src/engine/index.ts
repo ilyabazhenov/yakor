@@ -10,6 +10,7 @@ import { places } from '../platform/places.ts';
 import { isLang } from '../shared/langs.ts';
 import { run } from '../platform/run.ts';
 import { GitSource } from '../sources/git.ts';
+import { IssuerSource } from '../sources/issuer.ts';
 import { BrewTool } from '../tools/homebrew.ts';
 import { JavaTool } from '../tools/java.ts';
 import { NodeTool } from '../tools/node.ts';
@@ -31,6 +32,7 @@ const deps: Deps = {
   keychain,
   env,
   git: new GitSource({ run, dir: data, find: () => findGit(run), proxy: () => env.proxy() }),
+  issuer: new IssuerSource({ proxy: () => env.proxy() }),
   run,
   places: at,
   system: `macOS ${process.argv[3] ?? ''}`.trim(),

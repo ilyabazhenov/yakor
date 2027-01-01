@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { short, visible, isOurs } from '../src/core/text.ts';
+import { cleanFp, short, visible, isOurs } from '../src/core/text.ts';
 import { masked, verdict } from '../src/renderer/verdict.ts';
 import type { CertView, Decision } from '../src/shared/model.ts';
 
@@ -42,6 +42,15 @@ it('отпечаток в имени файла или сертификата с
     expect(visible(`root-${x}.pem`), x).toMatch(/^root-a1:?a?…pem$|^root-a1a1…\.?pem$/i);
   // Хеш коммита и обычные имена остаются как есть.
   for (const x of ['a'.repeat(40), 'Meridian Root CA 2027', 'dead-beef.cafe.pem']) expect(short(x)).toBe(x);
+});
+it('каким бы ни был разделитель, показанное сверку не пройдёт', () => {
+  const marks = [...' !"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~·•–—…«»\u00a0\u200b\u0301\n\t'];
+  for (const m of marks)
+    for (const size of [1, 2, 4]) {
+      const x = A.fp.match(new RegExp(`.{${size}}`, 'g'))!.join(m);
+      expect(cleanFp(short(`Root ${x}`)), JSON.stringify(m)).not.toBe(A.fp);
+      expect(cleanFp(visible(x, 1000)), JSON.stringify(m)).not.toBe(A.fp);
+    }
 });
 it('в показанной команде целиком виден только отпечаток принятого сертификата', () => {
   const yes = cert(B.fp, 'B', 'yes');

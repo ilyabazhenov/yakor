@@ -26,12 +26,15 @@ log.fromKeychain
 log.fromList
 log.fromTools
 log.gone
+log.had
 log.installed
+log.installedBare
 log.into
 log.intoTools
 log.javaReset
 log.kept
 log.keptText
+log.lapsed
 log.left
 log.list
 log.lookAgain
@@ -49,6 +52,7 @@ log.skipped
 log.skippedMany
 log.skippedWhy
 log.soon
+log.toTools
 log.unread
 log.unreadText
 log.unsure

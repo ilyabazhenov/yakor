@@ -13,8 +13,8 @@ export default {
   'GitHub, Bitbucket or your own server. Yakor reads it with your Git and asks for no passwords.':
     'GitHub、Bitbucket 或你自己的服务器都可以。Yakor 使用你的 Git 读取仓库，不会索要密码。',
   'Check the fingerprint': '核对指纹',
-  'Paste it from your security portal. If the certificate was swapped, it cannot be installed.':
-    '从公司的安全门户拷贝指纹并粘贴。如果证书被调换，就无法安装。',
+  'Paste it from your security portal: if the certificate was swapped, Yakor will notice. If macOS already trusts it, just press Install.':
+    '从安全门户粘贴指纹：如果证书被调换，Yakor 会发现。如果 macOS 已经信任它，只需点按“安装”。',
   'Get back to work': '继续工作',
   'Yakor adds the certificate to every tool and checks every hour that it is still there.':
     'Yakor 会把证书添加到每个工具，并每小时检查证书是否还在。',
@@ -36,8 +36,8 @@ export default {
   'Certificates from your IT department and your own settings stay in place.':
     'IT 部门安装的证书和你自己的设置都保持不变。',
   'Collects no analytics': '不收集使用数据',
-  'It contacts your repositories, the sites you add, and GitHub for updates.':
-    '它会连接你的仓库、你添加的网站，以及用于检查更新的 GitHub。',
+  'It contacts your repositories, the sites you enter, and GitHub for updates. It downloads a root certificate only after showing you the address.':
+    '它会连接你的仓库、你输入的网站，以及用于检查更新的 GitHub。下载根证书之前，会先向你显示地址。',
   'Find the certificate and check it': '找到证书并核对',
   'Add it to the keychain': '添加到钥匙串',
   'Append it to the Node.js file': '追加到 Node.js 的文件',
@@ -69,8 +69,8 @@ export default {
   'Usually not: macOS only asks you to confirm the keychain change. If an administrator installed your Java, Yakor gives you the command to run.':
     '通常不需要：macOS 只会请你确认对钥匙串的更改。如果 Java 是由管理员安装的，Yakor 会给出需要运行的命令。',
   'Where do I get the fingerprint?': '从哪里获取指纹？',
-  'On your security portal or company wiki. The one in the repository will not do: whoever swaps the certificate can swap that too.':
-    '从公司的安全门户或 Wiki 获取。仓库里的指纹不行：能调换证书的人也能调换它。',
+  'On your security portal, in the company wiki or from IT support. The one in the repository will not do: whoever swaps the certificate can swap that too. If there is none, a certificate from your company’s repository or a file can be installed after a warning.':
+    '在安全门户、公司知识库或 IT 支持那里。仓库里的指纹不行：能调换证书的人也能调换它。如果没有指纹，来自公司仓库或文件的证书可以在阅读警告后安装。',
   'How do I know the download is genuine?': '怎么知道下载的文件是真的？',
   'macOS checks the developer signature and Apple’s notarization on first launch. To check yourself, run <code>spctl -a -vv /Applications/Yakor.app</code> and look for <code>Notarized Developer ID</code>.':
     '首次启动时，macOS 会检查开发者签名和 Apple 公证。想自己检查，请运行 <code>spctl -a -vv /Applications/Yakor.app</code>，并确认输出中有 <code>Notarized Developer ID</code>。',

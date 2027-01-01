@@ -1,3 +1,4 @@
+import type { X509Certificate } from 'node:crypto';
 import type { Root } from '../core/cert.ts';
 import type { Label, Say } from '../i18n/say.ts';
 import type { ToolKind } from '../shared/model.ts';
@@ -109,6 +110,8 @@ export interface Target {
 /** Связка ключей: окно с паролем можно снять. */
 export interface Keys extends Target {
   cancel(): void;
+  /** Все сертификаты Mac. `system` — корни самой системы. Только читает. */
+  all(): Promise<{ x: X509Certificate; system: boolean }[]>;
 }
 /** Переменные окружения человека. */
 export interface Env {

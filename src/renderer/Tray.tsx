@@ -86,15 +86,16 @@ function Row({ s, m, send }: { s: Snapshot; m: Matter; send: Send }) {
     case 'wait': {
       const [cert] = m.certs;
       const many = m.certs.length > 1;
+      const ready = !many && cert!.proof === 'mac';
       return (
         <Item
           kind="attn"
           icon="shield"
           title={many ? t('tray.freshMany', { n: m.certs.length }) : t('note.fresh')}
-          text={many ? t('tray.waits') : t('tray.waitsOne', { cert: cert!.name })}
+          text={many ? t('tray.waits') : t(ready ? 'note.ready' : 'tray.waitsOne', { cert: cert!.name })}
         >
-          <Act icon={SIGN.verify} onClick={() => open(`ask:${cert!.fp}`)}>
-            {t('ui.verify')}
+          <Act icon={ready ? SIGN.install : SIGN.verify} onClick={() => open(`ask:${cert!.fp}`)}>
+            {t(ready ? 'ask.yes' : 'ui.verify')}
           </Act>
         </Item>
       );

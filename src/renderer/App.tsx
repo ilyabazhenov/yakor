@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Go, UpdateView } from '../shared/bridge.ts';
-import type { Snapshot, Wrong } from '../shared/model.ts';
+import type { Found, Snapshot, Wrong } from '../shared/model.ts';
 import { t, tell } from '../i18n/index.ts';
 import { say as phrase } from '../i18n/say.ts';
 import { AddDialog, CertDialog, WrongDialog, type Prev } from './dialogs';
+import { FindDialog } from './find';
 import { Icon, type IconName } from './kit/Icon';
 import { SIGN, State, type Ctx } from './parts';
 import { Certs } from './screens/Certs';
 import { Home } from './screens/Home';
 import { Log } from './screens/Log';
 import { Prefs, useUpdate, type SetPage } from './screens/Prefs';
+import { named } from './words.ts';
 import { useActions, useFocusKeeper, useSnapshot, useTick } from './store.ts';
 import { waits } from '../shared/status.ts';
 
@@ -87,6 +89,9 @@ export function App() {
   const [want, setWant] = useState('');
   const [adding, setAdding] = useState(false);
   const [wrong, setWrong] = useState<Wrong | null>(null);
+  /** Поиск корня: с адреса сайта или с того, что уже ответил движок про выбранный файл. */
+  const [find, setFind] = useState<{ n: number; url?: string | undefined; found?: Found | undefined } | null>(null);
+  const finds = useRef(0);
   /** Сертификат, который ставится прямо сейчас. Его окно не закрывает ни уведомление, ни меню. */
   const [held, setHeld] = useState('');
   const holding = useRef('');
@@ -95,13 +100,13 @@ export function App() {
   const now = useRef(s);
   now.current = s;
   /** Первым идёт тот, что открыли, дальше остальные ждущие. Отклонённый пересматриваем отдельно. */
-  const compare = useCallback((fp: string, picked = false) => {
+  const compare = useCallback((fp: string, picked = false, prev: Prev | null = null) => {
     // Окно только открылось из уведомления: очередь соберём, когда придёт снимок.
     if (!now.current) return setWant(fp);
     const known = now.current?.certs.find((c) => c.fp === fp);
     const review = known?.decision === 'no';
     const rest = review ? [] : waits(now.current).map((c) => c.fp);
-    setQueue({ list: [fp, ...rest.filter((x) => x !== fp)], done: 0, prev: null, review, early: picked && !known });
+    setQueue({ list: [fp, ...rest.filter((x) => x !== fp)], done: 0, prev, review, early: picked && !known });
   }, []);
   useEffect(() => {
     if (!want || !s) return;
@@ -129,9 +134,22 @@ export function App() {
         setQueue(null);
         setAdding(false);
         setWrong(null);
+        setFind(null);
+        void window.yakor.ask('cancelFind', null).catch(() => {});
         go(to);
       }),
     [go],
+  );
+  /** Поиск кончился: корень сверяем, негодный объясняем, остальное показывает само окно поиска. */
+  const settle = useCallback(
+    (f: Found) => {
+      const root = f.is === 'root' ? f : null;
+      setFind(root || f.is === 'unfit' || f.is === 'no' ? null : { n: ++finds.current, found: f });
+      setWrong(f.is === 'unfit' ? f.wrong : null);
+      if (root) compare(root.fp, true, { text: phrase('find.found', { site: named(root.whose) }), ok: true });
+      if (f.is === 'no') say({ text: f.text, ok: false });
+    },
+    [compare, say],
   );
   const x = useMemo<Ctx>(
     () => ({
@@ -139,12 +157,20 @@ export function App() {
       go,
       say,
       addRepo: () => setAdding(true),
+      findRoot: (url) => {
+        setAdding(false);
+        setFind({ n: ++finds.current, url });
+      },
       addFile: () =>
         void window.yakor.pickFile().then(
           (r) => {
             // Передумал выбирать: окно с объяснением остаётся.
             if (!r) return;
+            // Пока файл ждал очереди, человек начал другой поиск или передумал.
+            if (r.found?.is === 'off') return;
             setAdding(false);
+            if (r.found) return settle(r.found);
+            setFind(null);
             setWrong(r.wrong ?? null);
             if (r.fp) compare(r.fp, true);
             else if (!r.wrong) say({ text: r.text ?? '', ok: r.ok });
@@ -155,7 +181,7 @@ export function App() {
           },
         ),
     }),
-    [send, go, say, compare],
+    [send, go, say, compare, settle],
   );
   useFocusKeeper();
   useEffect(() => {
@@ -176,7 +202,7 @@ export function App() {
   useEffect(() => {
     if (over) setQueue(null);
   }, [over]);
-  const modal = !!asked || adding || !!wrong || (!!page && !!s?.ready);
+  const modal = !!asked || adding || !!wrong || !!find || (!!page && !!s?.ready);
   return (
     <div className="yk-win">
       <div className="yk-under-modal" inert={modal}>
@@ -221,7 +247,7 @@ export function App() {
           </div>
         )}
       </div>
-      {page && s?.ready && !asked && !adding && !wrong && (
+      {page && s?.ready && !asked && !adding && !wrong && !find && (
         <Prefs s={s} x={x} u={u} at={page} setAt={setPage} close={() => setPage(null)} />
       )}
       {asked && queue && s && (
@@ -244,6 +270,9 @@ export function App() {
         />
       )}
       {adding && !asked && <AddDialog x={x} close={() => setAdding(false)} />}
+      {find && !asked && (
+        <FindDialog key={find.n} url={find.url} found={find.found} x={x} settle={settle} close={() => setFind(null)} />
+      )}
       {wrong && !asked && <WrongDialog w={wrong} x={x} close={() => setWrong(null)} />}
     </div>
   );

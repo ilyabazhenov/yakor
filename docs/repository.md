@@ -24,7 +24,7 @@ For a new root, choose P-384 or RSA of 3072 bits or more. From March 15, 2027, C
 
 ## Where people get the fingerprint
 
-Publish the SHA-256 fingerprint **outside this repository**, on your security portal or wiki, where other people control the changes. Everyone checks each certificate against it.
+Publish the SHA-256 fingerprint **outside this repository**, on your security portal or wiki, where other people control the changes. It shows people that the certificate was not swapped. Without a fingerprint Yakor installs it only after a warning.
 
 ```bash
 openssl x509 -in root.pem -noout -fingerprint -sha256

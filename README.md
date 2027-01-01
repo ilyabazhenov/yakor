@@ -22,7 +22,7 @@ An internal site won’t open in the browser, and `npm install`, Maven or `reque
 + added 214 packages
 ```
 
-- **Nothing without your check.** A certificate is installed only after its fingerprint matches the one on your company security portal.
+- **Nothing without your consent.** Yakor never installs a certificate on its own and helps you compare its fingerprint with the one from your company.
 - **One button repairs it.** Every hour and after sleep Yakor checks that the trust is still in place, and shows what broke.
 - **Everything can be undone.** Yakor removes only what it added: certificates from MDM and your own settings stay.
 
@@ -40,11 +40,19 @@ An internal site won’t open in the browser, and `npm install`, Maven or `reque
 | uv                               | Turns on the keychain                                                                 |
 | Homebrew (`wget`, Ruby, PHP)     | Appends the certificates to `cert.pem`                                                |
 
-Certificates come from a repository on GitHub, Bitbucket or your own server. Yakor reads it with your Git and never asks for passwords. You can also add a certificate from a file.
+Certificates come from a repository on GitHub, Bitbucket or your own server. Yakor reads it with your Git and never asks for passwords. You can also add a certificate from a file. If you don’t know where to get the root certificate, Yakor finds it by the address of an internal site or prepares a message to your IT support.
 
 ## Consent
 
-A root certificate is the right to vouch for any site. So Yakor installs nothing on its own: you enter the fingerprint from your company security portal, and the Install button works only if it matches. Yakor doesn’t show the certificate’s own fingerprint before installation, and warns you when the two differ. The fingerprint in the repository itself will not do: whoever swaps the certificate can swap that too.
+A root certificate is the right to vouch for any site. So Yakor installs nothing on its own, and what it asks for depends on where the certificate came from:
+
+| Where the certificate came from         | What you do                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| macOS already trusts it                 | Press Install: the decision on this Mac has already been made            |
+| Your company’s repository or a file     | Enter the fingerprint, or read the warning and install without comparing |
+| Yakor found it by a site or certificate | Enter the fingerprint: anyone on the same network could have swapped it  |
+
+The fingerprint is on your company security portal, or ask IT support. Yakor doesn’t show the certificate’s own fingerprint before installation, and warns you when the two differ. The fingerprint in the repository itself will not do: whoever swaps the certificate can swap that too.
 
 ## Good to know
 
@@ -63,7 +71,7 @@ A root certificate is the right to vouch for any site. So Yakor installs nothing
 
 ## What goes online
 
-Yakor contacts only the repositories you connect, the sites you add for checking, and GitHub for updates. There are no analytics. It never sends certificates, keys or names anywhere.
+Yakor contacts only the repositories you connect, the sites you enter, and GitHub for updates. When you look for a root certificate, it may also need the address written in the site’s certificate: Yakor shows that address and waits until you press Download. There are no analytics. It never sends certificates, keys or names anywhere.
 
 ## Uninstall
 

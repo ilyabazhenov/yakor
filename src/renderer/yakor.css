@@ -874,6 +874,95 @@
   color: var(--fg-subtle);
   opacity: 1;
 }
+/* Ссылка внутри фразы: ведёт в другое окно приложения. */
+.yk-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.yk-link:hover {
+  text-decoration: underline;
+}
+.yk-win .yk-first p.yk-first-ask {
+  margin-top: 16px;
+}
+/* Поиск корневого сертификата. */
+.yk-find-says {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  margin-top: -10px;
+  color: var(--fg-muted);
+}
+.yk-win .yk-chain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.yk-chain li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.yk-chain li + li::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 13.5px;
+  height: 12px;
+  border-left: 1px solid var(--border-strong);
+}
+.yk-chain .yk-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.yk-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--bg-3);
+  color: var(--fg-muted);
+}
+.is-miss > .yk-dot {
+  border: 1px dashed var(--fg-subtle);
+  background: none;
+}
+.yk-spare {
+  display: block;
+}
+.yk-spare + .yk-spare {
+  margin-top: 6px;
+}
+/* Адрес человек читает перед согласием: слитный «://» выглядит как пробел. */
+.yk-kv code {
+  font-variant-ligatures: none;
+}
+.yk-letter {
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+  color: var(--fg-prose);
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.yk-letter p {
+  white-space: pre-line;
+}
+.yk-letter p + p {
+  margin-top: 8px;
+}
+
 .yk-found ul {
   margin: 0;
   padding: 0;
@@ -1032,6 +1121,9 @@
   .yk-win .yk-dlg .yk-under,
   .yk-dlg-note {
     padding: 0 20px 10px;
+  }
+  .yk-find-says {
+    margin-top: -4px;
   }
   .yk-dlg-foot {
     padding: 8px 20px;

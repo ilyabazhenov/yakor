@@ -13,8 +13,8 @@ export default {
   'GitHub, Bitbucket or your own server. Yakor reads it with your Git and asks for no passwords.':
     'GitHub, Bitbucket oder Ihr eigener Server. Yakor liest es mit Ihrem Git und fragt nicht nach Passwörtern.',
   'Check the fingerprint': 'Fingerabdruck prüfen',
-  'Paste it from your security portal. If the certificate was swapped, it cannot be installed.':
-    'Fügen Sie ihn aus Ihrem Sicherheitsportal ein. Ein gefälschtes Zertifikat lässt sich nicht installieren.',
+  'Paste it from your security portal: if the certificate was swapped, Yakor will notice. If macOS already trusts it, just press Install.':
+    'Fügen Sie ihn aus dem Sicherheitsportal ein: Wurde das Zertifikat ausgetauscht, merkt Yakor das. Vertraut macOS ihm bereits, klicken Sie einfach auf „Installieren“.',
   'Get back to work': 'Weiterarbeiten',
   'Yakor adds the certificate to every tool and checks every hour that it is still there.':
     'Yakor trägt das Zertifikat in jedes Tool ein und prüft stündlich, ob es noch da ist.',
@@ -36,8 +36,8 @@ export default {
   'Certificates from your IT department and your own settings stay in place.':
     'Zertifikate Ihrer IT-Abteilung und Ihre eigenen Einstellungen bleiben unverändert.',
   'Collects no analytics': 'Sammelt keine Nutzungsdaten',
-  'It contacts your repositories, the sites you add, and GitHub for updates.':
-    'Yakor verbindet sich mit Ihren Repositorys, den von Ihnen eingetragenen Websites und für Updates mit GitHub.',
+  'It contacts your repositories, the sites you enter, and GitHub for updates. It downloads a root certificate only after showing you the address.':
+    'Yakor verbindet sich mit Ihren Repositorys, den von Ihnen angegebenen Websites und für Updates mit GitHub. Ein Root-Zertifikat lädt Yakor erst, nachdem es Ihnen die Adresse gezeigt hat.',
   'Find the certificate and check it': 'Zertifikat finden und prüfen',
   'Add it to the keychain': 'Zum Schlüsselbund hinzufügen',
   'Append it to the Node.js file': 'An die Datei für Node.js anhängen',
@@ -69,8 +69,8 @@ export default {
   'Usually not: macOS only asks you to confirm the keychain change. If an administrator installed your Java, Yakor gives you the command to run.':
     'Meist nicht: macOS bittet Sie nur, die Änderung am Schlüsselbund zu bestätigen. Hat ein Administrator Ihr Java installiert, zeigt Yakor Ihnen den Befehl, den Sie ausführen müssen.',
   'Where do I get the fingerprint?': 'Woher bekomme ich den Fingerabdruck?',
-  'On your security portal or company wiki. The one in the repository will not do: whoever swaps the certificate can swap that too.':
-    'Aus dem Sicherheitsportal oder Wiki Ihrer Firma. Der aus dem Repository genügt nicht: Wer das Zertifikat fälscht, kann auch den Fingerabdruck fälschen.',
+  'On your security portal, in the company wiki or from IT support. The one in the repository will not do: whoever swaps the certificate can swap that too. If there is none, a certificate from your company’s repository or a file can be installed after a warning.':
+    'Im Sicherheitsportal, im Firmen-Wiki oder beim IT-Support. Der aus dem Repository taugt nicht: Wer das Zertifikat austauscht, kann auch ihn austauschen. Gibt es keinen, lässt sich ein Zertifikat aus dem Firmen-Repository oder einer Datei nach einer Warnung installieren.',
   'How do I know the download is genuine?': 'Woran erkenne ich, dass der Download echt ist?',
   'macOS checks the developer signature and Apple’s notarization on first launch. To check yourself, run <code>spctl -a -vv /Applications/Yakor.app</code> and look for <code>Notarized Developer ID</code>.':
     'macOS prüft beim ersten Start die Signatur des Entwicklers und die Beglaubigung durch Apple. Selbst prüfen Sie das mit <code>spctl -a -vv /Applications/Yakor.app</code>: In der Ausgabe muss <code>Notarized Developer ID</code> stehen.',

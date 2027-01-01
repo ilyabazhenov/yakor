@@ -52,10 +52,22 @@ export interface ToolView {
 }
 
 export type Decision = 'wait' | 'yes' | 'no';
+/**
+ * Что нужно для согласия. `mac` — macOS ему уже доверяет, сверять нечего. `soft` — отпечаток или согласие с
+ * предупреждением. `strict` — только отпечаток: сертификат пришёл по сети, и подменить его мог кто угодно, или
+ * введённый отпечаток уже не совпал.
+ */
+export type Proof = 'mac' | 'soft' | 'strict';
 /** Откуда сертификат взялся впервые: для подписи, когда источника уже нет. */
 export type Via =
   | { how: 'repo'; name: string; repo: string; host: string }
-  | { how: 'file'; name: string }
+  /** `site` — рядом с корнем лежал сертификат сайта: такой файл сохраняют с самого сайта, а не получают от компании. */
+  | { how: 'file'; name: string; site?: boolean | undefined }
+  /**
+   * Нашёлся по сертификату `name`. `host` — откуда скачан, `known` — Yakor знал его и раньше, а без них он лежал
+   * на этом Mac.
+   */
+  | { how: 'chain'; name: string; host?: string | undefined; known?: boolean | undefined }
   /** Yakor поставил его раньше, а запись об этом потерялась. */
   | { how: 'found' };
 export interface CertView {
@@ -69,6 +81,9 @@ export interface CertView {
   soon: boolean;
   limited: boolean;
   decision: Decision;
+  proof: Proof;
+  /** Введённый отпечаток не совпал: `file` — поможет только верный, иначе хватит и файла от компании. */
+  doubt?: 'file' | 'other' | undefined;
   via: Via;
   /** Ключ группы в списке, не для показа. */
   group: string;
@@ -195,9 +210,8 @@ export interface Preview {
 }
 /** Выбранный файл не подошёл: что в нём лежит. Что с этим делать, говорит окно. */
 export interface Wrong {
-  kind: 'site' | 'plain' | 'middle' | 'expired' | 'early' | 'weak' | 'unsure' | 'damaged';
+  kind: 'expired' | 'early' | 'weak' | 'unsure' | 'damaged';
   name?: string | undefined;
-  site?: string | undefined;
   by?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
@@ -205,4 +219,37 @@ export interface Wrong {
 export type Outcome =
   { ok: true; text?: Label | undefined; event?: string | undefined } | { ok: false; code: string; text: Label };
 /** Ответ на выбранный файл: сертификат ждёт сверки или файл не подошёл. */
-export type Picked = Outcome & { fp?: string; wrong?: Wrong };
+export type Picked = Outcome & { fp?: string; wrong?: Wrong; found?: Found };
+
+/** Сертификат в цепочке от сайта к корню. */
+export interface ChainView {
+  name: Label;
+  /** `plain` — обычный сертификат без адреса сайта. */
+  kind: 'site' | 'plain' | 'middle' | 'root';
+  from: 'site' | 'file' | 'yakor' | 'mac' | 'net';
+}
+/** Чем кончился поиск корня. `whose` — чей корень искали: адрес сайта или имя из сертификата. */
+export type Found =
+  /** Дальше только по сети. Окно показывает адреса целиком и возвращает номер, если человек согласен. */
+  | { is: 'ask'; id: string; whose: string; chain: ChainView[]; need: Label; urls: string[] }
+  /** Ждёт сверки. */
+  | { is: 'root'; fp: string; whose: string }
+  | { is: 'have'; name: Label; whose: string }
+  | { is: 'public'; whose: string; chain: ChainView[] }
+  /** Сайт подписал себя сам. */
+  | { is: 'self'; whose: string }
+  | { is: 'unfit'; wrong: Wrong }
+  /** Дальше помогут только администраторы. `none` — в сертификате нет адреса, `id` — можно повторить. */
+  | {
+      is: 'letter';
+      why: 'none' | 'net' | 'tls' | 'bad';
+      whose: string;
+      need: Label;
+      host?: string | undefined;
+      id?: string | undefined;
+    }
+  | { is: 'silent' }
+  | { is: 'wrong' }
+  /** Поиск отменили, или движок о нём уже не помнит. */
+  | { is: 'off' }
+  | { is: 'no'; text: Label };

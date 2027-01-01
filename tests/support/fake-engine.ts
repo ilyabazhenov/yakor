@@ -1,4 +1,7 @@
 /** Движок для сквозных тестов: настоящий код, но Mac во временной папке, поддельная связка ключей и выдуманная компания. */
+import { createServer } from 'node:http';
+import { createServer as secure } from 'node:https';
+import type { AddressInfo, Server } from 'node:net';
 import { chmodSync, copyFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readCerts } from '../../src/core/cert.ts';
@@ -50,8 +53,39 @@ const VOS = 'https://github.com/vostok-retail-infrastructure/trusted-certificate
 const ok = async (e: Engine, ...l: Made[]) => {
   for (const c of l) await e.approve(c.fp, c.fp);
 };
+/** Внутренние сайты для поиска корня и сервер, где лежат сертификаты. Все на этом же компьютере. */
+const sites: Record<string, string> = {};
+async function internet(): Promise<void> {
+  const on = (s: Server) =>
+    new Promise<number>((ok) => s.listen(0, '127.0.0.1', () => ok((s.address() as AddressInfo).port)));
+  const files: Record<string, Buffer> = {};
+  const at = `http://127.0.0.1:${await on(createServer((q, r) => (files[q.url!] ? r.end(files[q.url!]) : r.writeHead(404).end())))}`;
+  const site = async (name: string, by: Made | undefined, ...rest: Made[]) => {
+    const leaf = make({ name, ca: false, san: 'localhost', ...(by && { by }) });
+    sites[name] =
+      `https://localhost:${await on(secure({ key: leaf.key, cert: [leaf, ...rest].map((c) => c.pem).join('') }, (_, r) => r.end()))}`;
+  };
+  const here = make({ name: 'Meridian Issuing CA 1', by: c24 });
+  mac.lying.push(c24.der);
+  await site('mac', here, here);
+  const far = make({ name: 'Meridian Policy CA', by: c27, aia: [`${at}/root-2027.crt`] });
+  const low = make({ name: 'Meridian Issuing CA 3', by: far, aia: [`${at}/policy.crt`] });
+  files['/policy.crt'] = far.der;
+  files['/root-2027.crt'] = c27.der;
+  await site('net', low, low);
+  const lost = make({ name: 'Vostok Issuing CA', by: vos, aia: ['http://127.0.0.1:1/vostok.crt'] });
+  await site('down', lost, lost);
+  await site('public', mac.roots[0]);
+  await site('self', undefined);
+  // Этот корень раздал MDM: macOS ему уже доверяет.
+  const given = make({ name: 'Meridian Root CA 2021' });
+  mac.chain.set(given.fp, given.der);
+  mac.system.add(given.fp);
+  await site('trust', given);
+}
 async function prepare(): Promise<void> {
-  if (scene === 'first') return;
+  if (scene === 'find') await internet();
+  if (scene === 'first' || scene === 'find') return;
   await e.start();
   box.mer = scene === 'wait' || scene === 'bad' || scene === 'calm' ? [c24, c12] : [c27, c24, c12];
   await e.connect(MER);
@@ -109,7 +143,11 @@ void prepare().then(() => {
   writeFileSync(join(mac.home, 'clean.pem'), mac.roots.map((r) => r.pem).join('\n'));
   writeFileSync(
     join(process.argv[2]!, 'test.json'),
-    JSON.stringify({ home: mac.home, c27, c24, c12, vos }, ['home', 'c27', 'c24', 'c12', 'vos', 'fp']),
+    JSON.stringify({
+      home: mac.home,
+      sites,
+      ...Object.fromEntries(Object.entries({ c27, c24, c12, vos }).map(([k, { fp }]) => [k, { fp }])),
+    }),
   );
   const timer = setInterval(() => {
     const f = join(process.argv[2]!, 'order');

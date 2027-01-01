@@ -4,12 +4,12 @@ import { t, tell } from '../../i18n/index.ts';
 import { Icon } from '../kit/Icon';
 import { Act, Bar, Empty, Hex, Kv, Ok, Quiet, Rich, SIGN, State, TOOL_ICON, type Ctx } from '../parts';
 import { useCopy } from '../store.ts';
-import { day, groupName, left, next, origin, problem, unfit, when } from '../words.ts';
+import { about, day, groupName, left, next, origin, problem, unfit, when } from '../words.ts';
 
 const isGone = (c: CertView) => c.decision === 'yes' && !!c.goneAt && !c.kept;
 function hint(c: CertView): string {
   if (c.decision === 'no') return t('certs.no');
-  if (c.decision === 'wait') return t('certs.wait');
+  if (c.decision === 'wait') return t(c.proof === 'mac' ? 'certs.ready' : 'certs.wait');
   if (isGone(c)) return t('certs.gone');
   if (c.daysLeft < 0) return t('certs.expired', { date: day(c.to) });
   if (c.soon) return c.daysLeft ? t('certs.expires', { n: c.daysLeft }) : t('certs.expiresToday');
@@ -44,17 +44,17 @@ function Detail({ s, c, x }: { s: Snapshot; c: CertView; x: Ctx }) {
             {t('ui.removeAll')}
           </Act>
         )}
-        <p className="yk-sub">
-          {via.how === 'repo'
-            ? t('certs.fromRepo', { name: via.name })
-            : t(via.how === 'file' ? 'certs.fromFile' : 'certs.fromMac')}
-        </p>
+        <p className="yk-sub">{about(via)}</p>
       </header>
       {c.decision === 'wait' && (
         <div className="yk-note is-attn">
-          <span className="grow">{t('certs.waitNote')}</span>
-          <Act variant="primary" icon={SIGN.verify} onClick={() => x.go(`ask:${c.fp}`)}>
-            {t('ui.verify')}
+          <span className="grow">{t(c.proof === 'mac' ? 'certs.readyNote' : 'certs.waitNote')}</span>
+          <Act
+            variant="primary"
+            icon={c.proof === 'mac' ? SIGN.install : SIGN.verify}
+            onClick={() => x.go(`ask:${c.fp}`)}
+          >
+            {t(c.proof === 'mac' ? 'ask.yes' : 'ui.verify')}
           </Act>
         </div>
       )}

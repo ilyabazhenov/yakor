@@ -13,14 +13,15 @@ import { join } from 'node:path';
 import { createHash, X509Certificate } from 'node:crypto';
 import { Engine, type Note } from '../../src/engine/engine.ts';
 import { Store } from '../../src/engine/store.ts';
-import { fpOf } from '../../src/core/cert.ts';
+import { fpOf, pem } from '../../src/core/cert.ts';
 import { findGit } from '../../src/platform/mac/git.ts';
-import { Keychain, SECURITY } from '../../src/platform/mac/keychain.ts';
+import { Keychain, SECURITY, SYSTEM } from '../../src/platform/mac/keychain.ts';
 import { ShellEnv } from '../../src/platform/mac/shell-env.ts';
 import { places, type Places } from '../../src/platform/places.ts';
 import { run as real } from '../../src/platform/run.ts';
 import type { Run } from '../../src/platform/types.ts';
 import { GitSource } from '../../src/sources/git.ts';
+import { IssuerSource } from '../../src/sources/issuer.ts';
 import { BrewTool } from '../../src/tools/homebrew.ts';
 import { JavaTool } from '../../src/tools/java.ts';
 import { NodeTool } from '../../src/tools/node.ts';
@@ -84,6 +85,10 @@ export class Mac {
   readonly chain = new Map<string, Buffer>();
   /** Из них те, что лежат в системной связке: их поставил MDM. */
   readonly system = new Set<string>();
+  /** Лежат в связке, но доверия у них нет: промежуточные и то, что добавили сами. */
+  readonly lying: Buffer[] = [];
+  /** Серверы теста стоят на этом же компьютере. */
+  issuer = new IssuerSource({ self: true, timeout: 400 });
   readonly dock = new Map<string, string>();
   readonly notes: Plain<Note>[] = [];
   readonly calls: string[][] = [];
@@ -213,6 +218,13 @@ export class Mac {
         return answer();
       }
       case 'find-certificate':
+        if (args.includes('-p'))
+          return answer(
+            0,
+            (args.includes(SYSTEM) ? this.roots.map((r) => r.der) : [...this.chain.values(), ...this.lying])
+              .map(pem)
+              .join(''),
+          );
         return answer(
           0,
           [...this.chain.entries()]
@@ -246,6 +258,7 @@ export class Mac {
         find: () => findGit(this.run),
         ...(o.git && { protocols: o.git }),
       }),
+      issuer: this.issuer,
       run: this.run,
       places: this.at,
       system: 'macOS',

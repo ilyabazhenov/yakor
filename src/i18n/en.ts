@@ -6,8 +6,12 @@ export const en: Words = {
   unknown: 'Entry from another version of Yakor',
 
   'log.installed': '{cert} installed',
+  'log.installedBare': '{cert} installed without comparing',
   'log.into': 'Added to the keychain',
   'log.intoTools': { one: 'Added to the keychain and {n} tool', other: 'Added to the keychain and {n} tools' },
+  'log.toTools': { one: 'Added to {n} tool', other: 'Added to {n} tools' },
+  'log.had': 'The Mac already trusted this certificate',
+  'log.lapsed': 'The Mac no longer trusts {cert}',
   'log.lost': { one: '{tool}: {n} certificate went missing', other: '{tool}: {n} certificates went missing' },
   'log.new': '{tool} doesn’t trust company certificates yet',
   'log.javaReset': 'Java’s certificate list was reset, or this Java is new',
@@ -185,6 +189,7 @@ export const en: Words = {
   'no.queue': 'This certificate is no longer waiting',
   'no.accept': 'An unwanted certificate is still here, so Yakor can’t stay silent about it',
   'no.mismatch': 'The fingerprints don’t match',
+  'no.proof': 'This certificate needs a fingerprint',
   'no.unfit': 'This certificate can’t be used: {why}',
   'no.cancelled': 'You canceled the installation. Nothing changed',
   'no.late': 'The Mac already trusts {cert}: you canceled too late. Remove it in Overview, in the “Keychain” row',
@@ -222,6 +227,7 @@ export const en: Words = {
   'note.replace': 'Ask your security team about a replacement',
   'note.fresh': 'New certificate',
   'note.freshMany': 'New certificates',
+  'note.ready': '{cert}: the Mac already trusts it, ready to install',
   'note.waits': '{cert} is waiting to be compared',
   'note.waitsMany': {
     one: '{n} certificate is waiting to be compared',
@@ -292,8 +298,12 @@ export const en: Words = {
   'ui.originRepo': '{repo} on {host}',
   'ui.originFile': 'File {file} on this Mac',
   'ui.originFound': 'Found on this Mac, installed by Yakor',
+  'ui.originNet': 'Downloaded from {host}',
+  'ui.originKnown': 'Already known to Yakor',
+  'ui.originMac': 'Found on this Mac',
   'ui.groupFile': 'From a file',
   'ui.groupFound': 'On this Mac',
+  'ui.groupChain': 'Found by Yakor',
 
   'home.ask': 'Your decision needed',
   'home.help': 'Your help needed',
@@ -345,7 +355,7 @@ export const en: Words = {
   },
   'home.confirmMany': { one: 'Compare {n} certificate', other: 'Compare {n} certificates' },
   'home.confirmText':
-    'You’ll need the fingerprint of each one from your security team. Yakor won’t install anything until you agree.',
+    'Find the fingerprint on your security portal or ask IT support. Yakor won’t install anything until you agree.',
   'home.lookFirst': 'Compare the first one',
   'home.none': 'No company certificates',
   'home.noneSource': 'The repository is connected, but no certificate is installed.',
@@ -407,7 +417,7 @@ export const en: Words = {
   'home.firstText':
     'Connect the repository where your company keeps its certificates. Yakor will install them once you agree and fix things if they break.',
   'home.firstNeed':
-    'You’ll need the fingerprint of each certificate: find it on your security portal or ask your administrators.',
+    'A certificate fingerprint will help you check it: find it on your security portal or ask IT support.',
   'home.pick': 'Choose a file',
   'home.seen': 'Already found on this Mac',
   'home.untouched': 'Nothing has been changed yet',
@@ -423,6 +433,7 @@ export const en: Words = {
 
   'certs.no': 'Not installed',
   'certs.wait': 'To compare',
+  'certs.ready': 'Ready to install',
   'certs.gone': 'Removed from the repository',
   'certs.expired': 'Expired on {date}',
   'certs.expires': { one: 'Expires in {n} day', other: 'Expires in {n} days' },
@@ -434,8 +445,10 @@ export const en: Words = {
   'certs.off': 'Not set up',
   'certs.fromFile': 'Root certificate, added from a file',
   'certs.fromMac': 'Root certificate, found on this Mac',
+  'certs.fromChain': 'Root certificate for {name}',
   'certs.fromRepo': 'Root certificate from repository “{name}”',
   'certs.waitNote': 'Not installed: waiting to be compared',
+  'certs.readyNote': 'The Mac already trusts it, your other tools don’t yet',
   'certs.noNote': 'Not installed, as you decided',
   'certs.review': 'Review',
   'certs.goneNote': 'Your company removed it from the repository. It should no longer be trusted',
@@ -497,6 +510,9 @@ export const en: Words = {
   'list.noneText': 'Every change will appear here. Anything done to certificates can be undone.',
 
   'ask.title': 'Compare {cert}',
+  'ask.titleMac': 'Install {cert}?',
+  'ask.leadMac':
+    'This Mac already trusts the certificate, so no fingerprint is needed. Yakor will add it to your other tools.',
   'ask.step': 'Certificate {n} of {of}',
   'ask.lead': 'Your Mac will trust every site vouched for by this certificate. First make sure your company issued it.',
   'ask.same': 'The fingerprints match. macOS will ask for your password or Touch ID',
@@ -507,6 +523,8 @@ export const en: Words = {
     'Yakor won’t install {cert}. Either the wrong fingerprint was copied, or the certificate in the repository was swapped.',
   'alarm.file':
     'Yakor won’t install {cert}. Either the wrong fingerprint was copied, or the certificate file was swapped.',
+  'alarm.chain':
+    'Yakor won’t install {cert}. Either the wrong fingerprint was copied, or someone slipped you a different certificate.',
   'alarm.twin':
     'Yakor won’t install {cert}. This fingerprint belongs to another certificate with the same name: one of them may be fake.',
   'alarm.typed': 'You entered',
@@ -521,7 +539,24 @@ export const en: Words = {
   'ask.otherYes': 'This is the fingerprint of another certificate: {cert}. It’s already installed',
   'ask.otherNo': 'This is the fingerprint of another certificate: {cert}. You declined it',
   'ask.otherGo': 'Compare that one',
-  'ask.must': 'You can install it after comparing. No fingerprint? The certificate can wait',
+  'ask.none': 'No fingerprint?',
+  'ask.bare': 'Install without comparing',
+  'ask.bareTitle': 'Install {cert} without comparing?',
+  'ask.bareLead':
+    'Yakor can’t tell whether this certificate is genuine. If it was swapped, strangers could fake any site for this Mac, even your bank, and read what you type there.',
+  'ask.bareFile': 'Agree only if your company’s IT support gave you the file.',
+  'ask.bareRepo': 'Agree only if this is your company’s repository.',
+  'ask.letterTitle': 'Ask IT support',
+  'ask.letterLead':
+    'Send this message. If you get a fingerprint, enter it here. If you get a file, choose it in Yakor.',
+  'ask.letter':
+    'Hello!\n\n{why} My Mac seems to be missing the company root certificate “{cert}”.\n\nPlease send me the certificate file (.pem, .crt or .cer) or its SHA-256 fingerprint. I don’t need the private key.',
+  'ask.letterFp':
+    'Hello!\n\n{why} My Mac seems to be missing the company root certificate “{cert}”.\n\nPlease send me its SHA-256 fingerprint.',
+  'ask.letterLeadFp':
+    'The fingerprint you entered didn’t match, so you need the right one. Send this message and enter the reply here.',
+  'ask.letterSite': 'I can’t open {site}.',
+  'ask.letterAny': 'I can’t open internal sites.',
   'ask.setting': 'Setting up your tools',
   'ask.no': 'Don’t trust',
   'ask.later': 'Later',
@@ -535,12 +570,15 @@ export const en: Words = {
   'ask.into': 'Installs into',
   'ask.intoKeychain': 'Keychain',
   'ask.intoTools': { one: 'Keychain and {n} tool', other: 'Keychain and {n} tools' },
+  'ask.intoOnly': { one: '{n} tool', other: '{n} tools' },
   'ask.field': 'SHA-256 fingerprint from your security team',
   'ask.paste': 'Paste 64 characters',
   'ask.help':
-    'Get it from your security portal or ask your administrators. Don’t take it from the repository: whoever swapped the certificate would swap the fingerprint there too.',
+    'Get it from your security portal or ask IT support. Don’t take it from the repository: whoever swapped the certificate would swap the fingerprint there too.',
   'ask.helpFile':
-    'Get it from your security portal or ask your administrators. Don’t take it from where you got the file: whoever swapped the file would swap the fingerprint there too.',
+    'Get it from your security portal or ask IT support. Don’t take it from where you got the file: whoever swapped the file would swap the fingerprint there too.',
+  'ask.helpChain':
+    'Get it from your security portal or ask IT support. A site using this certificate doesn’t mean the certificate can be trusted.',
 
   'add.lead': 'Yakor will read it through your Git. It doesn’t store passwords or keys.',
   'add.each': 'You’ll verify each certificate separately',
@@ -556,23 +594,65 @@ export const en: Words = {
   'add.till': 'until {date}',
   'add.unfit': 'Can’t be used: {files}',
 
+  'find.ask': 'Don’t know where to get the certificate?',
+  'find.link': 'Find it by site address',
+  'find.noRepo': 'No repository?',
+  'find.title': 'Find a root certificate',
+  'find.lead': 'Enter an internal site that won’t open. Yakor will find out which root certificate vouches for it.',
+  'find.field': 'Site address',
+  'find.fileToo': 'Only have a file from the site? That works too.',
+  'find.go': 'Find',
+  'find.busy': 'Looking for the root certificate',
+  'find.silent': 'The site isn’t responding',
+  'find.off': 'The search was interrupted. Start it again',
+  'find.next': 'Download the next certificate?',
+  'find.nextLead': 'It issued {cert}, which says where to get it. If the root is further up, Yakor will ask again.',
+  'find.from': 'Download from',
+  'find.spare': 'Backup address',
+  'find.note': 'Yakor will only download the certificate. You can install it after comparing the fingerprint',
+  'find.write': 'Ask IT support',
+  'find.loading': 'Downloading the certificate',
+  'find.back': 'Back',
+  'find.site': 'Site certificate',
+  'find.plain': 'Ordinary certificate',
+  'find.middleSite': 'Intermediate, sent by the site',
+  'find.middleFile': 'Intermediate, was in the file',
+  'find.middleMac': 'Intermediate, found on this Mac',
+  'find.middleNet': 'Intermediate, downloaded',
+  'find.root': 'Root, included in macOS',
+  'find.miss': 'Not on this Mac',
+  'find.letterTitle': 'Ask IT support for the certificate',
+  'find.why.none':
+    'The certificate {cert} isn’t on this Mac, and Yakor can’t download it on its own. Send this message.',
+  'find.why.net': '{host} isn’t responding. Turn on your company VPN and try again, or send this message.',
+  'find.why.tls': 'Yakor couldn’t verify {host} and downloaded nothing from it. Send this message.',
+  'find.why.bad': '{host} sent the wrong certificate. Send this message.',
+  'find.why.ask': 'Send this message. When you get the file, choose it in Yakor.',
+  'find.letter':
+    'Hello!\n\nI need the root certificate (root CA) that vouches for {site}. The missing certificate is “{cert}”.\n\nPlease send me:\n1. The certificate file: .pem, .crt or .cer. I don’t need the private key.\n2. Its SHA-256 fingerprint.',
+  'find.noSupport': 'No IT support? Ask whoever set up the internal site or VPN',
+  'find.quoted': '“{name}”',
+  'find.copy': 'Copy message',
+  'find.public': 'You don’t need a company certificate here',
+  'find.publicLead':
+    '{site} uses a public certificate that macOS already trusts. If the site won’t open, the cause is something else.',
+  'find.other': 'Another site',
+  'find.self': 'There’s no root certificate here',
+  'find.selfLead':
+    'The certificate {site} signed itself, so there is nothing above it. Yakor installs only root certificates.',
+  'find.have': '{cert} is already installed',
+  'find.haveLead': 'It vouches for {site}. If the site won’t open, the cause is something else.',
+  'find.found': 'Found the root certificate for {site}',
   'wrong.title': 'You need a different certificate',
   'wrong.titleDamaged': 'The file is damaged',
   'wrong.titleUnsure': 'Couldn’t check the certificate',
-  'wrong.site':
-    'This file has the certificate of the website {site}. It only vouches for that website. For your tools to trust all internal sites, you need the company’s root certificate.',
-  'wrong.plain':
-    'This file has an ordinary certificate. For your tools to trust all internal sites, you need the company’s root certificate.',
-  'wrong.middle': 'This file has an intermediate certificate. You need the root certificate above it.',
-  'wrong.expired': 'The certificate expired on {date}. Ask your administrators for a new one.',
+  'wrong.expired': 'The certificate expired on {date}. Ask IT support for a new one.',
   'wrong.early':
-    'The certificate becomes valid on {date}. Check the date on your Mac, or ask your administrators for one that is valid now.',
-  'wrong.weak': 'The certificate has an outdated, weak key. Ask your administrators for a new one.',
+    'The certificate becomes valid on {date}. Check the date on your Mac, or ask IT support for one that is valid now.',
+  'wrong.weak': 'The certificate has an outdated, weak key. Ask IT support for a new one.',
   'wrong.unsure':
-    'The file is corrupted, or its key is of an unknown type. Download the file again. If that doesn’t help, show it to your administrators.',
+    'The file is corrupted, or its key is of an unknown type. Download the file again. If that doesn’t help, show it to IT support.',
   'wrong.damaged': 'Download it again.',
-  'wrong.where':
-    'It’s usually on your company portal, or your administrators have it. Ask for the “root certificate (root CA)”.',
   'wrong.name': 'Certificate',
   'wrong.by': 'Issued by',
   'wrong.other': 'Choose another file',
@@ -645,7 +725,7 @@ export const en: Words = {
   'set.siteWait': 'Finding out which certificate the site uses',
   'set.siteNone': 'You may need the VPN',
   'set.sitePublic': 'The site uses a public certificate, not a company one',
-  'set.siteUnknown': 'Uses a certificate that isn’t in your repositories',
+  'set.siteUnknown': 'Uses a certificate that isn’t in Yakor',
   'set.siteOn': 'Checks {cert}',
   'set.siteOff': 'Uses {cert}, which isn’t installed',
   'set.siteSilent': 'Not responding',
@@ -657,11 +737,12 @@ export const en: Words = {
   'set.siteAll': 'Every certificate is checked with a real connection',
   'set.siteAny': 'Yakor works out which certificate a site checks',
   'set.siteRemove': 'Remove address',
+  'set.siteFind': 'Find root',
   'set.siteField': 'Internal site address',
   'set.siteAdd': 'Add',
   'set.net': 'What goes over the network',
   'set.netText':
-    'Yakor itself contacts only your repositories, the sites you check and GitHub for updates. It never sends certificates, keys, names or statistics anywhere.',
+    'Yakor itself contacts only your repositories, the sites you enter and GitHub for updates. When finding a root certificate, it also contacts the address you see before downloading. It never sends certificates, keys, names or statistics anywhere.',
   'set.wipe': 'Removal',
   'set.wipeTitle': 'Remove everything Yakor has done',
   'set.wipeText':

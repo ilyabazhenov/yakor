@@ -119,16 +119,27 @@ describe.concurrent('согласие', () => {
     const ca = make({ name: 'Root' });
     const site = make({ name: 'portal.romashka.test', san: 'portal.romashka.test', ca: false, by: ca });
     const old = make({ name: 'Old Root', days: [from(-9), from(-2)] });
-    const pick = async (body: string) => {
+    const chosen = async (body: string) => {
       const f = join(tmp(), 'x.pem');
       writeFileSync(f, body);
       const r = await e.addFile(f);
       expect(r).toMatchObject({ ok: false });
-      return r.wrong;
+      return r;
     };
-    expect(await pick(site.pem)).toMatchObject({ kind: 'site', site: 'portal.romashka.test', by: 'Root' });
-    expect(await pick(make({ name: 'Анна', ca: false }).pem)).toMatchObject({ kind: 'plain', name: 'Анна', by: '' });
-    expect(await pick(make({ name: 'Mid', by: ca }).pem)).toMatchObject({ kind: 'middle', name: 'Mid', by: 'Root' });
+    const pick = async (body: string) => (await chosen(body)).wrong;
+    // Под корнем: говорим, чьего сертификата не хватает. Адреса в нём нет, поэтому поможет только письмо.
+    expect((await chosen(site.pem)).found).toEqual({
+      is: 'letter',
+      why: 'none',
+      whose: 'portal.romashka.test',
+      need: 'Root',
+    });
+    expect((await chosen(make({ name: 'Mid', by: ca }).pem)).found).toMatchObject({
+      is: 'letter',
+      whose: 'Mid',
+      need: 'Root',
+    });
+    expect((await chosen(make({ name: 'Анна', ca: false }).pem)).found).toEqual({ is: 'self', whose: 'Анна' });
     expect(await pick(make({ days: [from(5), from(9)] }).pem)).toMatchObject({ kind: 'early' });
     // Рядом с сертификатом сайта лежит истёкший корневой: важнее он.
     expect(await pick(site.pem + old.pem)).toMatchObject({ kind: 'expired', name: 'Old Root' });

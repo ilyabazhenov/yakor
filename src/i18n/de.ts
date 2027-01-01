@@ -6,8 +6,12 @@ export const de: Words = {
   unknown: 'Eintrag einer anderen Yakor-Version',
 
   'log.installed': '{cert} installiert',
+  'log.installedBare': '{cert} ohne Vergleich installiert',
   'log.into': 'Im Schlüsselbund',
   'log.intoTools': { one: 'Im Schlüsselbund und in {n} Tool', other: 'Im Schlüsselbund und in {n} Tools' },
+  'log.toTools': { one: 'In {n} Tool', other: 'In {n} Tools' },
+  'log.had': 'Der Mac hat diesem Zertifikat bereits vertraut',
+  'log.lapsed': 'Der Mac vertraut {cert} nicht mehr',
   'log.lost': { one: '{tool}: {n} Zertifikat verschwunden', other: '{tool}: {n} Zertifikate verschwunden' },
   'log.new': '{tool} vertraut den Firmenzertifikaten noch nicht',
   'log.javaReset': 'Die Zertifikatsliste von Java wurde zurückgesetzt oder Java ist neu',
@@ -190,6 +194,7 @@ export const de: Words = {
   'no.queue': 'Dieses Zertifikat wartet nicht mehr',
   'no.accept': 'Hier liegt noch ein unerwünschtes Zertifikat, das kann Yakor nicht verschweigen',
   'no.mismatch': 'Die Fingerabdrücke sind verschieden',
+  'no.proof': 'Für dieses Zertifikat ist ein Fingerabdruck nötig',
   'no.unfit': 'Das Zertifikat ist nicht geeignet: {why}',
   'no.cancelled': 'Sie haben die Installation abgebrochen. Es wurde nichts geändert',
   'no.late':
@@ -228,6 +233,7 @@ export const de: Words = {
   'note.replace': 'Fragen Sie das Sicherheitsteam nach einem Ersatz',
   'note.fresh': 'Neues Zertifikat',
   'note.freshMany': 'Neue Zertifikate',
+  'note.ready': '{cert}: Der Mac vertraut ihm bereits, bereit zur Installation',
   'note.waits': '{cert} wartet auf den Vergleich',
   'note.waitsMany': {
     one: '{n} Zertifikat wartet auf den Vergleich',
@@ -298,8 +304,12 @@ export const de: Words = {
   'ui.originRepo': '{repo} auf {host}',
   'ui.originFile': 'Datei {file} auf diesem Mac',
   'ui.originFound': 'Auf diesem Mac gefunden, von Yakor installiert',
+  'ui.originNet': 'Heruntergeladen von {host}',
+  'ui.originKnown': 'Yakor bereits bekannt',
+  'ui.originMac': 'Auf diesem Mac gefunden',
   'ui.groupFile': 'Aus einer Datei',
   'ui.groupFound': 'Auf diesem Mac',
+  'ui.groupChain': 'Von Yakor gefunden',
 
   'home.ask': 'Ihre Entscheidung nötig',
   'home.help': 'Ihre Mithilfe nötig',
@@ -356,7 +366,7 @@ export const de: Words = {
   },
   'home.confirmMany': { one: 'Vergleichen Sie {n} Zertifikat', other: 'Vergleichen Sie {n} Zertifikate' },
   'home.confirmText':
-    'Sie brauchen zu jedem den Fingerabdruck vom Sicherheitsteam. Solange Sie nicht zustimmen, installiert Yakor nichts.',
+    'Den Fingerabdruck finden Sie im Sicherheitsportal oder beim IT-Support. Solange Sie nicht zustimmen, installiert Yakor nichts.',
   'home.lookFirst': 'Erstes vergleichen',
   'home.none': 'Keine Firmenzertifikate',
   'home.noneSource': 'Das Repository ist verbunden, aber es ist kein Zertifikat installiert.',
@@ -421,7 +431,7 @@ export const de: Words = {
   'home.firstText':
     'Verbinden Sie das Repository, in dem Ihre Firma die Zertifikate aufbewahrt. Yakor installiert sie nach Ihrer Zustimmung und repariert, was kaputtgeht.',
   'home.firstNeed':
-    'Sie brauchen den Fingerabdruck jedes Zertifikats: Er steht im Sicherheitsportal, oder fragen Sie Ihre Administratoren.',
+    'Zum Prüfen hilft der Fingerabdruck des Zertifikats: Er steht im Sicherheitsportal, oder fragen Sie den IT-Support.',
   'home.pick': 'Datei auswählen',
   'home.seen': 'Auf diesem Mac bereits gefunden',
   'home.untouched': 'Bisher nichts geändert',
@@ -437,6 +447,7 @@ export const de: Words = {
 
   'certs.no': 'Nicht installiert',
   'certs.wait': 'Vergleich offen',
+  'certs.ready': 'Bereit zur Installation',
   'certs.gone': 'Aus dem Repository entfernt',
   'certs.expired': 'Abgelaufen am {date}',
   'certs.expires': { one: 'Läuft in {n} Tag ab', other: 'Läuft in {n} Tagen ab' },
@@ -448,8 +459,10 @@ export const de: Words = {
   'certs.off': 'Nicht eingerichtet',
   'certs.fromFile': 'Root-Zertifikat, aus einer Datei hinzugefügt',
   'certs.fromMac': 'Root-Zertifikat, auf diesem Mac gefunden',
+  'certs.fromChain': 'Root-Zertifikat für {name}',
   'certs.fromRepo': 'Root-Zertifikat, aus dem Repository „{name}“',
   'certs.waitNote': 'Nicht installiert: wartet auf den Vergleich',
+  'certs.readyNote': 'Der Mac vertraut ihm bereits, die übrigen Tools noch nicht',
   'certs.noNote': 'Nicht installiert, wie von Ihnen entschieden',
   'certs.review': 'Neu entscheiden',
   'certs.goneNote': 'Ihre Firma hat es aus dem Repository entfernt. Sie sollten ihm nicht mehr vertrauen',
@@ -516,6 +529,9 @@ export const de: Words = {
   'list.noneText': 'Hier erscheint jede Änderung. Was mit Zertifikaten gemacht wurde, können Sie widerrufen.',
 
   'ask.title': 'Vergleichen Sie {cert}',
+  'ask.titleMac': '{cert} installieren?',
+  'ask.leadMac':
+    'Dieser Mac vertraut dem Zertifikat bereits, ein Fingerabdruck ist nicht nötig. Yakor fügt es den übrigen Tools hinzu.',
   'ask.step': 'Zertifikat {n} von {of}',
   'ask.lead':
     'Der Mac wird allen Websites vertrauen, die durch dieses Zertifikat bestätigt sind. Vergewissern Sie sich zuerst, dass Ihre Firma es ausgestellt hat.',
@@ -527,6 +543,8 @@ export const de: Words = {
     'Yakor installiert {cert} nicht. Entweder wurde der falsche Fingerabdruck kopiert, oder das Zertifikat im Repository wurde ausgetauscht.',
   'alarm.file':
     'Yakor installiert {cert} nicht. Entweder wurde der falsche Fingerabdruck kopiert, oder die Zertifikatsdatei wurde ausgetauscht.',
+  'alarm.chain':
+    'Yakor installiert {cert} nicht. Entweder wurde der falsche Fingerabdruck kopiert, oder Ihnen wurde ein fremdes Zertifikat untergeschoben.',
   'alarm.twin':
     'Yakor installiert {cert} nicht. Dieser Fingerabdruck gehört zu einem anderen Zertifikat mit demselben Namen: Eines davon kann gefälscht sein.',
   'alarm.typed': 'Ihre Eingabe',
@@ -542,7 +560,24 @@ export const de: Words = {
   'ask.otherYes': 'Das ist der Fingerabdruck eines anderen Zertifikats: {cert}. Es ist bereits installiert',
   'ask.otherNo': 'Das ist der Fingerabdruck eines anderen Zertifikats: {cert}. Sie haben es abgelehnt',
   'ask.otherGo': 'Dieses vergleichen',
-  'ask.must': 'Installation erst nach dem Vergleich. Kein Fingerabdruck? Das Zertifikat kann warten',
+  'ask.none': 'Kein Fingerabdruck?',
+  'ask.bare': 'Ohne Vergleich installieren',
+  'ask.bareTitle': '{cert} ohne Vergleich installieren?',
+  'ask.bareLead':
+    'Yakor weiß nicht, ob dieses Zertifikat echt ist. Wurde es ausgetauscht, können Fremde diesem Mac jede Website vortäuschen, auch Ihre Bank, und mitlesen, was Sie dort eingeben.',
+  'ask.bareFile': 'Stimmen Sie nur zu, wenn Sie die Datei vom IT-Support Ihrer Firma haben.',
+  'ask.bareRepo': 'Stimmen Sie nur zu, wenn dies das Repository Ihrer Firma ist.',
+  'ask.letterTitle': 'Fragen Sie den IT-Support',
+  'ask.letterLead':
+    'Senden Sie diese Nachricht. Bekommen Sie einen Fingerabdruck, geben Sie ihn hier ein. Bekommen Sie eine Datei, wählen Sie sie in Yakor aus.',
+  'ask.letter':
+    'Guten Tag!\n\n{why} Auf meinem Mac fehlt offenbar das Root-Zertifikat der Firma „{cert}“.\n\nBitte senden Sie mir die Zertifikatsdatei (.pem, .crt oder .cer) oder ihren SHA-256-Fingerabdruck. Den privaten Schlüssel brauche ich nicht.',
+  'ask.letterFp':
+    'Guten Tag!\n\n{why} Auf meinem Mac fehlt offenbar das Root-Zertifikat der Firma „{cert}“.\n\nBitte senden Sie mir den SHA-256-Fingerabdruck dieses Zertifikats.',
+  'ask.letterLeadFp':
+    'Der eingegebene Fingerabdruck stimmte nicht überein, deshalb brauchen Sie den richtigen. Senden Sie diese Nachricht und geben Sie die Antwort hier ein.',
+  'ask.letterSite': 'Ich kann {site} nicht öffnen.',
+  'ask.letterAny': 'Ich kann interne Websites nicht öffnen.',
   'ask.setting': 'Tools werden eingerichtet',
   'ask.no': 'Nicht vertrauen',
   'ask.later': 'Später',
@@ -556,12 +591,15 @@ export const de: Words = {
   'ask.into': 'Ziel',
   'ask.intoKeychain': 'Schlüsselbund',
   'ask.intoTools': { one: 'Schlüsselbund und {n} Tool', other: 'Schlüsselbund und {n} Tools' },
+  'ask.intoOnly': { one: '{n} Tool', other: '{n} Tools' },
   'ask.field': 'SHA-256-Fingerabdruck vom Sicherheitsteam',
   'ask.paste': '64 Zeichen einsetzen',
   'ask.help':
-    'Nehmen Sie ihn aus dem Sicherheitsportal oder fragen Sie Ihre Administratoren. Nicht aus dem Repository: Wer das Zertifikat austauscht, tauscht dort auch den Fingerabdruck aus.',
+    'Nehmen Sie ihn aus dem Sicherheitsportal oder fragen Sie den IT-Support. Nicht aus dem Repository: Wer das Zertifikat austauscht, tauscht dort auch den Fingerabdruck aus.',
   'ask.helpFile':
-    'Nehmen Sie ihn aus dem Sicherheitsportal oder fragen Sie Ihre Administratoren. Nicht von dort, woher die Datei stammt: Wer die Datei austauscht, tauscht dort auch den Fingerabdruck aus.',
+    'Nehmen Sie ihn aus dem Sicherheitsportal oder fragen Sie den IT-Support. Nicht von dort, woher die Datei stammt: Wer die Datei austauscht, tauscht dort auch den Fingerabdruck aus.',
+  'ask.helpChain':
+    'Nehmen Sie ihn aus dem Sicherheitsportal oder fragen Sie den IT-Support. Dass eine Website dieses Zertifikat nutzt, heißt noch nicht, dass man ihm vertrauen kann.',
 
   'add.lead': 'Yakor liest es über Ihr Git. Passwörter und Schlüssel speichert Yakor nicht.',
   'add.each': 'Sie vergleichen jedes Zertifikat einzeln',
@@ -582,24 +620,69 @@ export const de: Words = {
   'add.till': 'bis {date}',
   'add.unfit': 'Nicht geeignet: {files}',
 
+  'find.ask': 'Sie wissen nicht, woher Sie das Zertifikat bekommen?',
+  'find.link': 'Über eine Website suchen',
+  'find.noRepo': 'Kein Repository?',
+  'find.title': 'Root-Zertifikat suchen',
+  'find.lead':
+    'Geben Sie eine interne Website an, die sich nicht öffnen lässt. Yakor ermittelt, welches Root-Zertifikat sie bestätigt.',
+  'find.field': 'Adresse der Website',
+  'find.fileToo': 'Sie haben nur eine Datei von der Website? Die geht auch.',
+  'find.go': 'Suchen',
+  'find.busy': 'Root-Zertifikat wird gesucht',
+  'find.silent': 'Die Website antwortet nicht',
+  'find.off': 'Die Suche wurde unterbrochen. Starten Sie sie neu',
+  'find.next': 'Nächstes Zertifikat laden?',
+  'find.nextLead':
+    'Es hat {cert} ausgestellt, und dort steht, wo es liegt. Liegt das Root-Zertifikat noch höher, fragt Yakor erneut.',
+  'find.from': 'Laden von',
+  'find.spare': 'Ersatzadresse',
+  'find.note':
+    'Yakor lädt das Zertifikat nur herunter. Installieren können Sie es nach dem Vergleich des Fingerabdrucks',
+  'find.write': 'IT-Support fragen',
+  'find.loading': 'Zertifikat wird geladen',
+  'find.back': 'Zurück',
+  'find.site': 'Zertifikat der Website',
+  'find.plain': 'Gewöhnliches Zertifikat',
+  'find.middleSite': 'Zwischenzertifikat, von der Website gesendet',
+  'find.middleFile': 'Zwischenzertifikat, aus der Datei',
+  'find.middleMac': 'Zwischenzertifikat, auf diesem Mac gefunden',
+  'find.middleNet': 'Zwischenzertifikat, heruntergeladen',
+  'find.root': 'Root-Zertifikat, in macOS enthalten',
+  'find.miss': 'Fehlt auf diesem Mac',
+  'find.letterTitle': 'Bitten Sie den IT-Support um das Zertifikat',
+  'find.why.none':
+    'Das Zertifikat {cert} fehlt auf diesem Mac, und Yakor kann es nicht selbst laden. Senden Sie diese Nachricht.',
+  'find.why.net':
+    '{host} antwortet nicht. Schalten Sie das VPN der Firma ein und wiederholen Sie es, oder senden Sie diese Nachricht.',
+  'find.why.tls': 'Yakor konnte {host} nicht prüfen und hat von dort nichts geladen. Senden Sie diese Nachricht.',
+  'find.why.bad': '{host} hat das falsche Zertifikat gesendet. Senden Sie diese Nachricht.',
+  'find.why.ask': 'Senden Sie diese Nachricht. Wenn Sie die Datei bekommen, wählen Sie sie in Yakor aus.',
+  'find.letter':
+    'Guten Tag!\n\nIch brauche das Root-Zertifikat (Root CA), das {site} bestätigt. Es fehlt das Zertifikat „{cert}“.\n\nBitte senden Sie mir:\n1. Die Zertifikatsdatei: .pem, .crt oder .cer. Den privaten Schlüssel brauche ich nicht.\n2. Den SHA-256-Fingerabdruck des Zertifikats.',
+  'find.noSupport': 'Kein IT-Support? Fragen Sie, wer die interne Website oder das VPN eingerichtet hat',
+  'find.quoted': '„{name}“',
+  'find.copy': 'Nachricht kopieren',
+  'find.public': 'Hier ist kein Firmenzertifikat nötig',
+  'find.publicLead':
+    '{site} nutzt ein öffentliches Zertifikat, dem macOS bereits vertraut. Wenn sich die Website nicht öffnet, liegt es an etwas anderem.',
+  'find.other': 'Andere Website',
+  'find.self': 'Hier gibt es kein Root-Zertifikat',
+  'find.selfLead':
+    'Das Zertifikat {site} hat sich selbst signiert, darüber steht nichts. Yakor installiert nur Root-Zertifikate.',
+  'find.have': '{cert} ist bereits installiert',
+  'find.haveLead': 'Es bestätigt {site}. Wenn sich die Website nicht öffnet, liegt es an etwas anderem.',
+  'find.found': 'Root-Zertifikat für {site} gefunden',
   'wrong.title': 'Sie brauchen ein anderes Zertifikat',
   'wrong.titleDamaged': 'Die Datei ist beschädigt',
   'wrong.titleUnsure': 'Zertifikat konnte nicht geprüft werden',
-  'wrong.site':
-    'Die Datei enthält das Zertifikat der Website {site}. Es bestätigt nur diese Website. Damit Ihre Tools allen internen Websites vertrauen, brauchen Sie das Root-Zertifikat der Firma.',
-  'wrong.plain':
-    'Die Datei enthält ein gewöhnliches Zertifikat. Damit Ihre Tools allen internen Websites vertrauen, brauchen Sie das Root-Zertifikat der Firma.',
-  'wrong.middle': 'Die Datei enthält ein Zwischenzertifikat. Sie brauchen das Root-Zertifikat, das darüber steht.',
-  'wrong.expired': 'Das Zertifikat ist abgelaufen: {date}. Bitten Sie Ihre Administratoren um ein neues.',
+  'wrong.expired': 'Das Zertifikat ist abgelaufen: {date}. Bitten Sie den IT-Support um ein neues.',
   'wrong.early':
-    'Das Zertifikat gilt erst ab {date}. Prüfen Sie das Datum auf dem Mac oder bitten Sie Ihre Administratoren um ein gültiges.',
-  'wrong.weak':
-    'Das Zertifikat hat einen veralteten, schwachen Schlüssel. Bitten Sie Ihre Administratoren um ein neues.',
+    'Das Zertifikat gilt erst ab {date}. Prüfen Sie das Datum auf dem Mac oder bitten Sie den IT-Support um ein gültiges.',
+  'wrong.weak': 'Das Zertifikat hat einen veralteten, schwachen Schlüssel. Bitten Sie den IT-Support um ein neues.',
   'wrong.unsure':
-    'Die Datei ist beschädigt oder der Schlüssel ist von unbekannter Art. Laden Sie die Datei erneut herunter. Hilft das nicht, zeigen Sie sie Ihren Administratoren.',
+    'Die Datei ist beschädigt oder der Schlüssel ist von unbekannter Art. Laden Sie die Datei erneut herunter. Hilft das nicht, zeigen Sie sie dem IT-Support.',
   'wrong.damaged': 'Laden Sie sie erneut herunter.',
-  'wrong.where':
-    'Meist finden Sie es im Firmenportal oder bei Ihren Administratoren. Fragen Sie nach dem „Root-Zertifikat (Root CA)“.',
   'wrong.name': 'Zertifikat',
   'wrong.by': 'Ausgestellt von',
   'wrong.other': 'Andere Datei auswählen',
@@ -673,7 +756,7 @@ export const de: Words = {
   'set.siteWait': 'Zertifikat der Website wird ermittelt',
   'set.siteNone': 'Eventuell ist ein VPN nötig',
   'set.sitePublic': 'Die Website nutzt ein öffentliches Zertifikat, kein Firmenzertifikat',
-  'set.siteUnknown': 'Nutzt ein Zertifikat, das in Ihren Repositorys fehlt',
+  'set.siteUnknown': 'Nutzt ein Zertifikat, das in Yakor fehlt',
   'set.siteOn': 'Prüft {cert}',
   'set.siteOff': 'Bestätigt durch {cert}, aber das ist nicht installiert',
   'set.siteSilent': 'Antwortet nicht',
@@ -685,11 +768,12 @@ export const de: Words = {
   'set.siteAll': 'Jedes Zertifikat wird mit einer echten Verbindung geprüft',
   'set.siteAny': 'Yakor ermittelt selbst, welches Zertifikat eine Website prüft',
   'set.siteRemove': 'Adresse entfernen',
+  'set.siteFind': 'Root suchen',
   'set.siteField': 'Adresse einer internen Website',
   'set.siteAdd': 'Hinzufügen',
   'set.net': 'Was ins Netz geht',
   'set.netText':
-    'Yakor selbst kontaktiert nur Ihre Repositorys, die Websites für die Prüfung und GitHub wegen Updates. Zertifikate, Schlüssel, Namen und Statistiken sendet Yakor nirgendwohin.',
+    'Yakor selbst kontaktiert nur Ihre Repositorys, die Websites, die Sie angeben, und GitHub wegen Updates. Bei der Suche nach einem Root-Zertifikat auch die Adresse, die Sie vor dem Laden sehen. Zertifikate, Schlüssel, Namen und Statistiken sendet Yakor nirgendwohin.',
   'set.wipe': 'Entfernen',
   'set.wipeTitle': 'Alles entfernen, was Yakor gemacht hat',
   'set.wipeText':
