@@ -17,7 +17,7 @@
 
 1. Скопируйте `en.ts` в `<код>.ts` и переведите.
 2. Добавьте код в `src/shared/langs.ts` и в `DICTS` и `TAGS` в `index.ts`.
-3. Добавьте язык в `electronLanguages` в `electron-builder.yml` и в список `RESOURCES` в `scripts/app-check.mjs`.
+3. Добавьте язык в `electronLanguages` в `electron-builder.yml` и в список `LANGUAGES` в `scripts/app-check.mjs`.
 4. Запустите `npm run check` и `npm run e2e`: второй проверит, что ничего не обрезано.
 
 Языкам справа налево нужно зеркальное окно, его пока нет.

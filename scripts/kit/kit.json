@@ -1,0 +1,9 @@
+{
+  "from": "product-kit",
+  "version": "1.0.1",
+  "files": {
+    "app-check.mjs": "68c8077875454e9f648897174309c3699f7fb40db7c7edb878e4646e62a87f82",
+    "leaks.mjs": "9b06cf9e78221ad9b6b564b72945d08a16a5f592224fbfcadf7f5fb30fa3d270",
+    "setup.mjs": "b942572a4344b2d264c418efe2567ee931277592e20521edee0f88ca4ec85fdc"
+  }
+}

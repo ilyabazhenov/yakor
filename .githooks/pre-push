@@ -1,4 +1,5 @@
 #!/bin/sh
+# Для копий, где хуки включали раньше: новые лежат в .git/hooks, их ставит scripts/kit/setup.mjs.
 # Нет node или скрипта: действия нет. Непроверенное не пропускаем.
 PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
-exec node "$(git rev-parse --show-toplevel)/scripts/leaks.mjs" --push
+exec node "$(git rev-parse --show-toplevel)/scripts/kit/leaks.mjs" --push "$2"

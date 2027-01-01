@@ -104,6 +104,8 @@ npm run setup
 npm run dev
 ```
 
+`npm run setup` turns on the leak check before commits. It needs `gh auth login` or a GitHub noreply address in `user.email`; details are in [SECURITY.md](SECURITY.md).
+
 `npm run check` checks the code and runs the tests without network access. `npm run e2e` runs the scenarios in a real window with a fake Mac: the tests never touch your keychain or show a window. `npm run site` builds the website into `dist-site`; its texts are in `site/`. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License

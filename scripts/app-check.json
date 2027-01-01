@@ -1,0 +1,13 @@
+{
+  "inside": [
+    "dist",
+    "dist/(main|engine|assets|renderer|renderer/assets)",
+    "dist/main/(index\\.js|preload\\.cjs)",
+    "dist/engine/index\\.js",
+    "dist/assets/tray(Mark)?Template(@2x)?\\.png",
+    "dist/renderer/(index\\.html|icon\\.svg)",
+    "dist/renderer/assets/[\\w.-]+\\.(js|css|woff2)",
+    "package\\.json"
+  ],
+  "extra": ["Resources/LICENSES\\.yakor\\.txt"]
+}

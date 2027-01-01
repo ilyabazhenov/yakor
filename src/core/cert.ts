@@ -157,7 +157,7 @@ export function pem(der: Uint8Array): string {
     Buffer.from(der)
       .toString('base64')
       .match(/.{1,64}/g) ?? [];
-  // Заголовок собран из частей: в самом коде сертификатов быть не должно, за этим следит scripts/leaks.mjs.
+  // Заголовок собран из частей: в самом коде сертификатов быть не должно, за этим следит scripts/kit/leaks.mjs.
   const line = (w: string) => `-----${w} ${'CERTIFICATE'}-----`;
   return `${line('BEGIN')}\n${lines.join('\n')}\n${line('END')}\n`;
 }

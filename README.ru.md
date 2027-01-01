@@ -104,6 +104,8 @@ npm run setup
 npm run dev
 ```
 
+`npm run setup` включает проверку на утечки перед коммитом. Ей нужен вход через `gh auth login` или адрес noreply из GitHub в `user.email`, подробнее в [SECURITY.ru.md](SECURITY.ru.md).
+
 `npm run check` проверяет код и запускает тесты без доступа к сети. `npm run e2e` проходит сценарии в настоящем окне с поддельным Mac: связку ключей тесты не трогают, окно не показывают. `npm run site` собирает сайт в `dist-site`, тексты лежат в `site/`. Об уязвимостях пишите по [SECURITY.ru.md](SECURITY.ru.md).
 
 ## Лицензия

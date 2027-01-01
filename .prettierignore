@@ -6,7 +6,7 @@ package-lock.json
 src/renderer/kit
 docs/mockups
 docs/features
-scripts/leaks.mjs
+scripts/kit
 scripts/probe
 test-results
 dist-test

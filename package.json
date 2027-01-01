@@ -16,8 +16,8 @@
   },
   "main": "dist/main/index.js",
   "scripts": {
-    "setup": "git config core.hooksPath .githooks && node node_modules/electron/install.js",
-    "leaks": "node scripts/leaks.mjs --history",
+    "setup": "node scripts/kit/setup.mjs && node node_modules/electron/install.js",
+    "leaks": "node scripts/kit/leaks.mjs --history",
     "test": "node scripts/offline.mjs",
     "check": "prettier --check . && eslint . --max-warnings 0 && tsc -p . && npm test",
     "format": "prettier --write .",

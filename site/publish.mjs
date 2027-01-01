@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { inDir, ownWords } from '../scripts/leaks.mjs';
+import { inDir, ownWords } from '../scripts/kit/leaks.mjs';
 import { buildSite } from './build.mjs';
 import { DOWNLOAD, HOST, RELEASED, root } from './parts.mjs';
 
